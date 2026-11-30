@@ -73,6 +73,15 @@
       procesarTecla(m.k);
     } else if (m.t === 'accion') {
       accionMovil(m.a);
+    } else if (m.t === 'texto' && typeof m.v === 'string') {
+      // Lo que se escribe en el móvil sustituye el contenido del campo activo de la tele (nunca va al registro).
+      var campo = campoActivo();
+      if (campo) { campo.el.value = m.v.slice(0, 300); vigilarEstado(); }
+    } else if (m.t === 'texto_hecho') {
+      if (campoActivo()) procesarTecla('ok');          // igual que OK con el mando: confirma y pasa al siguiente
+    } else if (m.t === 'editar') {
+      // «Escribir» en el móvil con un campo seleccionado pero sin abrir: lo abre.
+      if (pantalla === 'ajustes' && !aj.editando && campoSeleccionado()) procesarTecla('ok');
     } else if (m.t === 'canal' && /^\d{1,4}$/.test(m.v || '')) {
       // Número de canal entero en un solo mensaje (si fueran sueltos podrían llegar desordenados).
       if (pantalla === 'peli') salirVod();
@@ -100,6 +109,15 @@
     }
   }
 
+  // ---- campos de texto de la tele (ajustes; más adelante el buscador)
+  var ETIQUETAS = { servidor: 'Servidor', usuario: 'Usuario', clave: 'Contraseña' };
+  function campoDeFila(fila) {
+    var n = fila && fila.getAttribute && fila.getAttribute('data-campo'), inp = fila && fila.querySelector && fila.querySelector('input');
+    return n && inp ? { id: n, etiqueta: ETIQUETAS[n] || n, el: inp, clave: n === 'clave' } : null;
+  }
+  function campoActivo() { return pantalla === 'ajustes' && aj.editando ? campoDeFila(aj.filas[aj.sel]) : null; }
+  function campoSeleccionado() { return pantalla === 'ajustes' ? campoDeFila(aj.filas[aj.sel]) : null; }
+
   // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
   function construirEstado() {
     var s = { t: 'estado', pantalla: pantalla };
@@ -113,6 +131,9 @@
       s.peli = { titulo: it.nombre, sup: it.tipo === 'ep' ? (it.serie + (it.temp ? ' · T' + it.temp + ' · E' + it.num : '')) : 'Película',
                  img: it.img || '', d: d, t: Math.floor(video.currentTime || 0), pausa: !!video.paused, ep: it.tipo === 'ep' };
     }
+    var ca = campoActivo(), cs = campoSeleccionado();
+    if (ca) s.campo = { id: ca.id, etiqueta: ca.etiqueta, clave: ca.clave, valor: ca.el.value || '' };
+    else if (cs) s.campoSel = { id: cs.id, etiqueta: cs.etiqueta };
     if (pantalla === 'bib') s.menu = bib.modo === 'pelis' ? 'Películas' : 'Series';
     if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
     return s;
