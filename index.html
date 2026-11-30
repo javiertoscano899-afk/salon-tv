@@ -57,6 +57,26 @@
               background: #0b0d12; color: #e8eaed; vertical-align: middle; }
   .aj.boton { text-align: center; font-weight: bold; }
   #ajEstado { font-size: 23px; color: #fdd663; margin-top: 8px; }
+
+  /* Películas y series */
+  #bib { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: rgba(11,13,18,0.97); }
+  #bibTitulo { height: 70px; padding: 18px 36px; font-size: 28px; color: #9aa0a6; white-space: nowrap; overflow: hidden; }
+  #bibTitulo b { color: #e8eaed; }
+  #bibIzq { position: absolute; left: 20px; top: 70px; width: 380px; }
+  #bibDer { position: absolute; left: 410px; top: 70px; width: 850px; }
+  .fila .x { float: right; color: #9aa0a6; font-size: 21px; padding-left: 12px; }
+  .fila.nocomp .nom { color: #6b7280; }
+  #bibAyuda { position: absolute; left: 36px; bottom: 18px; font-size: 19px; color: #9aa0a6; }
+  #bibAyuda b { color: #e8eaed; }
+
+  /* Controles de película */
+  #ctl { position: absolute; left: 40px; right: 40px; bottom: 30px; padding: 18px 28px 16px; background: rgba(11,13,18,0.88); border-radius: 12px; }
+  #ctlNombre { font-size: 30px; white-space: nowrap; overflow: hidden; }
+  #ctlBarra { position: relative; height: 10px; margin: 16px 0 10px; background: #3c4043; border-radius: 5px; }
+  #ctlHecho { position: absolute; left: 0; top: 0; height: 10px; background: #fdd663; border-radius: 5px; }
+  #ctlInfo { font-size: 22px; color: #9aa0a6; }
+  #ctlInfo b { color: #e8eaed; }
+  #ctlTiempo { float: right; font-size: 24px; color: #e8eaed; }
 </style>
 </head>
 <body>
@@ -73,6 +93,19 @@
   <div id="chans" class="col"></div>
   <div id="scroll"><div id="scrollPos"></div></div>
   <div id="ayuda"><b>OK</b> ver · <b>▶</b> en un canal: favorito ★ · <b>ATRÁS</b> cerrar · números: ir al canal</div>
+</div>
+
+<div id="bib" class="oculto">
+  <div id="bibTitulo"></div>
+  <div id="bibIzq" class="col"></div>
+  <div id="bibDer" class="col"></div>
+  <div id="bibAyuda"><b>OK</b> ver · <b>◀ ▶</b> cambiar de columna · <b>CH+ CH−</b> pasar página · <b>ATRÁS</b> volver</div>
+</div>
+
+<div id="ctl" class="oculto">
+  <div id="ctlNombre"></div>
+  <div id="ctlBarra"><div id="ctlHecho"></div></div>
+  <div id="ctlInfo"><span id="ctlTiempo"></span><b>OK</b> pausa · <b>◀ ▶</b> 30 s · <b>▲ ▼</b> 5 min · <b>0</b> idioma · <b>ATRÁS</b> salir</div>
 </div>
 
 <div id="ajustes" class="oculto">
