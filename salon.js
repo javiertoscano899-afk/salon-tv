@@ -234,11 +234,10 @@
   var hayHlsJs = !!(window.Hls && window.Hls.isSupported && window.Hls.isSupported());
   log('arranque · hls.js=' + hayHlsJs + ' · fuente=' + cfg.fuente);
   if (cfg.motor !== 'auto') { cfg.motor = 'auto'; almacen.guardar('cfg', cfg); }
-  // El reproductor propio de esta tele dice soportar HLS pero falla (error 4): para el directo, siempre hls.js.
-  function elegirMotor() { return hayHlsJs ? 'hlsjs' : 'nativo'; }
+  // El reproductor propio de la tele falla con HLS (error 4): el directo va con hls.js y, si un canal no le va, en .ts por el reproductor de la tele.
 
   function parar() {
-    clearTimeout(temporizadorReintento);
+    clearTimeout(temporizadorReintento); clearTimeout(tVigia);
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
   }
@@ -246,55 +245,107 @@
   var tAviso = null;
   function avisarBreve(t) { avisar(t); clearTimeout(tAviso); tAviso = setTimeout(function () { avisar(''); }, 2000); }
 
-  function reproducir(i, esReintento) {
+  // Dos vías para el directo:
+  //   'hls' → hls.js en la página (por defecto; colchón pequeño, la tele tiene poca memoria).
+  //   'ts'  → el reproductor propio de la tele con el flujo .ts (decodifica por hardware y abre más formatos).
+  // Los canales FHD/UHD/4K empiezan por 'ts'. Si una vía falla se prueba la otra, y se recuerda la que funcionó.
+  var viaTs = almacen.leer('viats', {});          // clave -> 1 (mejor .ts) | -1 (mejor hls)
+  var tVigia = null, vias = {}, viaActual = 'hls', atascos = 0;
+  function urlTs(c) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + c.sid + '.ts'; }
+  function esAlta(c) { return /(^|[^a-z])(fhd|uhd|4k|2160|1080p?)([^a-z]|$)/i.test(c.nombre || ''); }
+  function viaInicial(c) {
+    if (!c.sid || !hayHlsJs) return c.sid ? 'ts' : 'hls';
+    if (viaTs[c.k] === 1) return 'ts';
+    if (viaTs[c.k] === -1) return 'hls';
+    return esAlta(c) ? 'ts' : 'hls';
+  }
+  function reproducir(i, esReintento, via) {
     if (i < 0 || i >= canales.length) return;
-    if (!esReintento) { reintentos = 0; if (actual !== i) { anterior = actual; actual = i; } }
+    if (!esReintento) { reintentos = 0; vias = {}; if (actual !== i) { anterior = actual; actual = i; } }
     vivoParado = false;
     almacen.guardar('ultimo', canales[i].k);
     parar();
+    clearTimeout(tVigia);
     var c = canales[i];
-    motorUsado = elegirMotor();
-    tPedido = ahora();
+    viaActual = via || (esReintento && viaActual) || viaInicial(c);
+    if (!c.sid) viaActual = hayHlsJs ? 'hls' : 'ts';
+    vias[viaActual] = true;
+    motorUsado = viaActual === 'hls' && hayHlsJs ? 'hlsjs' : 'nativo';
+    tPedido = ahora(); atascos = 0;
     avisar('Cargando…');
     mostrar($('fondo'), true);
     if (!esReintento && pantalla === 'tv') mostrarBarra();
-    log('canal pedido · posición=' + (i + 1) + '/' + canales.length + ' · motor=' + motorUsado + (esReintento ? ' · reintento ' + reintentos : ''));
+    log('canal pedido · posición=' + (i + 1) + '/' + canales.length + ' · vía=' + viaActual + ' · alta calidad=' + esAlta(c) + (esReintento ? ' · reintento ' + reintentos : ''));
+    // Vigilante: si en 15 s no hay imagen, se prueba la otra vía (o se reintenta).
+    tVigia = setTimeout(function () {
+      if (actual !== i || motorUsado === 'vod' || (!video.paused && video.currentTime > 0)) return;
+      log('canal sin imagen tras 15 s · vía=' + viaActual);
+      otraVia(i, 'sin imagen');
+    }, 15000);
     if (motorUsado === 'hlsjs') {
       hls = new Hls({
         enableWorker: true, lowLatencyMode: false,
-        maxBufferLength: 20, maxMaxBufferLength: 30, backBufferLength: 10,
+        // Colchón pequeño: con canales FHD un colchón grande llena la memoria de la tele y se atasca.
+        maxBufferLength: 12, maxMaxBufferLength: 20, maxBufferSize: 15 * 1000 * 1000, backBufferLength: 4,
         // Arranca ya en buena calidad (estimación inicial 8 Mbps) y permite 1080p aunque la app mida 1280x720.
         liveSyncDurationCount: 3, startLevel: -1, capLevelToPlayerSize: false,
         startFragPrefetch: true, testBandwidth: false, abrEwmaDefaultEstimate: 8000000,
         manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3
       });
-      hls.on(Hls.Events.MANIFEST_PARSED, function (ev, d) { log('manifiesto ok · calidades=' + (d.levels ? d.levels.length : '?') + ' · ' + (ahora() - tPedido) + ' ms'); try { video.play(); } catch (e) {} });
+      hls.on(Hls.Events.MANIFEST_PARSED, function (ev, d) {
+        var l = d.levels && d.levels[0];
+        log('manifiesto ok · calidades=' + (d.levels ? d.levels.length : '?') + ' · ' + (l ? (l.width || '?') + 'x' + (l.height || '?') + ' · ' + Math.round((l.bitrate || 0) / 1000) + ' kbps · códecs=' + (l.videoCodec || '?') + '/' + (l.audioCodec || '?') : '?') + ' · ' + (ahora() - tPedido) + ' ms');
+        try { video.play(); } catch (e) {}
+      });
       hls.on(Hls.Events.ERROR, function (ev, d) {
+        if (d.details === 'bufferFullError' || d.details === 'bufferStalledError') { if (++atascos <= 5) log('atasco · ' + d.details + ' · ' + atascos); }
+        if (!d.fatal && !/fragParsingError|bufferAddCodecError|bufferIncompatibleCodecsError|manifestIncompatibleCodecsError/.test(d.details)) return;
+        log('error hls.js · tipo=' + d.type + ' · detalle=' + d.details + (d.response ? ' · http=' + d.response.code : '') + (d.fatal ? '' : ' (no fatal)'));
+        if (/Parsing|Codec|internalException/.test(d.details)) { otraVia(i, d.details); return; }
         if (!d.fatal) return;
-        log('error hls.js · tipo=' + d.type + ' · detalle=' + d.details + (d.response ? ' · http=' + d.response.code : ''));
         if (d.type === Hls.ErrorTypes.MEDIA_ERROR && reintentos < 2) { reintentos++; try { hls.recoverMediaError(); return; } catch (e) {} }
-        fallo(d.details);
+        fallo(d.details, d.response && d.response.code);
       });
       hls.loadSource(c.url);
       hls.attachMedia(video);
     } else {
-      video.src = c.url;
-      try { video.play(); } catch (e) {}
+      video.src = viaActual === 'ts' && c.sid ? urlTs(c) : c.url;
+      try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     }
   }
+  // Cambia a la vía que aún no se ha probado con este canal; si ya se probaron las dos, reintento normal.
+  function otraVia(i, motivo) {
+    if (actual !== i) return;
+    var c = canales[i], otra = viaActual === 'hls' ? 'ts' : 'hls';
+    if (!c.sid || vias[otra] || (otra === 'hls' && !hayHlsJs)) { fallo(motivo); return; }
+    log('canal cambia de vía · ' + viaActual + ' → ' + otra + ' · motivo=' + motivo);
+    reproducir(i, true, otra);
+  }
+
   function reanudarVivo() { if (vivoParado && actual >= 0) reproducir(actual, false); }
 
-  function fallo(detalle) {
+  function fallo(detalle, http) {
     if (reintentos < 3) {
       reintentos++;
       avisar('Reconectando… (' + reintentos + ')');
-      temporizadorReintento = setTimeout(function () { reproducir(actual, true); }, 2500);
+      // 403 suele ser el límite de 2 conexiones: dar tiempo a que el servidor suelte la anterior.
+      temporizadorReintento = setTimeout(function () { reproducir(actual, true); }, http === 403 ? 4000 : 2500);
     } else {
-      avisar('Este canal no carga ahora mismo.<br><span class="gris" style="font-size:21px">Prueba otro con ▲▼ o abre la guía con OK.</span>');
+      clearTimeout(tVigia);
+      var c = canales[actual];
+      // Si iba por .ts y no ha funcionado, la próxima vez se vuelve a probar por la vía normal.
+      if (c && viaTs[c.k]) { delete viaTs[c.k]; almacen.guardar('viats', viaTs); }
+      avisar(http === 403 ? 'El servidor no deja abrir este canal ahora.<br><span class="gris" style="font-size:21px">Suele pasar si la cuenta se está usando en otro aparato (máximo 2 a la vez).</span>'
+                          : 'Este canal no carga ahora mismo.<br><span class="gris" style="font-size:21px">Prueba otro con ▲▼ o abre la guía con OK.</span>');
     }
   }
 
   video.addEventListener('playing', function () {
+    clearTimeout(tVigia);
+    if (motorUsado !== 'vod' && actual >= 0 && canales[actual] && canales[actual].sid) {
+      var c = canales[actual], pref = viaActual === 'ts' ? 1 : -1;
+      if (viaTs[c.k] !== pref && (vias.ts && vias.hls || (pref === 1) !== esAlta(c) || viaTs[c.k])) { viaTs[c.k] = pref; almacen.guardar('viats', viaTs); }
+    }
     avisar('');
     mostrar($('fondo'), false);
     log('imagen en pantalla · ' + (ahora() - tPedido) + ' ms · ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') + ' · motor=' + motorUsado);
@@ -305,7 +356,8 @@
     var e = video.error;
     if (!motorUsado) return;
     log('error de vídeo · código=' + (e ? e.code : '?') + ' · motor=' + motorUsado);
-    if (motorUsado === 'nativo') fallo('video ' + (e ? e.code : '?'));
+    if (motorUsado === 'nativo') { if (actual >= 0) otraVia(actual, 'video ' + (e ? e.code : '?')); else fallo('video'); }
+    if (motorUsado === 'hlsjs') return;
     if (motorUsado === 'vod') errorVod();
   }, false);
 
@@ -1286,7 +1338,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261130-1714';
+  var VERSION = '20261130-1730';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
