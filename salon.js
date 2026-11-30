@@ -447,8 +447,27 @@
   // Si algo hace desaparecer el foco de la página (p. ej. el teclado en pantalla), lo recuperamos.
   document.addEventListener('click', function () { try { window.focus(); } catch (e) {} }, false);
 
+  // ---------------------------------------------------------------- datos recibidos desde el Mac
+  // El instalador puede abrir la app con #c=<base64 de {"s","u","p"}> para no teclear con el mando.
+  function leerDatosDeEnlace() {
+    var m = /[#&]c=([A-Za-z0-9+\/=_-]+)/.exec(location.hash || '');
+    if (!m) return;
+    try {
+      var d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+      if (d && d.s && d.u && d.p) {
+        var cambia = d.s !== cfg.servidor || d.u !== cfg.usuario || d.p !== cfg.clave;
+        cfg.servidor = d.s; cfg.usuario = d.u; cfg.clave = d.p; cfg.fuente = 'xtream';
+        almacen.guardar('cfg', cfg);
+        if (cambia) { almacen.borrar('cache'); almacen.borrar('ultimo'); }
+        log('datos recibidos por enlace · nuevos=' + cambia);
+      }
+    } catch (e) { log('enlace con datos no válido'); }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  }
+
   // ---------------------------------------------------------------- arranque
   function arrancar() {
+    leerDatosDeEnlace();
     var ok = false;
     if (cfg.fuente === 'xtream' && cfg.servidor) {
       ok = cargarCache();
