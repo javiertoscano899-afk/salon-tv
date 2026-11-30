@@ -340,7 +340,7 @@
   // ================================================================ pestaña Directo
   var canales = null, catSel = leer(GUARDA.cat, '*fav'), cargando = false, epg = {};
   function abrirDirecto() {
-    if (cuenta && !canales) { var c = leer(GUARDA.canales, null); if (c && c.ch) canales = c; if (!c || Date.now() - c.t > 12 * 3600000) cargarCanales(!canales); }
+    if (cuenta && !canales) { var c = leer(GUARDA.canales, null); if (c && c.ch) { c.ch.forEach(function (x) { x[1] = limpiarNombre(x[1]); }); canales = c; } if (!c || Date.now() - c.t > 12 * 3600000) cargarCanales(!canales); }
     pintarDirecto();
   }
   function cargarCanales(mostrarCarga) {
@@ -694,8 +694,8 @@
     }, function () { cargandoIndice = null; pintarEstadoQ(); }); }, function () { cargandoIndice = null; pintarEstadoQ(); });
   }
   function usarIndiceM(g) {
-    indiceM = { t: g.t, l: g.p.map(function (x) { return { tipo: 'peli', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; })
-      .concat(g.s.map(function (x) { return { tipo: 'serie', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), nota: x[2], img: x[3], k: 's' + x[0] }; })) };
+    indiceM = { t: g.t, l: g.p.map(function (x) { x[1] = limpiarNombre(x[1]); return { tipo: 'peli', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; })
+      .concat(g.s.map(function (x) { x[1] = limpiarNombre(x[1]); return { tipo: 'serie', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), nota: x[2], img: x[3], k: 's' + x[0] }; })) };
   }
   function pintarEstadoQ() {
     $('qEstado').textContent = cargandoIndice ? 'Preparando la búsqueda… ' + cargandoIndice.hechas + ' de ' + (cargandoIndice.total || '…') + (indiceM ? ' (actualizando)' : ' · solo la primera vez')

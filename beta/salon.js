@@ -1565,8 +1565,8 @@
   // El servidor no tiene buscador ni deja pedirlo todo de golpe: se descargan las listas por categoría (3 a la vez),
   // se guarda un índice compacto en la tele y se renueva cada 24 h. Los canales salen de la lista que ya tiene la app.
   var indice = null, indiceT = 0, indiceCarga = null;   // indiceCarga: { hechas, total } mientras se prepara
-  function entradaPeli(x) { return { tipo: 'peli', id: x[0], nombre: x[1], nn: normalizar(x[1]), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; }
-  function entradaSerie(x) { return { tipo: 'serie', id: x[0], nombre: x[1], nn: normalizar(x[1]), nota: x[2], img: x[3], k: 's' + x[0] }; }
+  function entradaPeli(x) { var n = limpiarNombre(x[1]); return { tipo: 'peli', id: x[0], nombre: n, nn: normalizar(n), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; }
+  function entradaSerie(x) { var n = limpiarNombre(x[1]); return { tipo: 'serie', id: x[0], nombre: n, nn: normalizar(n), nota: x[2], img: x[3], k: 's' + x[0] }; }
   function usarIndice(c) {
     indice = c.p.map(entradaPeli).concat(c.s.map(entradaSerie)); indiceT = c.t;
   }
@@ -2351,7 +2351,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0021';
+  var VERSION = '20261201-0022';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
