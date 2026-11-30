@@ -1100,6 +1100,13 @@
   }
 
   function teclaPeli(k) {
+    // Botones multimedia del mando: funcionan siempre, con o sin controles a la vista.
+    if (k === 'play' || k === 'pausa' || k === 'playpausa') {
+      if (k === 'play' || (k === 'playpausa' && video.paused)) { try { video.play(); } catch (e) {} } else video.pause();
+      mostrarCtl(); return;
+    }
+    if (k === 'stop') { salirVod(); return; }
+    if (k === 'ff' || k === 'rew') { ctl.foco = 'barra'; saltoRacha(k === 'rew' ? -1 : 1); return; }
     if (ctl.menu) {
       var m = ctl.menu;
       if (k === 'arriba') m.sel = Math.max(0, m.sel - 1);
@@ -1145,7 +1152,7 @@
     $('inServidor').value = cfg.servidor; $('inUsuario').value = cfg.usuario; $('inClave').value = cfg.clave;
     aj.filas = $('ajustes').querySelectorAll('.aj');
     aj.sel = 0;
-    $('ajEstado').innerHTML = cfg.fuente === 'xtream' ? 'Ahora mismo: tus canales.' : 'Ahora mismo: canales públicos de prueba.';
+    $('ajEstado').innerHTML = (cfg.fuente === 'xtream' ? 'Ahora mismo: tus canales.' : 'Ahora mismo: canales públicos de prueba.') + ' <span class="gris">· versión ' + VERSION + '</span>';
     pintarAjustes();
     log('ajustes abiertos');
   }
@@ -1227,12 +1234,19 @@
     if (c >= 96 && c <= 105) return 'd' + (c - 96);
     if (c === 33 || c === 427) return 'canal+';
     if (c === 34 || c === 428) return 'canal-';
+    if (c === 415 || c === 250) return 'play';
+    if (c === 19) return 'pausa';
+    if (c === 413 || c === 178) return 'stop';
+    if (c === 417 || c === 228) return 'ff';
+    if (c === 412 || c === 227) return 'rew';
+    if (c === 10252 || c === 179) return 'playpausa';
     return '';
   }
 
   window.addEventListener('keydown', function (e) {
     var k = nombreTecla(e);
     if (!k) { log('tecla sin uso · keyCode=' + e.keyCode); return; }
+    if (pantalla !== 'peli' && /^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) return;
     if (pantalla === 'ajustes') { if (teclaAjustes(k)) e.preventDefault(); return; }
     e.preventDefault();
     if (pantalla === 'peli') { teclaPeli(k); return; }
@@ -1270,10 +1284,35 @@
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
 
+  // ================================================================ actualización automática
+  // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
+  var VERSION = '20261130-1714';
+  function comprobarVersion() {
+    if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', 'version.txt?t=' + ahora(), true);
+      x.onload = function () {
+        var v = String(x.responseText || '').replace(/\s+/g, '');
+        if (x.status !== 200 || !v || v === VERSION || pantalla === 'peli') return;
+        var ultima = almacen.leer('recarga', 0);
+        if (ahora() - ultima < 5 * 60000) return;   // evita recargar en bucle si la tele aún da la versión vieja
+        almacen.guardar('recarga', ahora());
+        log('versión nueva ' + v + ' (tenía ' + VERSION + ') · recargando');
+        location.replace(location.pathname + '?v=' + encodeURIComponent(v));
+      };
+      x.send();
+    } catch (e) {}
+  }
+  setInterval(comprobarVersion, 10 * 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) comprobarVersion(); }, false);
+
   // ================================================================ arranque
   function arrancar() {
     leerDatosDeEnlace();
     pintarReloj();
+    log('versión ' + VERSION);
+    setTimeout(comprobarVersion, 3000);
     var ok = false;
     if (cfg.fuente === 'xtream' && cfg.servidor) {
       ok = cargarCache();
