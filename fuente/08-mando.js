@@ -82,6 +82,15 @@
     } else if (m.t === 'editar') {
       // «Escribir» en el móvil con un campo seleccionado pero sin abrir: lo abre.
       if (pantalla === 'ajustes' && !aj.editando && campoSeleccionado()) procesarTecla('ok');
+    } else if (m.t === 'pedir_cuenta') {
+      pedirPermisoCuenta();
+    } else if (m.t === 'ver' && m.tipo === 'canal' && typeof m.k === 'string') {
+      verCanalDesdeMovil(m.k, m.cat);
+    } else if (m.t === 'fav' && typeof m.k === 'string' && buscarClave(m.k) >= 0) {
+      if (favs[m.k]) delete favs[m.k]; else favs[m.k] = 1;
+      almacen.guardar('favs', favs);
+      log('mando · favorito cambiado desde el móvil');
+      if (pantalla === 'guia') pintarGuia();
     } else if (m.t === 'canal' && /^\d{1,4}$/.test(m.v || '')) {
       // Número de canal entero en un solo mensaje (si fueran sueltos podrían llegar desordenados).
       if (pantalla === 'peli') salirVod();
@@ -109,6 +118,49 @@
     }
   }
 
+  // ---- ver un canal elegido en el móvil (y que ▲▼ sigan la lista desde la que se eligió)
+  function verCanalDesdeMovil(k, cat) {
+    var idx = buscarClave(k);
+    if (idx < 0) return;
+    if (cat && (cat === '*todos' || cat === '*fav' || nombreCategoria(cat))) { zapCat = cat; almacen.guardar('zapcat', zapCat); }
+    if (pantalla === 'peli') salirVod();
+    mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false);
+    if (pantalla === 'guia') cerrarGuia();
+    ocultarTabs(); pantalla = 'tv';
+    log('mando · canal elegido desde el móvil');
+    reproducir(idx);
+  }
+
+  // ---- datos de la cuenta para el móvil: doble permiso (en el móvil y aquí, con el mando)
+  var permiso = null;
+  function pedirPermisoCuenta() {
+    if (cfg.fuente !== 'xtream' || !cfg.servidor) { enviarAlMovil({ t: 'cuenta_no', motivo: 'sin cuenta' }); return; }
+    if (permiso) return;
+    permiso = { sel: 0, t: setTimeout(function () { responderPermiso(false); }, 60000) };
+    pintarPermiso();
+    mostrar($('permiso'), true);
+    log('mando · el móvil pide los datos de la cuenta (esperando permiso)');
+  }
+  function pintarPermiso() {
+    var b = ['Permitir', 'No'], h = '';
+    for (var i = 0; i < b.length; i++) h += '<div class="bt' + (i === permiso.sel ? ' sel' : '') + '">' + b[i] + '</div>';
+    $('permBotones').innerHTML = h;
+  }
+  function responderPermiso(si) {
+    if (!permiso) return;
+    clearTimeout(permiso.t); permiso = null; mostrar($('permiso'), false);
+    if (si) { enviarAlMovil({ t: 'cuenta', s: base(), u: cfg.usuario, p: cfg.clave }); log('mando · datos de la cuenta enviados al móvil (cifrados)'); avisarBreve('✓ Datos enviados al móvil'); }
+    else { enviarAlMovil({ t: 'cuenta_no', motivo: 'rechazado' }); log('mando · permiso de cuenta rechazado'); }
+  }
+  // Teclas mientras se muestra la pregunta (tienen prioridad sobre la pantalla de debajo).
+  function teclaPermiso(k) {
+    if (!permiso) return false;
+    if (k === 'izquierda') permiso.sel = 0; else if (k === 'derecha') permiso.sel = 1;
+    else if (k === 'ok') { responderPermiso(permiso.sel === 0); return true; }
+    else if (k === 'atras') { responderPermiso(false); return true; }
+    pintarPermiso(); return true;
+  }
+
   // ---- campos de texto de la tele (ajustes; más adelante el buscador)
   var ETIQUETAS = { servidor: 'Servidor', usuario: 'Usuario', clave: 'Contraseña' };
   function campoDeFila(fila) {
@@ -123,7 +175,7 @@
     var s = { t: 'estado', pantalla: pantalla };
     if ((pantalla === 'tv' || pantalla === 'guia') && actual >= 0 && canales[actual] && !vivoParado) {
       var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
-      s.vivo = { n: c.n, nombre: c.nombre, logo: c.logo || '', lista: nombreZap() };
+      s.vivo = { n: c.n, k: c.k, nombre: c.nombre, logo: c.logo || '', lista: nombreZap(), zap: zapCat };
       if (ep) s.vivo.prog = { titulo: ep[0].titulo, ini: ep[0].ini, fin: ep[0].fin };
     }
     if (pantalla === 'peli' && vod) {
@@ -131,6 +183,7 @@
       s.peli = { titulo: it.nombre, sup: it.tipo === 'ep' ? (it.serie + (it.temp ? ' · T' + it.temp + ' · E' + it.num : '')) : 'Película',
                  img: it.img || '', d: d, t: Math.floor(video.currentTime || 0), pausa: !!video.paused, ep: it.tipo === 'ep' };
     }
+    var fl = []; for (var fk in favs) fl.push(fk); s.favs = fl;
     var ca = campoActivo(), cs = campoSeleccionado();
     if (ca) s.campo = { id: ca.id, etiqueta: ca.etiqueta, clave: ca.clave, valor: ca.el.value || '' };
     else if (cs) s.campoSel = { id: cs.id, etiqueta: cs.etiqueta };

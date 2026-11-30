@@ -110,6 +110,7 @@
   // Qué hace cada tecla según la pantalla. La usan el mando físico y el móvil (con e = evento simulado).
   function procesarTecla(k, e) {
     e = e || { preventDefault: function () {} };
+    if (teclaPermiso(k)) { e.preventDefault(); return; }
     if (pantalla === 'emparejar') { e.preventDefault(); teclaEmparejar(k); return; }
     if (pantalla !== 'peli' && !(pantalla === 'tv' && /^(play|playpausa)$/.test(k)) && /^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) return;
     if (pantalla === 'ajustes') { if (teclaAjustes(k)) e.preventDefault(); return; }

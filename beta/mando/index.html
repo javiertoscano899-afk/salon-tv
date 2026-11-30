@@ -7,93 +7,126 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Mando Terrón">
+<meta name="apple-mobile-web-app-title" content="ElTerrónTV">
 <link rel="apple-touch-icon" href="../../icono-terron3.png">
 <link rel="icon" href="../../icono-terron3.png">
-<title>Mando · ElTerrónTV</title>
+<title>ElTerrónTV · móvil</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; min-height: 100%; background: #07090d; color: #eef1f6; font-family: -apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
-  body { padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center;
-         user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
-  .ancho { width: 100%; max-width: 420px; }
-  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .logo { font-weight: 800; font-size: 21px; letter-spacing: .3px; } .logo span { color: #f5b942; }
-  .beta { font-size: 10px; background: #7ee0a1; color: #111; border-radius: 5px; padding: 2px 6px; margin-left: 6px; vertical-align: middle; font-weight: 700; }
-  #estado { font-size: 12.5px; color: #8f98a8; display: flex; align-items: center; gap: 6px; text-align: right; }
-  #punto { width: 9px; height: 9px; border-radius: 50%; background: #5f6878; flex: none; }
-  #punto.ok { background: #7ee0a1; box-shadow: 0 0 8px #7ee0a1aa; } #punto.espera { background: #f5b942; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+  :root { --ac: #f5b942; --fondo: #07090d; --caja: #141a26; --caja2: #1c2332; --gris: #8f98a8; --verde: #7ee0a1; --nav: 84px; }
+  html, body { height: 100%; background: var(--fondo); color: #eef1f6; font-family: -apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; overscroll-behavior: none; }
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button { font-family: inherit; border: 0; color: inherit; background: none; touch-action: manipulation; cursor: pointer; }
+  button:active, .pulsado { transform: scale(.95); filter: brightness(1.25); }
+  .gris { color: var(--gris); } .ac { color: var(--ac); }
+
+  header { position: sticky; top: 0; z-index: 4; display: flex; justify-content: space-between; align-items: center;
+           padding: calc(env(safe-area-inset-top) + 12px) 18px 10px; background: linear-gradient(var(--fondo) 75%, rgba(7,9,13,0)); }
+  .logo { font-weight: 800; font-size: 21px; letter-spacing: .2px; } .logo span { color: var(--ac); }
+  .beta { font-size: 10px; background: var(--verde); color: #111; border-radius: 5px; padding: 2px 6px; margin-left: 6px; vertical-align: middle; font-weight: 800; }
+  #estado { font-size: 12px; color: var(--gris); display: flex; align-items: center; gap: 6px; max-width: 58%; text-align: right; }
+  #punto { width: 8px; height: 8px; border-radius: 50%; background: #5f6878; flex: none; }
+  #punto.ok { background: var(--verde); box-shadow: 0 0 8px rgba(126,224,161,.6); } #punto.espera { background: var(--ac); }
+
+  .vista { display: none; padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 84px); }
+  .vista.si { display: block; }
+  #sinEmparejar { text-align: center; padding: 80px 30px; color: #aab2c0; font-size: 17px; line-height: 1.55; } #sinEmparejar b { color: #fff; }
 
   /* Lo que se ve en la tele */
-  #ahora { display: flex; gap: 12px; align-items: center; background: #121722; border-radius: 18px; padding: 12px; min-height: 84px; margin-bottom: 18px; }
-  #ahoraImg { width: 60px; height: 60px; border-radius: 12px; background: #1c2332 center/contain no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #f5b942; font-size: 20px; }
-  #ahoraImg.portada { background-size: cover; }
-  #ahoraTxt { flex: 1; min-width: 0; }
-  #ahoraSup { font-size: 12px; color: #f5b942; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #ahoraTit { font-size: 16.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  #ahoraSub { font-size: 13px; color: #aab2c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  #ahoraBarra { height: 4px; background: #2a3242; border-radius: 2px; margin-top: 8px; overflow: hidden; display: none; }
-  #ahoraHecho { height: 100%; width: 0; background: #f5b942; border-radius: 2px; }
+  .ahora { margin: 4px 16px 0; background: var(--caja); border-radius: 18px; padding: 12px; display: flex; gap: 12px; align-items: center; min-height: 80px; }
+  .ahora .img { width: 56px; height: 56px; border-radius: 12px; background: var(--caja2) center/contain no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--ac); font-size: 19px; }
+  .ahora .img.portada { background-size: cover; }
+  .ahora .txt { flex: 1; min-width: 0; }
+  .sup { font-size: 11.5px; color: var(--ac); font-weight: 700; letter-spacing: .3px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tit { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .sub { font-size: 12.5px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .barra { height: 3px; background: #2a3242; border-radius: 2px; margin-top: 7px; overflow: hidden; } .barra i { display: block; height: 100%; width: 0; background: var(--ac); border-radius: 2px; }
 
-  /* Cruceta */
-  .cruz { position: relative; width: 264px; height: 264px; margin: 0 auto 18px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #182031, #10151f); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 10px 30px rgba(0,0,0,.35); }
-  .cruz button { position: absolute; border: 0; background: transparent; color: #dfe4ec; width: 88px; height: 88px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-  .cruz svg { width: 30px; height: 30px; fill: currentColor; }
-  .cruz .ar { left: 88px; top: 0; } .cruz .ab { left: 88px; bottom: 0; } .cruz .iz { left: 0; top: 88px; } .cruz .de { right: 0; top: 88px; }
-  .cruz .ok { left: 72px; top: 72px; width: 120px; height: 120px; background: linear-gradient(#ffc95c, #f0ab2c); color: #111; font-weight: 800; font-size: 24px; box-shadow: 0 6px 18px rgba(245,185,66,.25); }
-  button { font-family: inherit; touch-action: manipulation; }
-  button:active, button.pulsado { transform: scale(.94); filter: brightness(1.3); }
-
-  /* Botones */
-  .fila { display: grid; gap: 10px; margin-bottom: 10px; }
-  .f4 { grid-template-columns: repeat(4, 1fr); } .f3 { grid-template-columns: repeat(3, 1fr); } .f2 { grid-template-columns: repeat(2, 1fr); }
-  .b { height: 62px; border: 0; border-radius: 16px; background: #121722; color: #eef1f6; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-  .b svg { width: 22px; height: 22px; fill: currentColor; }
-  .b.grande { font-size: 15px; font-weight: 700; flex-direction: row; gap: 8px; }
-  .b.acento { background: #f5b942; color: #111; }
+  /* Mando */
+  .cruz { position: relative; width: 216px; height: 216px; margin: 22px auto 18px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #182031, #10151f); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .cruz button { position: absolute; width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #dfe4ec; }
+  .cruz svg { width: 24px; height: 24px; fill: currentColor; }
+  .cruz .ar { left: 72px; top: 0; } .cruz .ab { left: 72px; bottom: 0; } .cruz .iz { left: 0; top: 72px; } .cruz .de { right: 0; top: 72px; }
+  .cruz .ok { left: 58px; top: 58px; width: 100px; height: 100px; background: linear-gradient(#ffc95c, #f0ab2c); color: #111; font-weight: 800; font-size: 21px; box-shadow: 0 6px 18px rgba(245,185,66,.22); }
+  .rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 18px; }
+  .b { height: 60px; border-radius: 16px; background: var(--caja); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 15px; font-weight: 700; }
+  .b .ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .b b { font-size: 16px; }
+  .b small { font-size: 10.5px; font-weight: 500; color: var(--gris); }
+  .b.acento { background: var(--ac); color: #111; } .b.acento small { color: #4a3a10; }
   .b[disabled] { opacity: .35; }
-  .seccion { font-size: 11px; color: #5f6878; text-transform: uppercase; letter-spacing: 1px; margin: 6px 4px 8px; }
-  .ctx { display: none; } .ctx.si { display: block; }
 
-  /* Teclado numérico */
-  #numeros { position: fixed; inset: 0; background: rgba(7,9,13,.96); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; z-index: 5; }
-  #numeros.si { display: flex; }
-  #numPant { font-size: 44px; font-weight: 800; color: #f5b942; min-height: 56px; margin-bottom: 18px; letter-spacing: 4px; }
+  /* Listas */
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 6px 16px 12px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
+  .chip { padding: 9px 15px; border-radius: 19px; background: var(--caja); font-size: 13.5px; white-space: nowrap; color: #c9d0db; flex: none; }
+  .chip.on { background: var(--ac); color: #111; font-weight: 800; }
+  .canal { display: flex; gap: 12px; align-items: center; padding: 10px 12px; margin: 0 10px 4px; border-radius: 14px; border: 1px solid transparent; }
+  .canal.tele { background: #161d2b; border-color: rgba(245,185,66,.35); }
+  .canal .lg { width: 54px; height: 40px; border-radius: 9px; flex: none; background: var(--caja2) center/contain no-repeat; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--gris); }
+  .canal .lg.conimg { background-color: #fff; }
+  .canal .nom { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .canal .num { color: var(--gris); font-weight: 600; margin-right: 4px; }
+  .canal .fl { flex: 1; min-width: 0; }
+  .canal .marca { font-size: 10.5px; color: var(--verde); font-weight: 800; flex: none; }
+  .canal .flecha { color: #3a4458; font-size: 20px; flex: none; }
+  .vacio { text-align: center; color: var(--gris); padding: 40px 30px; font-size: 15px; line-height: 1.5; }
+  .tarjeta { margin: 10px 16px; background: var(--caja); border-radius: 18px; padding: 20px; font-size: 15px; line-height: 1.5; color: #c9d0db; }
+  .tarjeta h3 { color: #fff; font-size: 18px; margin-bottom: 8px; }
+  .boton { display: block; width: 100%; height: 50px; border-radius: 14px; background: var(--ac); color: #111; font-weight: 800; font-size: 16px; margin-top: 14px; }
+  .boton.sec { background: var(--caja2); color: #fff; }
+
+  /* Barra flotante (lo que se ve) */
+  #mini { position: fixed; left: 10px; right: 10px; bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 8px); height: 62px; background: #1a2130; border-radius: 16px;
+          display: none; align-items: center; gap: 10px; padding: 0 10px 0 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); z-index: 5; }
+  #mini.si { display: flex; }
+  #mini .img { width: 42px; height: 42px; border-radius: 10px; background: var(--caja2) center/contain no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--ac); }
+  #mini .img.portada { background-size: cover; }
+  #mini .txt { flex: 1; min-width: 0; }
+  #mini .tit { font-size: 14px; } #mini .sub { font-size: 11.5px; }
+  #mini button { width: 42px; height: 42px; border-radius: 50%; background: #2a3242; font-size: 15px; flex: none; }
+
+  /* Pestañas */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+        background: #0d111a; border-top: 1px solid #1c2332; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 9px; z-index: 6; }
+  nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #7c8596; width: 20%; }
+  nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  nav button.on { color: var(--ac); font-weight: 700; }
+
+  /* Hojas y avisos */
+  .capa { position: fixed; inset: 0; background: rgba(7,9,13,.96); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; z-index: 8; }
+  .capa.si { display: flex; }
+  #numPant { font-size: 44px; font-weight: 800; color: var(--ac); min-height: 56px; margin-bottom: 18px; letter-spacing: 4px; }
   .teclado { display: grid; grid-template-columns: repeat(3, 84px); gap: 14px; }
-  .teclado button { height: 72px; border: 0; border-radius: 18px; background: #121722; color: #fff; font-size: 28px; font-weight: 700; }
-  /* Escribir */
-  #hoja { position: fixed; left: 0; right: 0; bottom: 0; background: #121722; border-radius: 22px 22px 0 0; padding: 18px 18px max(18px, env(safe-area-inset-bottom));
-          box-shadow: 0 -10px 40px rgba(0,0,0,.5); transform: translateY(110%); transition: transform .22s ease; z-index: 6; }
+  .teclado button { height: 70px; border-radius: 18px; background: var(--caja); color: #fff; font-size: 28px; font-weight: 700; }
+  #hoja { position: fixed; left: 0; right: 0; bottom: 0; background: var(--caja); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+          box-shadow: 0 -10px 40px rgba(0,0,0,.5); transform: translateY(110%); transition: transform .22s ease; z-index: 9; }
   #hoja.si { transform: none; }
-  #hojaEt { font-size: 13px; color: #f5b942; margin: 0 4px 8px; font-weight: 700; }
+  #hojaEt { font-size: 13px; color: var(--ac); margin: 0 4px 8px; font-weight: 800; }
   .caja { display: flex; gap: 8px; }
-  #texto { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 2px solid #2a3242; background: #07090d; color: #fff; font-size: 18px; padding: 0 14px; outline: none; }
-  #texto:focus { border-color: #f5b942; }
-  #ver { width: 52px; border: 0; border-radius: 14px; background: #1c2332; color: #fff; font-size: 20px; display: none; }
+  #texto { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 2px solid #2a3242; background: var(--fondo); color: #fff; font-size: 18px; padding: 0 14px; outline: none; font-family: inherit; }
+  #texto:focus { border-color: var(--ac); }
+  #ver { width: 52px; border-radius: 14px; background: var(--caja2); font-size: 20px; display: none; }
   .acciones { display: flex; gap: 10px; margin-top: 12px; }
-  .acciones button { flex: 1; height: 50px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 700; background: #1c2332; color: #fff; }
-  .acciones .hecho { background: #f5b942; color: #111; }
-  #hojaNota { font-size: 12px; color: #6b7487; margin: 10px 4px 0; }
-  footer { margin-top: auto; padding-top: 14px; font-size: 11px; color: #4a5263; text-align: center; }
-  #sinEmparejar { text-align: center; margin-top: 70px; color: #aab2c0; font-size: 17px; line-height: 1.55; }
-  #sinEmparejar b { color: #fff; }
-  #mando { display: none; }
+  .acciones button { flex: 1; height: 50px; border-radius: 14px; font-size: 16px; font-weight: 800; background: var(--caja2); }
+  .acciones .hecho { background: var(--ac); color: #111; }
+  #aviso { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%); background: #222a3a; color: #fff; padding: 10px 16px; border-radius: 12px;
+           font-size: 14px; font-weight: 600; z-index: 10; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.4); max-width: 90%; text-align: center; }
 </style>
 </head>
 <body>
-<header class="ancho">
+<header>
   <div class="logo">ElTerrón<span>TV</span><span class="beta" id="marcaBeta" style="display:none">β</span></div>
   <div id="estado"><div id="punto"></div><span id="estadoTxt">Conectando…</span></div>
 </header>
 
-<div id="sinEmparejar" class="ancho">
-  Este mando aún no está emparejado.<br><br>
+<div id="sinEmparejar" style="display:none">
+  Este móvil aún no está emparejado con la tele.<br><br>
   En la tele abre <b>ElTerrónTV → Ajustes → Emparejar móvil</b> y escanea el código con la cámara del móvil.
 </div>
 
-<div id="mando" class="ancho">
-  <div id="ahora"><div id="ahoraImg"></div><div id="ahoraTxt"><div id="ahoraSup"></div><div id="ahoraTit">—</div><div id="ahoraSub"></div><div id="ahoraBarra"><div id="ahoraHecho"></div></div></div></div>
-
+<!-- ===================== MANDO ===================== -->
+<section class="vista si" id="vMando">
+  <div class="ahora" id="ahora"><div class="img"></div><div class="txt"><div class="sup"></div><div class="tit">—</div><div class="sub"></div><div class="barra" style="display:none"><i></i></div></div></div>
   <div class="cruz">
     <button class="ar" data-k="arriba" data-rep aria-label="Arriba"><svg viewBox="0 0 24 24"><path d="M12 7l7 9H5z"/></svg></button>
     <button class="iz" data-k="izquierda" data-rep aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M7 12l9-7v14z"/></svg></button>
@@ -101,51 +134,56 @@
     <button class="de" data-k="derecha" data-rep aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="M17 12L8 19V5z"/></svg></button>
     <button class="ab" data-k="abajo" data-rep aria-label="Abajo"><svg viewBox="0 0 24 24"><path d="M12 17L5 8h14z"/></svg></button>
   </div>
-
-  <div class="fila f4">
-    <button class="b" data-k="atras"><svg viewBox="0 0 24 24"><path d="M10 6L4 12l6 6v-4h6a4 4 0 000-8h-2v2h2a2 2 0 010 4h-6V6z"/></svg>Atrás</button>
-    <button class="b" data-a="guia"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z"/></svg>Guía</button>
-    <button class="b" data-a="inicio"><svg viewBox="0 0 24 24"><path d="M12 4l9 8h-3v8h-4v-5h-4v5H6v-8H3z"/></svg>Menú</button>
-    <button class="b" data-a="ajustes"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 110 8 4 4 0 010-8zm8.6 5.3l-2-.3a6.8 6.8 0 00-.6-1.4l1.2-1.6-1.6-1.6-1.6 1.2c-.4-.3-.9-.5-1.4-.6l-.3-2h-2.6l-.3 2c-.5.1-1 .3-1.4.6L6.4 8.4 4.8 10l1.2 1.6c-.3.4-.5.9-.6 1.4l-2 .3v2.6l2 .3c.1.5.3 1 .6 1.4l-1.2 1.6 1.6 1.6 1.6-1.2c.4.3.9.5 1.4.6l.3 2h2.6l.3-2c.5-.1 1-.3 1.4-.6l1.6 1.2 1.6-1.6-1.2-1.6c.3-.4.5-.9.6-1.4l2-.3z"/></svg>Ajustes</button>
+  <div class="rejilla">
+    <button class="b" data-k="atras"><svg viewBox="0 0 24 24" class="ic"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg><small>Atrás</small></button>
+    <button class="b" data-a="guia"><svg viewBox="0 0 24 24" class="ic"><path d="M4 6h16M4 12h16M4 18h10"/></svg><small>Guía</small></button>
+    <button class="b" data-a="inicio"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><small>Menú</small></button>
+    <!-- viendo un canal -->
+    <button class="b sv" data-k="canal+" data-rep><b>CH ▲</b><small>Siguiente</small></button>
+    <button class="b acento sv" data-a="via"><svg viewBox="0 0 24 24" class="ic"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><small>Reproductor</small></button>
+    <button class="b sv" data-k="canal-" data-rep><b>CH ▼</b><small>Anterior</small></button>
+    <button class="b sv" data-a="anterior"><svg viewBox="0 0 24 24" class="ic"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg><small>Último canal</small></button>
+    <button class="b sv" id="btNum"><b>123</b><small>Ir a canal</small></button>
+    <!-- viendo una película -->
+    <button class="b sp" data-k="rew" data-rep style="display:none"><b>« 10 s</b><small>Atrás</small></button>
+    <button class="b acento sp" data-k="playpausa" id="btPlay" style="display:none"><b>❚❚</b><small>Pausa</small></button>
+    <button class="b sp" data-k="ff" data-rep style="display:none"><b>10 s »</b><small>Adelante</small></button>
+    <button class="b sp" data-a="audio" style="display:none"><svg viewBox="0 0 24 24" class="ic"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg><small>Audio</small></button>
+    <button class="b sp" data-a="subs" style="display:none"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h7"/></svg><small>Subtítulos</small></button>
+    <button class="b" id="btEscribir" disabled><svg viewBox="0 0 24 24" class="ic"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><small>Escribir</small></button>
   </div>
+</section>
 
-  <!-- Viendo un canal / en menús -->
-  <div class="ctx si" id="ctxVivo">
-    <div class="seccion">Canales</div>
-    <div class="fila f4">
-      <button class="b grande" data-k="canal+" data-rep>CH ▲</button>
-      <button class="b grande" data-k="canal-" data-rep>CH ▼</button>
-      <button class="b" data-a="anterior"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 11-6 6H4a8 8 0 108-8z"/></svg>Anterior</button>
-      <button class="b" data-a="via"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3 1.4-1.4L22 8l-5.6 5.4L15 12l3-3H7zm10 10H6l3 3-1.4 1.4L2 16l5.6-5.4L9 12l-3 3h11z"/></svg>Reproductor</button>
-    </div>
-  </div>
-  <!-- Viendo una película o episodio -->
-  <div class="ctx" id="ctxPeli">
-    <div class="seccion">Reproducción</div>
-    <div class="fila f3">
-      <button class="b grande" data-k="rew" data-rep>« 10 s</button>
-      <button class="b grande acento" data-k="playpausa" id="btPlay">⏯</button>
-      <button class="b grande" data-k="ff" data-rep>10 s »</button>
-    </div>
-    <div class="fila f2">
-      <button class="b grande" data-a="audio">🔊 Audio</button>
-      <button class="b grande" data-a="subs">💬 Subtítulos</button>
-    </div>
-  </div>
+<!-- ===================== DIRECTO ===================== -->
+<section class="vista" id="vDirecto">
+  <div class="chips" id="dCats"></div>
+  <div id="dLista"></div>
+</section>
 
-  <div class="fila f2">
-    <button class="b grande" id="btNum">123 · Ir a canal</button>
-    <button class="b grande" id="btEscribir" disabled>⌨ Escribir</button>
-  </div>
-</div>
+<!-- ===================== PELÍCULAS / SERIES / BUSCAR (próximos pasos) ===================== -->
+<section class="vista" id="vPelis"><div class="tarjeta"><h3>Películas</h3>Muy pronto: portadas, «Seguir viendo» y tocar para verla en la tele.</div></section>
+<section class="vista" id="vSeries"><div class="tarjeta"><h3>Series</h3>Muy pronto: fichas, temporadas y episodios desde el móvil.</div></section>
+<section class="vista" id="vBuscar"><div class="tarjeta"><h3>Buscar</h3>Llegará en la Fase 2: películas, series y canales a la vez, escribiendo o por voz.</div></section>
 
-<div id="numeros">
+<!-- Barra flotante con lo que se ve en la tele -->
+<div id="mini"><div class="img"></div><div class="txt"><div class="tit"></div><div class="sub"></div></div>
+  <button id="miniA" aria-label="Anterior">▼</button><button id="miniB" aria-label="Siguiente">▲</button></div>
+
+<nav>
+  <button class="on" data-v="vMando"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Mando</button>
+  <button data-v="vDirecto"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>Directo</button>
+  <button data-v="vPelis"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M16 3v18"/></svg>Películas</button>
+  <button data-v="vSeries"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/></svg>Series</button>
+  <button data-v="vBuscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.3-4.3"/></svg>Buscar</button>
+</nav>
+
+<div class="capa" id="numeros">
   <div id="numPant"></div>
   <div class="teclado">
     <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button>
     <button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
     <button data-n="7">7</button><button data-n="8">8</button><button data-n="9">9</button>
-    <button id="numCerrar" style="font-size:18px">Cerrar</button><button data-n="0">0</button><button id="numIr" style="background:#f5b942;color:#111;font-size:20px">Ir</button>
+    <button id="numCerrar" style="font-size:17px">Cerrar</button><button data-n="0">0</button><button id="numIr" style="background:var(--ac);color:#111;font-size:20px">Ir</button>
   </div>
 </div>
 
@@ -153,177 +191,11 @@
   <div id="hojaEt">Escribir en la tele</div>
   <div class="caja"><input id="texto" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="ver" aria-label="Ver contraseña">👁</button></div>
   <div class="acciones"><button id="cerrarHoja">Cerrar</button><button class="hecho" id="hecho">Hecho ✓</button></div>
-  <div id="hojaNota">Lo que escribes aparece en la tele al momento · cifrado de extremo a extremo</div>
 </div>
 
-<footer class="ancho">Cifrado de extremo a extremo · solo esta tele y este móvil tienen la clave</footer>
+<div id="aviso"></div>
 
 <script src="enlace.js"></script>
-<script>
-(function () {
-  'use strict';
-  var E = window.Enlace, $ = function (id) { return document.getElementById(id); };
-  if (/\/beta\//.test(location.pathname)) $('marcaBeta').style.display = '';
-  var CLAVE_LOCAL = 'elterron.enlace';
-  var est = null, recibido = 0;
-
-  // Modo demostración (solo para las capturas de revisión del diseño: #demo=vivo|peli|menu). No conecta con nada.
-  var demo = /[#&]demo=(\w+)/.exec(location.hash || '');
-  if (demo) {
-    $('sinEmparejar').style.display = 'none'; $('mando').style.display = 'block';
-    var ahoraMs = Date.now(), D = {
-      vivo: { t: 'estado', pantalla: 'tv', vivo: { n: 7, nombre: 'Canal de ejemplo HD', logo: '', lista: '★ Favoritos', prog: { titulo: 'Informativo de la noche', ini: ahoraMs - 1500000, fin: ahoraMs + 2100000 } } },
-      peli: { t: 'estado', pantalla: 'peli', peli: { titulo: 'Película de ejemplo', sup: 'Película', img: '', d: 6480, t: 2400, pausa: false } },
-      menu: { t: 'estado', pantalla: 'bib', menu: 'Películas' },
-      escribir: { t: 'estado', pantalla: 'ajustes', campo: { id: 'clave', etiqueta: 'Contraseña', clave: true, valor: 'abc123' } } };
-    setTimeout(function () { teleVistaDemo(D[demo[1]] || D.vivo); }, 50);
-  }
-  function teleVistaDemo(s) { est = s; recibido = Date.now(); estado('ok', 'Conectado a la tele'); pintarAhora(); campoTele(s); }
-
-  // 1) Emparejamiento: llega en el QR tras '#'. Se guarda en el móvil y se borra de la barra de direcciones.
-  var m = /[#&]i=([A-Za-z0-9_-]+)&k=([A-Za-z0-9_-]+)/.exec(location.hash || ''), enlace = null;
-  if (m) { enlace = { i: m[1], k: m[2] }; try { localStorage.setItem(CLAVE_LOCAL, JSON.stringify(enlace)); } catch (e) {} history.replaceState(null, '', location.pathname); }
-  else { try { enlace = JSON.parse(localStorage.getItem(CLAVE_LOCAL) || 'null'); } catch (e) {} }
-  if (demo) { setInterval(function () { pintarAhora(); }, 1000); return; }
-  if (!enlace) { estado('', 'Sin emparejar'); return; }
-  $('sinEmparejar').style.display = 'none'; $('mando').style.display = 'block';
-  if (!E.hayCifrado()) { estado('', 'Este navegador no permite el cifrado'); return; }
-
-  function tema(x) { return 'elterron/v1/' + enlace.i + '/' + x; }
-  function estado(clase, txt) { $('punto').className = clase; $('estadoTxt').textContent = txt; }
-
-  // 2) Conexión: prueba los servidores por orden hasta que uno abra.
-  var clave = null, con = null, idx = 0, teleVista = 0, tHola = null;
-  E.claveCifrado(E.deB64url(enlace.k)).then(function (k) { clave = k; conectar(); });
-  function conectar() {
-    var url = E.SERVIDORES[idx % E.SERVIDORES.length], abierto = false, yo;
-    estado('espera', 'Conectando…');
-    yo = con = new E.Mensajeria(url, {
-      estado: function (e) {
-        if (con !== yo) return;
-        if (e === 'abierto') { abierto = true; con.suscribir(tema('t')); hola(); clearInterval(tHola); tHola = setInterval(hola, 25000); }
-        else { clearInterval(tHola); estado('', 'Sin conexión · reintentando…'); idx++; setTimeout(conectar, abierto ? 1500 : 800); }
-      },
-      mensaje: function (t, datos) {
-        E.descifrar(clave, datos).then(function (txt) { var msg = JSON.parse(txt); if (msg.t === 'estado') recibirEstado(msg); }, function () {});
-      }
-    });
-    setTimeout(function () { if (con === yo && !abierto) { try { yo.cerrar(); } catch (e) {} } }, 7000);
-  }
-  function enviar(obj) {
-    if (!clave || !con || !con.abierto) return;
-    obj.n = E.aHex(E.azar(8));
-    E.cifrar(clave, JSON.stringify(obj)).then(function (c) { con.publicar(tema('m'), c); });
-  }
-  function hola() {
-    enviar({ t: 'hola' });
-    setTimeout(function () { if (Date.now() - teleVista > 6000) estado('espera', 'Esperando a la tele… ¿está ElTerrónTV abierta?'); }, 4000);
-  }
-
-  // 3) Lo que se ve en la tele
-  function recibirEstado(s) { est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado a la tele'); pintarAhora(); campoTele(s); }
-
-  // ---- Escribir: cuando la tele tiene un campo de texto abierto, el móvil lo muestra con su teclado.
-  var hojaCampo = null, ultimaTecla = 0, cerradaPara = null, tEnvio = null;
-  function campoTele(s) {
-    var c = s.campo;
-    $('btEscribir').disabled = !(c || s.campoSel);
-    $('btEscribir').textContent = c ? '⌨ Escribir · ' + c.etiqueta : (s.campoSel ? '⌨ Escribir · ' + s.campoSel.etiqueta : '⌨ Escribir');
-    if (!c) { cerradaPara = null; if (hojaCampo) cerrarHoja(); return; }
-    if (cerradaPara === c.id) return;                     // el usuario la cerró para este campo
-    if (!hojaCampo || hojaCampo !== c.id) abrirHoja(c);
-    // Lo que llega de la tele (p. ej. tecleado con el mando) se refleja, salvo si se está escribiendo aquí ahora mismo.
-    else if (Date.now() - ultimaTecla > 1500 && $('texto').value !== c.valor) $('texto').value = c.valor;
-  }
-  function abrirHoja(c) {
-    hojaCampo = c.id;
-    $('hojaEt').textContent = 'Escribir · ' + c.etiqueta;
-    var t = $('texto'); t.type = c.clave ? 'password' : (c.id === 'servidor' ? 'url' : 'text'); t.value = c.valor || '';
-    $('ver').style.display = c.clave ? 'block' : 'none'; $('ver').textContent = '👁';
-    $('hoja').className = 'si';
-    setTimeout(function () { try { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } catch (e) {} }, 60);
-  }
-  function cerrarHoja() { hojaCampo = null; $('hoja').className = ''; try { $('texto').blur(); } catch (e) {} }
-  $('texto').addEventListener('input', function () {
-    ultimaTecla = Date.now();
-    clearTimeout(tEnvio); var v = this.value;
-    tEnvio = setTimeout(function () { enviar({ t: 'texto', v: v }); }, 80);
-  });
-  function hecho() { clearTimeout(tEnvio); enviar({ t: 'texto', v: $('texto').value }); setTimeout(function () { enviar({ t: 'texto_hecho' }); }, 150); cerrarHoja(); vibrar(); }
-  $('texto').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); hecho(); } });
-  $('hecho').addEventListener('click', hecho);
-  $('cerrarHoja').addEventListener('click', function () { cerradaPara = hojaCampo; cerrarHoja(); });
-  $('ver').addEventListener('click', function () { var t = $('texto'); t.type = t.type === 'password' ? 'text' : 'password'; this.textContent = t.type === 'password' ? '👁' : '🙈'; t.focus(); });
-  $('btEscribir').addEventListener('click', function () {
-    if (est && est.campo) { cerradaPara = null; abrirHoja(est.campo); }
-    else if (est && est.campoSel) { cerradaPara = null; enviar({ t: 'editar' }); }
-    vibrar();
-  });
-  function hhmm(s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), mi = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (mi < 10 ? '0' : '') : '') + mi + ':' + (x < 10 ? '0' : '') + x; }
-  function hora(ms) { var d = new Date(ms); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
-  function pintarAhora() {
-    if (!est) return;
-    var img = $('ahoraImg'), barra = $('ahoraBarra'), pct = -1;
-    img.className = ''; img.style.backgroundImage = ''; img.textContent = '';
-    $('ctxPeli').className = 'ctx' + (est.peli ? ' si' : ''); $('ctxVivo').className = 'ctx' + (est.peli ? '' : ' si');
-    if (est.peli) {
-      var p = est.peli, t = p.t + (p.pausa ? 0 : (Date.now() - recibido) / 1000);
-      $('ahoraSup').textContent = p.sup; $('ahoraTit').textContent = p.titulo;
-      $('ahoraSub').textContent = p.d ? hhmm(t) + ' / ' + hhmm(p.d) + (p.pausa ? ' · en pausa' : '') : (p.pausa ? 'En pausa' : 'Cargando…');
-      if (p.img) { img.className = 'portada'; img.style.backgroundImage = 'url("' + p.img.replace(/"/g, '') + '")'; } else img.textContent = '▶';
-      if (p.d) pct = Math.min(100, 100 * t / p.d);
-      $('btPlay').textContent = p.pausa ? '▶ Seguir' : '❚❚ Pausa';
-    } else if (est.vivo) {
-      var v = est.vivo;
-      $('ahoraSup').textContent = v.lista || 'En directo'; $('ahoraTit').textContent = v.n + ' · ' + v.nombre;
-      $('ahoraSub').textContent = v.prog ? hora(v.prog.ini) + '–' + hora(v.prog.fin) + '  ' + v.prog.titulo : (est.pantalla === 'guia' ? 'Guía abierta' : '');
-      if (v.logo) img.style.backgroundImage = 'url("' + v.logo.replace(/"/g, '') + '")'; else img.textContent = v.n;
-      if (v.prog) pct = Math.max(0, Math.min(100, 100 * (Date.now() - v.prog.ini) / (v.prog.fin - v.prog.ini)));
-    } else {
-      var nombres = { guia: 'Guía de canales', bib: 'Biblioteca', serie: 'Serie', ajustes: 'Ajustes', emparejar: 'Emparejar móvil', tv: 'ElTerrónTV' };
-      $('ahoraSup').textContent = 'En la tele'; $('ahoraTit').textContent = est.menu || nombres[est.pantalla] || 'ElTerrónTV'; $('ahoraSub').textContent = '';
-      img.textContent = '📺';
-    }
-    barra.style.display = pct >= 0 ? 'block' : 'none'; $('ahoraHecho').style.width = Math.max(0, pct) + '%';
-  }
-  setInterval(pintarAhora, 1000);
-
-  // 4) Botones → órdenes. Mantener pulsado repite (como el mando físico).
-  function vibrar() { if (navigator.vibrate) navigator.vibrate(10); }
-  function pulsar(b) {
-    var k = b.getAttribute('data-k'), a = b.getAttribute('data-a');
-    if (k) enviar({ t: 'tecla', k: k }); else if (a) enviar({ t: 'accion', a: a });
-    vibrar();
-  }
-  var rep = null, repT = null;
-  function soltar() { clearTimeout(repT); clearInterval(rep); rep = repT = null; var p = document.querySelector('.pulsado'); if (p) p.className = p.className.replace(' pulsado', ''); }
-  var bs = document.querySelectorAll('[data-k],[data-a]');
-  for (var i = 0; i < bs.length; i++) (function (b) {
-    if (b.hasAttribute('data-rep')) {
-      b.addEventListener('pointerdown', function (e) {
-        e.preventDefault(); soltar(); b.className += ' pulsado'; pulsar(b);
-        repT = setTimeout(function () { rep = setInterval(function () { pulsar(b); }, 140); }, 420);
-      });
-      b.addEventListener('pointerup', soltar); b.addEventListener('pointerleave', soltar); b.addEventListener('pointercancel', soltar);
-      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    } else b.addEventListener('click', function () { pulsar(b); });
-  })(bs[i]);
-
-  // 5) Teclado numérico: ir directo a un canal (la tele espera 1,5 s tras el último número)
-  var num = '';
-  $('btNum').addEventListener('click', function () { num = ''; $('numPant').textContent = ''; $('numeros').className = 'si'; vibrar(); });
-  $('numCerrar').addEventListener('click', function () { $('numeros').className = ''; });
-  var ns = document.querySelectorAll('[data-n]');
-  for (var j = 0; j < ns.length; j++) ns[j].addEventListener('click', function () { if (num.length < 4) { num += this.getAttribute('data-n'); $('numPant').textContent = num; vibrar(); } });
-  $('numIr').addEventListener('click', function () {
-    if (!num) return;
-    enviar({ t: 'canal', v: num });
-    $('numeros').className = ''; vibrar();
-  });
-
-  // Al volver a la página (móvil desbloqueado), reconectar si hace falta.
-  document.addEventListener('visibilitychange', function () { if (document.hidden) return; if (!con || !con.abierto) conectar(); else hola(); });
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>

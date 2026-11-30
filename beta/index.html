@@ -177,6 +177,13 @@
   .op.sel.act:before { color: #111; }
   #menuNota { font-size: 16px; color: #8f98a8; margin: 10px 8px 0; line-height: 21px; }
 
+  /* ---------- Permiso: datos de la cuenta al móvil ---------- */
+  #permiso { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: rgba(7,9,13,0.82); z-index: 30; }
+  #permCaja { position: absolute; left: 290px; top: 150px; width: 700px; padding: 36px 44px; border-radius: 22px; background: #121722; border: 1px solid rgba(245,185,66,0.5); text-align: center; }
+  #permCaja h2 { margin: 10px 0 12px; font-size: 30px; }
+  #permCaja p { font-size: 20px; line-height: 29px; color: #c9d0db; margin: 0 0 22px; }
+  #permBotones .bt { margin: 0 8px; min-width: 160px; text-align: center; }
+
   /* ---------- Emparejar móvil ---------- */
   #emparejar { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 70px 80px; }
   #empCaja { float: left; width: 420px; height: 420px; margin: 40px 60px 0 0; background: #fff; border-radius: 22px; padding: 26px; }
@@ -254,6 +261,15 @@
 <div id="ctlPausa" class="oculto"></div>
 <div id="menuPista" class="oculto"></div>
 
+<div id="permiso" class="oculto">
+  <div id="permCaja">
+    <div style="font-size:44px">📱</div>
+    <h2>El móvil pide los datos de tu cuenta</h2>
+    <p>Para ver la guía, las películas y las series <b>en el móvil</b>, este necesita los datos de tu cuenta IPTV. Viajan cifrados y solo se guardan en tu móvil.</p>
+    <div id="permBotones"></div>
+    <p class="gris" style="font-size:16px;margin-top:16px">◀ ▶ elegir · OK confirmar · si no respondes en 1 minuto, se rechaza</p>
+  </div>
+</div>
 <div id="numero" class="oculto"></div>
 <div id="aviso" class="oculto"></div>
 
@@ -288,6 +304,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261130-2254"></script>
+<script src="salon.js?v=20261130-2311"></script>
 </body>
 </html>
