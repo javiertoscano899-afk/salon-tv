@@ -70,6 +70,12 @@
   }
   function recibir(msg) {
     if (msg.t === 'estado') recibirEstado(msg);
+    else if (msg.t === 'aviso') {
+      if (navigator.vibrate) navigator.vibrate([60, 80, 60]);
+      var a = $('aviso'); a.innerHTML = '🔔 Empieza <b>' + esc(msg.titulo) + '</b> en ' + esc(msg.canal) + ' · <u>toca para verlo</u>'; a.style.display = 'block';
+      a.onclick = function () { enviar({ t: 'ver', tipo: 'canal', k: msg.k }); a.style.display = 'none'; };
+      clearTimeout(tAviso); tAviso = setTimeout(function () { a.style.display = 'none'; a.onclick = null; }, 30000);
+    }
     else if (msg.t === 'cuenta') recibirCuenta(msg);
     else if (msg.t === 'progreso') { progresoTele = msg.l || []; if (vistaActual === 'vPelis') pintarBibM('pelis'); if (vistaActual === 'vSeries') pintarBibM('series'); if (fichaAbierta) fichaAbierta(); }
     else if (msg.t === 'cuenta_no') { esperandoCuenta = false; pintarDirecto(); aviso(msg.motivo === 'rechazado' ? 'En la tele se ha elegido «No»' : 'La tele no tiene cuenta configurada'); }

@@ -226,7 +226,7 @@
   // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
   function construirEstado() {
     var s = { t: 'estado', pantalla: pantalla };
-    if ((pantalla === 'tv' || pantalla === 'guia') && actual >= 0 && canales[actual] && !vivoParado) {
+    if ((pantalla === 'tv' || pantalla === 'guia' || pantalla === 'parrilla') && actual >= 0 && canales[actual] && !vivoParado) {
       var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
       s.vivo = { n: c.n, k: c.k, nombre: c.nombre, logo: c.logo || '', lista: nombreZap(), zap: zapCat };
       if (ep) s.vivo.prog = { titulo: ep[0].titulo, ini: ep[0].ini, fin: ep[0].fin };
@@ -244,6 +244,7 @@
     if (pantalla === 'bib') s.menu = bib.modo === 'pelis' ? 'Películas' : 'Series';
     if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
     if (pantalla === 'buscar') s.menu = 'Buscar';
+    if (pantalla === 'parrilla') s.menu = 'Parrilla de programación';
     return s;
   }
   var ultimoEstado = '', ultimoEnvio = 0;
