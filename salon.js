@@ -666,20 +666,29 @@
     try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     mostrarCtl();
   }
-  video.addEventListener('loadedmetadata', function () {
+  // Con algunos archivos (audio E-AC3) la tele tarda en conocer la duración y las pistas:
+  // reanudar y elegir idioma cuando ya se sepan, no en el primer aviso.
+  function prepararVod() {
     if (!vod) return;
-    if (vod.reanudar > 30 && vod.reanudar < (video.duration || 0) - 60) {
-      try { video.currentTime = vod.reanudar; } catch (e) {}
-      avisarBreve('Continuando desde ' + hhmm(vod.reanudar));
+    var d = video.duration;
+    if (!vod.reanudado && d > 0 && d !== Infinity) {
+      vod.reanudado = true;
+      if (vod.reanudar > 30 && vod.reanudar < d - 60) {
+        try { video.currentTime = vod.reanudar; } catch (e) {}
+        avisarBreve('Continuando desde ' + hhmm(vod.reanudar));
+      }
+      vod.reanudar = 0;
     }
-    vod.reanudar = 0;
-    // Si la película trae varias pistas de audio y alguna está en español, la elegimos.
     var at = video.audioTracks;
-    if (at && at.length > 1) {
-      for (var i = 0; i < at.length; i++) if (/^(es|spa)/i.test(at[i].language || '') || /espa/i.test(at[i].label || '')) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === i); break; }
+    if (!vod.idiomaHecho && at && at.length > 0) {
+      vod.idiomaHecho = true;
+      if (at.length > 1) for (var i = 0; i < at.length; i++) if (/^(es|spa)/i.test(at[i].language || '') || /espa/i.test(at[i].label || '')) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === i); break; }
+      log('película lista · ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') + ' · pistas audio=' + at.length + ' · ' + (ahora() - tPedido) + ' ms');
     }
-    log('película abierta · ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') + ' · pistas audio=' + (at ? at.length : '?') + ' · ' + (ahora() - tPedido) + ' ms');
-  }, false);
+  }
+  video.addEventListener('loadedmetadata', prepararVod, false);
+  video.addEventListener('durationchange', prepararVod, false);
+  video.addEventListener('playing', prepararVod, false);
   video.addEventListener('timeupdate', function () {
     if (!vod) return;
     if (visible($('ctl'))) pintarCtl();
@@ -696,7 +705,7 @@
   }, false);
 
   function guardarProgreso() {
-    if (!vod || !(video.currentTime > 0) || !(video.duration > 0) || video.duration === Infinity) return;
+    if (!vod || !vod.reanudado || !(video.currentTime > 0) || !(video.duration > 0) || video.duration === Infinity) return;
     var it = vod.it, t = video.currentTime, d = video.duration;
     if (t < 30 || t > d - 90) { if (t > d - 90) delete progreso[it.k]; }
     else progreso[it.k] = { t: Math.floor(t), d: Math.floor(d), ts: ahora(), nombre: it.nombre, tipo: it.tipo, id: it.id, ext: it.ext, serie: it.serie || '' };
@@ -713,7 +722,7 @@
     if (vod.errores++ < 1 && c !== 4) {
       var t = video.currentTime || 0, it = vod.it;
       avisar('Reconectando…');
-      setTimeout(function () { if (!vod) return; vod.reanudar = t; video.src = rutaVod(it.tipo, it.id, it.ext); try { video.play(); } catch (e) {} }, 2000);
+      setTimeout(function () { if (!vod) return; vod.reanudar = t; vod.reanudado = false; video.src = rutaVod(it.tipo, it.id, it.ext); try { video.play(); } catch (e) {} }, 2000);
       return;
     }
     avisar(c === 4 ? 'Este archivo no se puede abrir.<br><span style="font-size:22px;color:#9aa0a6">Suele ser un archivo dañado o vacío en el servidor. Prueba otro.</span>' : 'Se ha cortado la conexión con el servidor.<br><span style="font-size:22px;color:#9aa0a6">Vuelve a abrirlo: seguirá desde donde ibas.</span>');
