@@ -88,13 +88,23 @@
     x.ontimeout = function () { ko('el servidor tarda demasiado'); };
     x.send();
   }
+  // El servidor a veces responde con el permiso CORS de otra web: reintentar suele bastar.
+  function apiR(accion, ok, ko, intentos) {
+    intentos = intentos || 4;
+    api(accion, ok, function (m) {
+      if (intentos <= 1) { ko(m); return; }
+      log('api ' + (accion.split('&')[0] || 'login') + ' reintento · ' + m);
+      setTimeout(function () { apiR(accion, ok, ko, intentos - 1); }, 800);
+    });
+  }
 
   function cargarXtream(listo, fallo) {
-    api('', function (d) {
+    apiR('', function (d) {
       if (!d || !d.user_info || String(d.user_info.auth) !== '1') { fallo('usuario o contraseña no válidos'); return; }
       log('login ok · estado=' + (d.user_info.status || '?') + ' · conexiones=' + (d.user_info.active_cons || '?') + '/' + (d.user_info.max_connections || '?'));
-      api('get_live_categories', function (lc) {
-        api('get_live_streams', function (ls) {
+      apiR('get_live_categories', function (lc) {
+        // La lista completa llega con un permiso CORS caducado: se pide categoría a categoría (4 a la vez).
+        streamsPorCategoria(lc || [], function (ls) {
           var nombreCat = {}; cats = [];
           for (var i = 0; i < (lc || []).length; i++) { nombreCat[lc[i].category_id] = lc[i].category_name; cats.push({ id: String(lc[i].category_id), nombre: lc[i].category_name }); }
           canales = [];
@@ -113,6 +123,27 @@
         }, fallo);
       }, fallo);
     }, fallo);
+  }
+
+  function streamsPorCategoria(lc, ok, ko) {
+    var todos = [], vistos = {}, sig = 0, pendientes = lc.length, malas = 0, terminado = false;
+    if (!pendientes) { apiR('get_live_streams', ok, ko); return; }
+    function una() {
+      if (sig >= lc.length) return;
+      var id = lc[sig++].category_id;
+      apiR('get_live_streams&category_id=' + encodeURIComponent(id), function (ls) {
+        for (var i = 0; i < (ls || []).length; i++) { var k = ls[i].stream_id; if (!vistos[k]) { vistos[k] = 1; todos.push(ls[i]); } }
+        hecha();
+      }, function () { malas++; hecha(); });
+    }
+    function hecha() {
+      pendientes--;
+      if (pendientes > 0) { una(); return; }
+      if (terminado) return; terminado = true;
+      log('canales por categoría · categorías fallidas=' + malas + '/' + lc.length);
+      if (!todos.length) ko('no se pudo descargar la lista de canales'); else ok(todos);
+    }
+    for (var n = 0; n < 4; n++) una();
   }
 
   function cargarCache() {
