@@ -112,8 +112,11 @@
   .qIt .pos { width: 42px; flex: none; } .qIt .lg { width: 54px; height: 40px; border-radius: 9px; flex: none; background: #fff center/contain no-repeat; }
   .qIt .t1 { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .qIt .t2 { font-size: 12px; color: var(--gris); margin-top: 2px; }
   /* Parrilla del móvil */
-  #dParrilla { position: relative; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
-  .gTiempo { position: relative; height: 26px; }
+  /* La parrilla se desplaza en las dos direcciones dentro de su caja: así la regla de horas (arriba) y los canales (izquierda) quedan siempre a la vista. */
+  #dParrilla { position: relative; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+               height: calc(100vh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: calc(100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .gTiempo { position: sticky; top: 0; z-index: 3; height: 26px; background: var(--fondo); border-bottom: 1px solid #1c2332; }
+  .gEsq { position: sticky; left: 0; z-index: 4; width: 78px; height: 26px; background: var(--fondo); float: left; }
   .gHora { position: absolute; top: 4px; font-size: 11.5px; color: var(--gris); border-left: 1px solid #2a3242; padding-left: 5px; height: 20px; }
   .gFila { position: relative; height: 56px; border-bottom: 1px solid #10151f; }
   .gCan { position: sticky; left: 0; z-index: 2; width: 78px; height: 56px; float: left; background: var(--fondo); display: flex; align-items: center; justify-content: center; flex-direction: column; border-right: 1px solid #1c2332; }
@@ -121,6 +124,7 @@
   .gCan .lg.sin { background: var(--caja2); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--gris); }
   .gCan small { font-size: 10px; color: var(--gris); margin-top: 2px; }
   .gProg { position: absolute; top: 4px; height: 48px; border-radius: 8px; background: var(--caja); padding: 4px 8px; overflow: hidden; font-size: 12.5px; line-height: 1.25; }
+  .gProg .gTxt { will-change: transform; }
   .gProg b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
   .gProg span { color: var(--gris); font-size: 11px; }
   .gProg.ya { background: #1d2738; box-shadow: inset 3px 0 0 var(--verde); }

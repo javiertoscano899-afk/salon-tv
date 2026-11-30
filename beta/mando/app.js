@@ -192,7 +192,7 @@
   });
 
   // ================================================================ parrilla en el móvil
-  var PXM = 4, epgP = {}, colaP = [], actP = 0, obsP = null, progsM = [];   // 4 px por minuto
+  var PXM = 4, epgP = {}, colaP = [], actP = 0, progsM = [];   // 4 px por minuto
   // (igual que en la tele) La programación del proveedor a veces se pisa (1:00–2:00 y 1:30–2:30 en el mismo canal).
   // Regla: cada programa dura hasta que empieza el siguiente; el mismo programa repetido seguido se une;
   // lo que queda con menos de 2 min (duplicados recortados) se descarta.
@@ -211,7 +211,7 @@
   }
   function treinta(t) { return Math.floor(t / 1800000) * 1800000; }
   function pintarParrillaM(lista) {
-    var P = $('dParrilla'), t0 = treinta(Date.now()) - 1800000, horas = 14, ancho = horas * 60 * PXM, h = '<div class="gTiempo" style="width:' + (ancho + 78) + 'px">';
+    var P = $('dParrilla'), t0 = treinta(Date.now()) - 1800000, horas = 14, ancho = horas * 60 * PXM, h = '<div class="gTiempo" style="width:' + (ancho + 78) + 'px"><div class="gEsq"></div>';
     for (var t = t0; t < t0 + horas * 3600000; t += 1800000) h += '<div class="gHora" style="left:' + (78 + (t - t0) / 60000 * PXM) + 'px">' + hora(t) + '</div>';
     h += '</div>';
     for (var i = 0; i < lista.length; i++) {
@@ -221,10 +221,20 @@
     }
     h += '<div class="gAhora" style="left:' + (78 + (Date.now() - t0) / 60000 * PXM) + 'px"></div>';
     P.innerHTML = h; P._t0 = t0; P._fin = t0 + horas * 3600000;
-    P.scrollLeft = Math.max(0, (Date.now() - t0) / 60000 * PXM - 60);
-    if (obsP) obsP.disconnect();
-    obsP = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { obsP.unobserve(e.target); pedirEpgP(e.target); } }); }, { rootMargin: '300px 0px' });
-    var fs = P.querySelectorAll('.gFila'); for (var j = 0; j < fs.length; j++) obsP.observe(fs[j]);
+    P.scrollLeft = Math.max(0, (Date.now() - t0) / 60000 * PXM - 20 * PXM);   // «ahora» con 20 min de margen a la izquierda
+    P.scrollTop = 0; titulosVisibles();
+    filasPedidas = {}; pedirFilasVisibles();
+  }
+  // Pide la programación de las filas que caen dentro de la caja (más un margen), al abrir y al deslizar.
+  var filasPedidas = {};
+  function pedirFilasVisibles() {
+    var P = $('dParrilla'); if (P.style.display === 'none') return;
+    var arriba = P.scrollTop - 200, abajo = P.scrollTop + P.clientHeight + 400, fs = P.querySelectorAll('.gFila');
+    for (var i = 0; i < fs.length; i++) {
+      var y = fs[i].offsetTop, s = fs[i].getAttribute('data-s');
+      if (y > abajo) break;
+      if (y + 56 >= arriba && !filasPedidas[s]) { filasPedidas[s] = 1; pedirEpgP(fs[i]); }
+    }
   }
   function pedirEpgP(fila) {
     var s = fila.getAttribute('data-s'), e = epgP[s];
@@ -247,11 +257,26 @@
     for (var i = 0; i < l.length; i++) {
       var p = l[i]; if (p.fin <= t0 || p.ini >= t1) continue;
       var a = Math.max(p.ini, t0), b = Math.min(p.fin, t1), idx = progsM.length; progsM.push({ p: p, k: k });
-      h += '<div class="gProg' + (p.ini <= ahora && ahora < p.fin ? ' ya' : '') + (p.fin <= ahora ? ' pasado' : '') + '" data-p="' + idx + '" style="left:' + (78 + (a - t0) / 60000 * PXM + 2) + 'px;width:' + Math.max(8, (b - a) / 60000 * PXM - 4) + 'px">' +
-           '<b>' + (av[k + ':' + p.ini] ? '🔔 ' : '') + esc(p.titulo) + '</b><span>' + hora(p.ini) + '</span></div>';
+      var x = 78 + (a - t0) / 60000 * PXM + 2, w = Math.max(8, (b - a) / 60000 * PXM - 4);
+      h += '<div class="gProg' + (p.ini <= ahora && ahora < p.fin ? ' ya' : '') + (p.fin <= ahora ? ' pasado' : '') + '" data-p="' + idx + '" data-x="' + x + '" data-w="' + w + '" style="left:' + x + 'px;width:' + w + 'px">' +
+           '<div class="gTxt"><b>' + (av[k + ':' + p.ini] ? '🔔 ' : '') + esc(p.titulo) + '</b><span>' + hora(p.ini) + '</span></div></div>';
     }
     fila.insertAdjacentHTML('beforeend', h);
+    titulosVisibles();
   }
+  // Si un programa empezó antes de lo que se ve, su título se desplaza para seguir leyéndose entero.
+  var rafT = 0;
+  function titulosVisibles() {
+    if (rafT) return;
+    rafT = requestAnimationFrame(function () {
+      rafT = 0; var P = $('dParrilla'), borde = P.scrollLeft + 78, gs = P.querySelectorAll('.gProg[data-x]');
+      for (var i = 0; i < gs.length; i++) {
+        var x = +gs[i].getAttribute('data-x'), w = +gs[i].getAttribute('data-w'), d = Math.max(0, Math.min(borde - x, w - 70));
+        gs[i].firstChild.style.transform = d > 0 ? 'translateX(' + d + 'px)' : '';
+      }
+    });
+  }
+  $('dParrilla').addEventListener('scroll', function () { titulosVisibles(); pedirFilasVisibles(); }, { passive: true });
   $('dParrilla').addEventListener('click', function (e) {
     var g = e.target.closest('[data-p]'); if (g) { abrirFichaProg(progsM[+g.getAttribute('data-p')]); vibrar(); return; }
     var f = e.target.closest('.gCan'); if (f) { enviar({ t: 'ver', tipo: 'canal', k: f.parentNode.getAttribute('data-k'), cat: catSel }); aviso('Poniendo el canal en la tele…'); vibrar(); }
