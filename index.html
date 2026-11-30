@@ -16,7 +16,7 @@
   .gris { color: #8f98a8; }
 
   /* ---------- Pestañas (comunes a guía y biblioteca) ---------- */
-  #tabs { position: absolute; left: 0; top: 0; width: 1280px; height: 64px; padding: 0 44px; z-index: 5;
+  #tabs { position: absolute; left: 0; top: 0; width: 1280px; height: 70px; padding: 6px 60px 0; z-index: 5;
           background: linear-gradient(to bottom, rgba(7,9,13,0.95), rgba(7,9,13,0)); }
   #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 34px; letter-spacing: 1px; }
   #logoApp span { color: #f5b942; }
@@ -27,7 +27,7 @@
   #reloj { float: right; height: 64px; line-height: 64px; font-size: 24px; color: #dfe4ec; }
 
   /* ---------- Barra de canal ---------- */
-  #barra { position: absolute; left: 0; right: 0; bottom: 0; height: 210px; padding: 70px 50px 0;
+  #barra { position: absolute; left: 0; right: 0; bottom: 0; height: 230px; padding: 76px 70px 0;
            background: linear-gradient(to top, rgba(7,9,13,0.97) 45%, rgba(7,9,13,0)); }
   #barraLogo { float: left; width: 150px; height: 100px; margin-right: 24px; background: rgba(255,255,255,0.07); border-radius: 12px; text-align: center; overflow: hidden; }
   #barraLogo img { max-width: 130px; max-height: 84px; margin-top: 8px; }
@@ -38,7 +38,7 @@
   #barraProg { height: 6px; margin-top: 10px; width: 620px; background: rgba(255,255,255,0.15); border-radius: 3px; }
   #barraProg div { height: 6px; background: #f5b942; border-radius: 3px; }
   #barraDespues { font-size: 19px; margin-top: 8px; color: #8f98a8; white-space: nowrap; overflow: hidden; }
-  #barraHora { position: absolute; right: 50px; top: 80px; font-size: 30px; color: #dfe4ec; }
+  #barraHora { position: absolute; right: 70px; top: 86px; font-size: 30px; color: #dfe4ec; }
 
   #numero { position: absolute; right: 50px; top: 40px; min-width: 160px; padding: 10px 26px; text-align: center; z-index: 20;
             font-size: 72px; font-weight: bold; color: #f5b942; background: rgba(7,9,13,0.92); border-radius: 14px; border: 2px solid rgba(245,185,66,0.5); }
@@ -68,7 +68,7 @@
   .col.activa .ch.sel .lg { background: rgba(255,255,255,0.92); }
   #scroll { position: absolute; left: 810px; top: 86px; width: 4px; height: 590px; background: rgba(255,255,255,0.07); border-radius: 2px; }
   #scrollPos { position: absolute; left: 0; width: 4px; background: rgba(245,185,66,0.7); border-radius: 2px; }
-  #gDet { position: absolute; left: 850px; bottom: 56px; width: 400px; padding: 20px 22px; border-radius: 16px;
+  #gDet { position: absolute; left: 840px; bottom: 64px; width: 400px; padding: 20px 22px; border-radius: 16px;
           background: rgba(7,9,13,0.88); border: 1px solid rgba(255,255,255,0.08); }
   #gDetLogo { height: 60px; margin-bottom: 10px; }
   #gDetLogo img { max-height: 60px; max-width: 160px; }
@@ -78,7 +78,7 @@
   #gDetProg div { height: 5px; background: #f5b942; border-radius: 3px; }
   #gDetDesc { font-size: 16px; color: #aab2c0; line-height: 21px; max-height: 63px; overflow: hidden; margin-top: 6px; }
   #gDetDespues { font-size: 17px; color: #8f98a8; margin-top: 10px; white-space: nowrap; overflow: hidden; }
-  .ayuda { position: absolute; left: 44px; bottom: 14px; font-size: 17px; color: #7c8596; }
+  .ayuda { position: absolute; left: 60px; bottom: 26px; font-size: 17px; color: #7c8596; }
   .ayuda b { color: #dfe4ec; }
 
   /* ---------- Biblioteca (películas / series) ---------- */
@@ -92,13 +92,13 @@
   #heroMeta { font-size: 19px; color: #c0c7d2; margin-top: 10px; white-space: nowrap; overflow: hidden; }
   .nota { color: #111; background: #f5b942; padding: 1px 8px; border-radius: 5px; font-weight: bold; margin-right: 10px; }
   #heroPlot { font-size: 18px; line-height: 25px; color: #aab2c0; margin-top: 12px; max-height: 100px; overflow: hidden; }
-  #chips { position: absolute; left: 60px; top: 346px; width: 1040px; height: 40px; white-space: nowrap; overflow: hidden; }
+  #chips { position: absolute; left: 60px; top: 332px; width: 1040px; height: 40px; white-space: nowrap; overflow: hidden; }
   .chip { display: inline-block; height: 36px; line-height: 32px; padding: 0 16px; margin-right: 8px; font-size: 18px; color: #aab2c0;
           border-radius: 18px; border: 2px solid rgba(255,255,255,0.12); }
   .chip.act { color: #fff; border-color: rgba(245,185,66,0.8); }
   .foco .chip.sel { background: #f5b942; color: #111; border-color: #f5b942; font-weight: bold; }
-  #bibCuenta { position: absolute; right: 50px; top: 354px; font-size: 18px; color: #7c8596; }
-  #grid { position: absolute; left: 54px; top: 398px; width: 1180px; height: 312px; }
+  #bibCuenta { position: absolute; right: 64px; top: 340px; font-size: 18px; color: #7c8596; }
+  #grid { position: absolute; left: 54px; top: 382px; width: 1180px; height: 312px; }
   .card { position: absolute; width: 118px; height: 150px; border-radius: 10px; overflow: hidden; background: #151a24; border: 3px solid transparent; }
   .card .nm { position: absolute; left: 6px; right: 6px; top: 10px; font-size: 14px; color: #8f98a8; line-height: 18px; max-height: 108px; overflow: hidden; white-space: normal; }
   .card img { position: absolute; left: 0; top: 0; width: 112px; height: 144px; object-fit: cover; }
@@ -133,18 +133,47 @@
   #eps.foco .ep.sel { border-color: #f5b942; background: rgba(245,185,66,0.12); }
 
   /* ---------- Reproductor de películas ---------- */
-  #ctl { position: absolute; left: 0; right: 0; bottom: 0; height: 230px; padding: 70px 60px 0;
-         background: linear-gradient(to top, rgba(7,9,13,0.97) 50%, rgba(7,9,13,0)); }
-  #ctlSup { font-size: 19px; color: #f5b942; white-space: nowrap; overflow: hidden; height: 22px; }
-  #ctlNombre { font-size: 32px; font-weight: bold; white-space: nowrap; overflow: hidden; margin-top: 4px; }
-  #ctlBarra { position: relative; height: 8px; margin: 18px 0 12px; background: rgba(255,255,255,0.18); border-radius: 4px; }
-  #ctlHecho { position: absolute; left: 0; top: 0; height: 8px; background: #f5b942; border-radius: 4px; }
-  #ctlPunto { position: absolute; top: -6px; width: 20px; height: 20px; margin-left: -10px; background: #fff; border-radius: 10px; }
-  #ctlInfo { font-size: 18px; color: #8f98a8; }
-  #ctlInfo b { color: #dfe4ec; }
-  #ctlTiempo { float: right; font-size: 22px; color: #eef1f6; }
-  #ctlPausa { position: absolute; left: 580px; top: 290px; width: 120px; height: 120px; border-radius: 60px; background: rgba(7,9,13,0.75);
-              text-align: center; line-height: 120px; font-size: 46px; color: #fff; }
+  /* La tele recorta los bordes (overscan): todo lo importante queda dentro de un margen de seguridad. */
+  #ctlArriba { position: absolute; left: 0; top: 0; width: 1280px; height: 150px; padding: 34px 70px 0;
+               background: linear-gradient(to bottom, rgba(7,9,13,0.92), rgba(7,9,13,0)); }
+  #ctlSup { font-size: 20px; color: #f5b942; white-space: nowrap; overflow: hidden; height: 24px; width: 980px; }
+  #ctlNombre { font-size: 32px; font-weight: bold; white-space: nowrap; overflow: hidden; margin-top: 4px; width: 980px; }
+  #ctlReloj { position: absolute; right: 70px; top: 36px; font-size: 28px; color: #dfe4ec; }
+  #ctlAbajo { position: absolute; left: 0; top: 470px; width: 1280px; height: 250px; padding: 70px 70px 0;
+              background: linear-gradient(to top, rgba(7,9,13,0.96) 55%, rgba(7,9,13,0)); }
+  #ctlTiempos { height: 30px; font-size: 22px; color: #eef1f6; }
+  #ctlFin { float: right; color: #aab2c0; }
+  #ctlBarra { position: relative; height: 8px; margin: 10px 0 0; background: rgba(255,255,255,0.2); border-radius: 4px; }
+  #ctlBarra.foco { height: 12px; margin-top: 8px; }
+  #ctlBuffer { position: absolute; left: 0; top: 0; height: 100%; background: rgba(255,255,255,0.25); border-radius: 4px; }
+  #ctlHecho { position: absolute; left: 0; top: 0; height: 100%; background: #f5b942; border-radius: 4px; }
+  #ctlPunto { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: #fff; border-radius: 11px; }
+  #ctlBarra.foco #ctlPunto { width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 14px; background: #f5b942; border: 3px solid #fff; }
+  #ctlSalto { position: absolute; top: -52px; margin-left: -50px; width: 100px; text-align: center; font-size: 21px; font-weight: bold;
+              background: #f5b942; color: #111; border-radius: 8px; padding: 4px 0; }
+  #ctlBotones { margin-top: 26px; height: 52px; white-space: nowrap; }
+  .bt { display: inline-block; height: 50px; line-height: 46px; padding: 0 20px; margin-right: 10px; font-size: 20px; color: #dfe4ec;
+        border-radius: 25px; border: 2px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); vertical-align: top; }
+  .bt.grande { font-weight: bold; min-width: 150px; text-align: center; }
+  .bt.der { float: right; margin-right: 0; margin-left: 10px; }
+  .bt.no { opacity: 0.35; }
+  .bt.sel { background: #f5b942; border-color: #f5b942; color: #111; font-weight: bold; }
+  .bt small { color: #aab2c0; font-size: 17px; }
+  .bt.sel small { color: #3a2c00; }
+  #ctlAyuda { position: absolute; left: 70px; bottom: 30px; font-size: 16px; color: #7c8596; }
+  #ctlAyuda b { color: #c9d0db; }
+  #ctlPausa { position: absolute; left: 590px; top: 300px; width: 100px; height: 100px; border-radius: 50px; background: rgba(7,9,13,0.7); }
+  #ctlPausa:before, #ctlPausa:after { content: ''; position: absolute; top: 30px; width: 12px; height: 40px; background: #fff; border-radius: 3px; }
+  #ctlPausa:before { left: 34px; } #ctlPausa:after { left: 54px; }
+  /* Menú de audio / subtítulos */
+  #menuPista { position: absolute; right: 70px; bottom: 160px; width: 420px; padding: 18px; border-radius: 16px; z-index: 6;
+               background: rgba(13,16,23,0.97); border: 1px solid rgba(255,255,255,0.12); }
+  #menuPista h3 { margin: 0 0 10px 8px; font-size: 22px; color: #f5b942; }
+  .op { height: 48px; line-height: 48px; padding: 0 16px; font-size: 21px; border-radius: 10px; white-space: nowrap; overflow: hidden; }
+  .op.act:before { content: '✓ '; color: #7ee0a1; font-weight: bold; }
+  .op.sel { background: #f5b942; color: #111; font-weight: bold; }
+  .op.sel.act:before { color: #111; }
+  #menuNota { font-size: 16px; color: #8f98a8; margin: 10px 8px 0; line-height: 21px; }
 
   /* ---------- Ajustes ---------- */
   #ajustes { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 90px 120px; }
@@ -201,12 +230,16 @@
 <div id="tabs" class="oculto"></div>
 
 <div id="ctl" class="oculto">
-  <div id="ctlSup"></div>
-  <div id="ctlNombre"></div>
-  <div id="ctlBarra"><div id="ctlHecho"></div><div id="ctlPunto"></div></div>
-  <div id="ctlInfo"><span id="ctlTiempo"></span><b>OK</b> pausa · <b>◀ ▶</b> 30 s · <b>▲ ▼</b> 5 min · <b>0</b> idioma · <b>ATRÁS</b> salir</div>
+  <div id="ctlArriba"><div id="ctlSup"></div><div id="ctlNombre"></div><div id="ctlReloj"></div></div>
+  <div id="ctlAbajo">
+    <div id="ctlTiempos"><span id="ctlFin"></span><span id="ctlTiempo"></span></div>
+    <div id="ctlBarra"><div id="ctlBuffer"></div><div id="ctlHecho"></div><div id="ctlPunto"></div><div id="ctlSalto" class="oculto"></div></div>
+    <div id="ctlBotones"></div>
+  </div>
+  <div id="ctlAyuda"></div>
 </div>
-<div id="ctlPausa" class="oculto">❚❚</div>
+<div id="ctlPausa" class="oculto"></div>
+<div id="menuPista" class="oculto"></div>
 
 <div id="numero" class="oculto"></div>
 <div id="aviso" class="oculto"></div>
