@@ -78,7 +78,8 @@
       var campo = campoActivo();
       if (campo) { campo.el.value = m.v.slice(0, 300); vigilarEstado(); }
     } else if (m.t === 'texto_hecho') {
-      if (campoActivo()) procesarTecla('ok');          // igual que OK con el mando: confirma y pasa al siguiente
+      if (pantalla === 'buscar') { if (busc.res.length) { busc.zona = 'res'; busc.sel = primeraSeleccionable(0, 1); pintarBuscar(); } }   // «Hecho» en el móvil: a los resultados
+      else if (campoActivo()) procesarTecla('ok');     // igual que OK con el mando: confirma y pasa al siguiente
     } else if (m.t === 'editar') {
       // «Escribir» en el móvil con un campo seleccionado pero sin abrir: lo abre.
       if (pantalla === 'ajustes' && !aj.editando && campoSeleccionado()) procesarTecla('ok');
@@ -216,7 +217,10 @@
     var n = fila && fila.getAttribute && fila.getAttribute('data-campo'), inp = fila && fila.querySelector && fila.querySelector('input');
     return n && inp ? { id: n, etiqueta: ETIQUETAS[n] || n, el: inp, clave: n === 'clave' } : null;
   }
-  function campoActivo() { return pantalla === 'ajustes' && aj.editando ? campoDeFila(aj.filas[aj.sel]) : null; }
+  function campoActivo() {
+    if (pantalla === 'buscar') return { id: 'buscar', etiqueta: 'Buscar', el: campoBuscar, clave: false };   // en Buscar siempre se puede escribir
+    return pantalla === 'ajustes' && aj.editando ? campoDeFila(aj.filas[aj.sel]) : null;
+  }
   function campoSeleccionado() { return pantalla === 'ajustes' ? campoDeFila(aj.filas[aj.sel]) : null; }
 
   // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
@@ -239,6 +243,7 @@
     s.prog = 0; for (var pk in progreso) s.prog = Math.max(s.prog, progreso[pk].ts || 0);   // marca de cambio de «Seguir viendo»
     if (pantalla === 'bib') s.menu = bib.modo === 'pelis' ? 'Películas' : 'Series';
     if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
+    if (pantalla === 'buscar') s.menu = 'Buscar';
     return s;
   }
   var ultimoEstado = '', ultimoEnvio = 0;

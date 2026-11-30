@@ -129,6 +129,7 @@
     parar(); avisar(''); cerrarMenu();
     mostrar($('ctl'), false); mostrar($('ctlPausa'), false);
     if (volver === 'serie') { pantalla = 'serie'; mostrar($('serie'), true); pintarSerie(); return; }
+    if (volver === 'buscar') { abrirBuscar(); return; }
     // Elegida desde el móvil viendo la tele: volver a lo que se estaba viendo (el directo).
     if (volver === 'directo') { pantalla = 'tv'; if (actual >= 0) { vivoParado = true; reanudarVivo(); } else abrirGuia(); return; }
     pantalla = 'bib';

@@ -184,6 +184,28 @@
   #permCaja p { font-size: 20px; line-height: 29px; color: #c9d0db; margin: 0 0 22px; }
   #permBotones .bt { margin: 0 8px; min-width: 160px; text-align: center; }
 
+  /* ---------- Buscar ---------- */
+  #buscar { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; }
+  #bIzq { position: absolute; left: 60px; top: 86px; width: 560px; }
+  #bQ { height: 64px; line-height: 60px; padding: 0 18px; border-radius: 14px; border: 2px solid #f5b942; background: #121722; font-size: 26px; white-space: nowrap; overflow: hidden; margin-bottom: 22px; }
+  #bQ .cursor { display: inline-block; width: 3px; height: 30px; background: #f5b942; vertical-align: middle; margin-left: 2px; }
+  #bTeclado { position: relative; height: 300px; }
+  .tk { position: absolute; height: 54px; line-height: 54px; text-align: center; border-radius: 10px; background: #151b27; font-size: 21px; font-weight: bold; color: #dfe4ec; }
+  .tk.sel { background: #f5b942; color: #111; }
+  #bDer { position: absolute; left: 660px; top: 86px; width: 560px; }
+  #bEstado { font-size: 16px; color: #7c8596; height: 22px; text-align: right; margin-bottom: 6px; }
+  .bCab { font-size: 15px; color: #f5b942; text-transform: uppercase; letter-spacing: 1px; height: 30px; line-height: 34px; padding-left: 6px; font-weight: bold; }
+  .bRes { height: 66px; padding: 6px 10px; border-radius: 12px; margin-bottom: 2px; overflow: hidden; border: 2px solid transparent; }
+  .bRes.sel { border-color: #f5b942; background: rgba(245,185,66,0.12); }
+  .bImg { float: left; width: 38px; height: 54px; margin-right: 14px; border-radius: 6px; overflow: hidden; background: #151a24; position: relative; }
+  .bImg.logo { width: 64px; height: 46px; margin-top: 4px; background: rgba(255,255,255,0.9); }
+  .bImg img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+  .bImg.logo img { object-fit: contain; }
+  .bTit { font-size: 20px; font-weight: bold; white-space: nowrap; overflow: hidden; margin-top: 4px; }
+  .bSub { font-size: 15px; color: #8f98a8; margin-top: 4px; white-space: nowrap; overflow: hidden; }
+  .bRes.nocomp .bTit { color: #6b7280; }
+  .bVacio { font-size: 21px; color: #8f98a8; padding: 40px 10px; line-height: 32px; }
+
   /* ---------- Emparejar móvil ---------- */
   #emparejar { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 70px 80px; }
   #empCaja { float: left; width: 420px; height: 420px; margin: 40px 60px 0 0; background: #fff; border-radius: 22px; padding: 26px; }
@@ -247,6 +269,15 @@
   <div class="ayuda"><b>OK</b> ver episodio · <b>▲</b> temporadas · <b>CH+ CH−</b> página · <b>ATRÁS</b> volver</div>
 </div>
 
+<div id="buscar" class="oculto">
+  <div id="bIzq">
+    <div id="bQ"></div>
+    <div id="bTeclado"></div>
+    <div class="ayuda" style="position:fixed;left:60px;bottom:26px"><b>OK</b> escribir · <b>▶</b> al final de la fila: resultados · también puedes escribir desde el móvil · <b>ATRÁS</b> salir</div>
+  </div>
+  <div id="bDer"><div id="bEstado"></div><div id="bRes"></div></div>
+</div>
+
 <div id="tabs" class="oculto"></div>
 
 <div id="ctl" class="oculto">
@@ -304,6 +335,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261130-2338"></script>
+<script src="salon.js?v=20261130-2351"></script>
 </body>
 </html>

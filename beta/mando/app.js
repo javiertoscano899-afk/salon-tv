@@ -30,6 +30,7 @@
     if (v === 'vDirecto') abrirDirecto();
     if (v === 'vPelis') abrirBibM('pelis');
     if (v === 'vSeries') abrirBibM('series');
+    if (v === 'vBuscar') abrirBuscarM();
     pintarMini(); window.scrollTo(0, 0);
   }
   var navs = document.querySelectorAll('nav button');
@@ -520,6 +521,68 @@
     return r;
   }
 
+  // ================================================================ buscar en el móvil (mismo motor que la tele)
+  var S = window.Buscador, indiceM = null, cargandoIndice = null, tBusca = null;
+  function abrirBuscarM() {
+    if (!cuenta) { $('qRes').innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); $('qEstado').textContent = ''; return; }
+    prepararIndiceM();
+    setTimeout(function () { try { $('qMovil').focus(); } catch (e) {} }, 80);
+    buscarM();
+  }
+  function entradasCanales() {
+    var c = canales || leer(GUARDA.canales, null); if (!c || !c.ch) return [];
+    return c.ch.map(function (x) { return { tipo: 'canal', nombre: x[1], nn: S.normalizar(x[1]), n: x[0], k: 'x' + x[3], img: x[4] }; });
+  }
+  function prepararIndiceM() {
+    if (!indiceM) { var g = leer('elterron.indice', null); if (g && g.p) usarIndiceM(g); }
+    if (!canales && cuenta) cargarCanales(false);
+    if ((indiceM && Date.now() - indiceM.t < 24 * 3600000) || cargandoIndice) return;
+    cargandoIndice = { hechas: 0, total: 0 };
+    var p = [], s = [], tareas = [], vistos = {};
+    api('get_vod_categories', function (vc) { api('get_series_categories', function (sc) {
+      (vc || []).forEach(function (c) { tareas.push('get_vod_streams&category_id=' + encodeURIComponent(c.category_id)); });
+      (sc || []).forEach(function (c) { tareas.push('get_series&category_id=' + encodeURIComponent(c.category_id)); });
+      cargandoIndice.total = tareas.length; var sig = 0, pend = tareas.length; pintarEstadoQ();
+      function una() { if (sig >= tareas.length) return; var t = tareas[sig++], pel = /^get_vod/.test(t);
+        api(t, function (l) { (l || []).forEach(function (x) { var k = pel ? 'm' + x.stream_id : 's' + x.series_id; if (vistos[k]) return; vistos[k] = 1;
+          if (pel) p.push([x.stream_id, x.name || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
+          else s.push([x.series_id, x.name || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]); }); hecha(); }, hecha, 3); }
+      function hecha() { cargandoIndice.hechas++; pintarEstadoQ(); if (--pend > 0) { una(); return; }
+        var g = { t: Date.now(), p: p, s: s }; guardar('elterron.indice', g); usarIndiceM(g); cargandoIndice = null; pintarEstadoQ(); buscarM(); }
+      if (!tareas.length) hecha(); else for (var n = 0; n < 4; n++) una();
+    }, function () { cargandoIndice = null; pintarEstadoQ(); }); }, function () { cargandoIndice = null; pintarEstadoQ(); });
+  }
+  function usarIndiceM(g) {
+    indiceM = { t: g.t, l: g.p.map(function (x) { return { tipo: 'peli', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; })
+      .concat(g.s.map(function (x) { return { tipo: 'serie', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), nota: x[2], img: x[3], k: 's' + x[0] }; })) };
+  }
+  function pintarEstadoQ() {
+    $('qEstado').textContent = cargandoIndice ? 'Preparando la búsqueda… ' + cargandoIndice.hechas + ' de ' + (cargandoIndice.total || '…') + (indiceM ? ' (actualizando)' : ' · solo la primera vez')
+                                              : (indiceM ? indiceM.l.length + ' películas y series' : '');
+  }
+  $('qMovil').addEventListener('input', function () { clearTimeout(tBusca); tBusca = setTimeout(buscarM, 120); });
+  $('qMovil').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+  var resM = [];
+  function buscarM() {
+    if (!S || !cuenta) return;
+    pintarEstadoQ();
+    var q = $('qMovil').value, r = S.buscar((indiceM ? indiceM.l : []).concat(entradasCanales()), q, 25), h = '';
+    resM = [];
+    function seccion(t, l) { if (!l.length) return; h += '<div class="qCab">' + t + '</div>'; l.forEach(function (it) { resM.push(it); var i = resM.length - 1, p = progresoDe(it.k), ok = it.tipo !== 'peli' || compatible(it.ext);
+      h += '<div class="qIt" data-q="' + i + '">' + (it.tipo === 'canal' ? (it.img ? '<div class="lg" style="background-image:url(&quot;' + esc(it.img) + '&quot;)"></div>' : '<div class="lg" style="background:var(--caja2);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--gris)">' + it.n + '</div>') : '<div class="pos" data-img="' + esc(it.img) + '"><div class="alt"></div></div>') +
+           '<div style="min-width:0"><div class="t1">' + (it.tipo === 'canal' ? '<span class="gris">' + it.n + '</span> ' : '') + esc(it.nombre) + '</div><div class="t2">' +
+           (it.tipo === 'canal' ? 'Canal · tocar para verlo en la tele' : (it.tipo === 'serie' ? 'Serie' : 'Película')) + (it.nota ? ' · <span class="ac">★ ' + it.nota.toFixed(1) + '</span>' : '') +
+           (p ? ' · <span class="ac">Vas por ' + hhmm(p.t) + '</span>' : '') + (ok ? '' : ' · <span style="color:#ff8a80">no compatible</span>') + '</div></div></div>'; }); }
+    seccion('Canales', r.canales.slice(0, 8)); seccion('Películas', r.pelis); seccion('Series', r.series);
+    if (!h) h = '<div class="vacio">' + (S.normalizar(q).length < 2 ? 'Escribe al menos 2 letras (o dicta con el micrófono del teclado).' : (indiceM || !cargandoIndice ? 'Sin resultados para «' + esc(q) + '».' : 'Preparando la búsqueda…')) + '</div>';
+    $('qRes').innerHTML = h; imagenesPerezosas($('qRes'));
+  }
+  $('qRes').addEventListener('click', function (e) {
+    var f = e.target.closest('[data-q]'); if (!f) return; var it = resM[+f.getAttribute('data-q')]; vibrar();
+    if (it.tipo === 'canal') { enviar({ t: 'ver', tipo: 'canal', k: it.k, cat: '*todos' }); aviso('Poniendo el canal en la tele…'); }
+    else if (it.tipo === 'serie') abrirFichaSerie(it); else abrirFichaPeli(it);
+  });
+
   // ---- datos inventados para el modo demostración (capturas de diseño)
   function datosDemo(a) {
     var tit = ['La última ola', 'Puerto de sombras', 'Atardecer rojo', 'El faro', 'Marea alta', 'Redes', 'Sal y arena', 'El pescador', 'Horizonte', 'Mar de fondo', 'La barca', 'Levante'];
@@ -549,13 +612,14 @@
       mando: { t: 'estado', pantalla: 'tv', favs: ['x101', 'x104'], vivo: { n: 2, k: 'x101', nombre: 'Deportes FHD', logo: '', lista: '★ Favoritos', prog: { titulo: 'Fútbol: Liga', ini: ahoraMs - 1500000, fin: ahoraMs + 2100000 } } },
       peli: { t: 'estado', pantalla: 'peli', favs: [], peli: { titulo: 'Película de ejemplo', sup: 'Película', img: '', d: 6480, t: 2400, pausa: false } },
       directo: null, sincuenta: null };
-    D.directo = D.mando; D.pelis = D.mando; D.series = D.mando; D.ficha = D.mando; D.fichaserie = D.mando; D.orden = D.mando;
+    D.directo = D.mando; D.pelis = D.mando; D.series = D.mando; D.ficha = D.mando; D.fichaserie = D.mando; D.orden = D.mando; D.buscar = D.mando;
     progresoTele = [{ k: 'm502', t: 2400, d: 6480, ts: 1, nombre: 'Atardecer rojo', tipo: 'peli', id: 502, ext: 'mkv', img: '' }];
     if (demo[1] === 'sincuenta') { cuenta = null; D.sincuenta = D.mando; }
     catSel = '*todos';
     setTimeout(function () { recibirEstado(D[demo[1]] || D.mando); if (demo[1] === 'directo' || demo[1] === 'sincuenta') irVista('vDirecto');
       if (demo[1] === 'pelis' || demo[1] === 'ficha' || demo[1] === 'orden') { B.pelis.sel = '1'; irVista('vPelis'); }
       if (demo[1] === 'orden') setTimeout(function () { abrirOrden('pelis'); }, 100);
+      if (demo[1] === 'buscar') { irVista('vBuscar'); usarIndiceM({ t: Date.now(), p: datosDemo('get_vod_streams').map(function (x) { return [x.stream_id, x.name, x.container_extension, parseFloat(x.rating), x.stream_icon]; }), s: datosDemo('get_series&').map(function (x) { return [x.series_id, x.name, parseFloat(x.rating), x.cover]; }) }); $('qMovil').value = 'pe'; buscarM(); }
       if (demo[1] === 'series' || demo[1] === 'fichaserie') { B.series.sel = '5'; irVista('vSeries'); }
       if (demo[1] === 'ficha') setTimeout(function () { abrirFichaPeli({ tipo: 'peli', id: 502, ext: 'mkv', nombre: 'Atardecer rojo', img: datosDemo('get_vod_streams')[2].stream_icon, nota: 7.2, k: 'm502' }); }, 100);
       if (demo[1] === 'fichaserie') setTimeout(function () { abrirFichaSerie({ id: 802, nombre: 'Serie Atardecer rojo', img: datosDemo('get_series&')[2].cover }); }, 100); }, 50);

@@ -1,8 +1,8 @@
   // ─── pieza 03-guia.js: pestañas y guía de canales. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ pestañas
-  var TABS = [{ id: 'directo', nombre: 'En directo' }, { id: 'pelis', nombre: 'Películas' }, { id: 'series', nombre: 'Series' }, { id: 'ajustes', nombre: 'Ajustes' }];
+  var TABS = [{ id: 'directo', nombre: 'En directo' }, { id: 'pelis', nombre: 'Películas' }, { id: 'series', nombre: 'Series' }, { id: 'buscar', nombre: 'Buscar' }, { id: 'ajustes', nombre: 'Ajustes' }];
   var tabs = { act: 0, sel: 0, foco: false };
-  function tabsDisponibles() { return cfg.fuente === 'xtream' ? TABS : [TABS[0], TABS[3]]; }
+  function tabsDisponibles() { return cfg.fuente === 'xtream' ? TABS : [TABS[0], TABS[4]]; }
   function pintarTabs() {
     var t = tabsDisponibles(), h = '<div id="logoApp">ElTerrón<span>TV</span>' + (BETA ? ' <b class="beta">β pruebas</b>' : '') + '</div>';
     for (var i = 0; i < t.length; i++) h += '<div class="tab' + (i === tabs.act ? ' act' : '') + (i === tabs.sel ? ' sel' : '') + '">' + t[i].nombre + '</div>';
@@ -31,10 +31,11 @@
   }
   function irATab(id) {
     log('pestaña · ' + id);
-    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false);
+    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false); mostrar($('buscar'), false);
     if (id === 'directo') { reanudarVivo(); abrirGuia(); }
     else if (id === 'pelis' || id === 'series') abrirBib(id);
     else if (id === 'ajustes') abrirAjustes();
+    else if (id === 'buscar') abrirBuscar();
   }
 
   // ================================================================ guía en directo
