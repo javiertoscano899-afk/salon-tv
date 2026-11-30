@@ -23,6 +23,26 @@
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return (h ? h + ':' + dos(m) : m) + ':' + dos(x);
   }
+  // Nombres "de adorno" (𝗟𝗔 𝟭 ᴴᴰ, Ｃａｎａｌ…) → letras normales; títulos TODO EN MAYÚSCULAS → formato normal,
+  // respetando siglas cortas (HD, TV, T2, 4K…) y las conocidas (DAZN, NCIS…).
+  var SIGLAS = /^(f?hd|uhd|sd|4k|8k|hevc|h26[45]|tv|dazn|ncis|espn|fifa|uefa|nba|nfl|ufc|wwe|mtv|cnn|bbc|hbo|amc|tnt|axn|tcm|rtve|ccma|vip|dj|usa|uk|eeuu|csi|uci|fbi|cia|ovni|nasa|onu|ue|ee|bbva|psg|cat|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i;
+  var MINUSC = { de: 1, del: 1, la: 1, las: 1, el: 1, los: 1, y: 1, e: 1, o: 1, u: 1, a: 1, en: 1, con: 1, por: 1, para: 1, un: 1, una: 1, al: 1, of: 1, the: 1, and: 1 };
+  function limpiarNombre(t) {
+    t = String(t == null ? '' : t);
+    if (t.normalize) { try { t = t.normalize('NFKC'); } catch (e) {} }
+    t = t.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    var letras = t.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
+    if (letras.length >= 6 && letras === letras.toUpperCase()) {
+      var ws = t.split(' ');
+      t = ws.map(function (w, i) {
+        var lw = w.toLowerCase(), trasDosPuntos = i > 0 && /[:.\-–]$/.test(ws[i - 1]);
+        if (/\d/.test(w) || SIGLAS.test(w.replace(/[^A-Za-z0-9]/g, ''))) return w;
+        if (i > 0 && MINUSC[lw] && !trasDosPuntos) return lw;
+        return lw.replace(/^([^a-záéíóúüñ]*)([a-záéíóúüñ])/, function (m, a, b) { return a + b.toUpperCase(); });
+      }).join(' ');
+    }
+    return t.replace(/\b(f?hd|uhd|sd|4k|8k)\b/gi, function (s) { return s.toUpperCase(); });
+  }
   function esLista(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
   function primera(x) { return esLista(x) ? (x[0] || '') : (x || ''); }
   function b64(t) { if (!t) return ''; try { return decodeURIComponent(escape(atob(t))); } catch (e) { return String(t); } }
@@ -167,7 +187,7 @@
           canales = [];
           for (var j = 0; j < (ls || []).length; j++) {
             var s = ls[j];
-            canales.push({ n: parseInt(s.num, 10) || (j + 1), nombre: s.name || ('Canal ' + (j + 1)), cat: String(s.category_id),
+            canales.push({ n: parseInt(s.num, 10) || (j + 1), nombre: limpiarNombre(s.name) || ('Canal ' + (j + 1)), cat: String(s.category_id),
                            url: urlVivo(s.stream_id), k: 'x' + s.stream_id, sid: String(s.stream_id), logo: urlImg(s.stream_icon) });
           }
           canales.sort(function (a, c) { return a.n - c.n; });
@@ -209,7 +229,7 @@
     cats = c.cats || []; canales = [];
     for (var i = 0; i < c.ch.length; i++) {
       var x = c.ch[i];
-      canales.push({ n: x[0], nombre: x[1], cat: x[2], url: urlVivo(x[3]), k: 'x' + x[3], sid: String(x[3]), logo: x[4] || '' });
+      canales.push({ n: x[0], nombre: limpiarNombre(x[1]), cat: x[2], url: urlVivo(x[3]), k: 'x' + x[3], sid: String(x[3]), logo: x[4] || '' });
     }
     log('lista desde copia local · canales=' + canales.length + ' · con logos=' + (c.v === 2));
     return canales.length > 0;
@@ -225,7 +245,7 @@
       var l = [], x = (d && d.epg_listings) || [];
       for (var i = 0; i < x.length; i++) {
         var ini = parseInt(x[i].start_timestamp, 10) * 1000, fin = parseInt(x[i].stop_timestamp, 10) * 1000;
-        if (ini && fin) l.push({ ini: ini, fin: fin, titulo: b64(x[i].title), desc: b64(x[i].description) });
+        if (ini && fin) l.push({ ini: ini, fin: fin, titulo: limpiarNombre(b64(x[i].title)), desc: b64(x[i].description) });
       }
       l = limpiarEpg(l);
       epgMemo[c.sid] = { t: ahora(), l: l };
@@ -685,7 +705,7 @@
       var l = [], x = (d && d.epg_listings) || [];
       for (var i = 0; i < x.length; i++) {
         var ini = parseInt(x[i].start_timestamp, 10) * 1000, fin = parseInt(x[i].stop_timestamp, 10) * 1000;
-        if (ini && fin > ini) l.push({ ini: ini, fin: fin, titulo: b64(x[i].title), desc: b64(x[i].description) });
+        if (ini && fin > ini) l.push({ ini: ini, fin: fin, titulo: limpiarNombre(b64(x[i].title)), desc: b64(x[i].description) });
       }
       l = limpiarEpg(l);
       epgLargo[c.sid] = { t: ahora(), l: l };
@@ -922,10 +942,10 @@
         for (var i = 0; i < (l || []).length; i++) {
           var x = l[i];
           if (bib.modo === 'pelis') {
-            r.push({ nombre: x.name || '?', tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', k: 'm' + x.stream_id,
+            r.push({ nombre: limpiarNombre(x.name) || '?', tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', k: 'm' + x.stream_id,
                      img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, fecha: parseInt(x.added, 10) || 0, anio: anioNombre(x.name) });
           } else {
-            r.push({ nombre: x.name || '?', tipo: 'serie', id: x.series_id, k: 's' + x.series_id, img: urlImg(x.cover),
+            r.push({ nombre: limpiarNombre(x.name) || '?', tipo: 'serie', id: x.series_id, k: 's' + x.series_id, img: urlImg(x.cover),
                      fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0,
                      genero: x.genre || '', plot: x.plot || '' });
           }
@@ -1105,7 +1125,7 @@
         for (var j = 0; j < e.length; j++) {
           var ep = e[j], info = ep.info || {}, vi = info.video || {}, au = info.audio || {};
           var dur = info.duration_secs || info.duration;
-          lista.push({ nombre: ep.title || ('Episodio ' + (j + 1)), num: ep.episode_num || (j + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4',
+          lista.push({ nombre: limpiarNombre(ep.title) || ('Episodio ' + (j + 1)), num: ep.episode_num || (j + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4',
                        k: 'e' + ep.id, dur: typeof dur === 'number' ? hhmm(dur) : String(dur || '').replace(/^00:/, ''), mini: urlImg(info.movie_image),
                        serie: se.info.nombre, temp: nums[i], sid: se.info.id, img: se.info.img,
                        cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?') });
@@ -1501,7 +1521,9 @@
                      'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u', 'ç': 'c', 'ñ': 'n' };
   // «El Camión (2021) – 4K» → «el camion 2021 4k»
   function normalizar(t) {
-    t = String(t == null ? '' : t).toLowerCase();
+    t = String(t == null ? '' : t);
+    if (t.normalize) { try { t = t.normalize('NFKC'); } catch (e) {} }   // letras de adorno → normales
+    t = t.toLowerCase();
     t = t.replace(/[áàäâãéèëêíìïîóòöôõúùüûçñ]/g, function (c) { return SIN_TILDES[c]; });
     return t.replace(/[^a-z0-9]+/g, ' ').replace(/^\s+|\s+$/g, '');
   }
@@ -1575,8 +1597,8 @@
             for (var i = 0; i < (l || []).length; i++) {
               var x = l[i], k = pelis ? 'm' + x.stream_id : 's' + x.series_id;
               if (vistos[k]) continue; vistos[k] = 1;
-              if (pelis) p.push([x.stream_id, x.name || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
-              else s.push([x.series_id, x.name || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]);
+              if (pelis) p.push([x.stream_id, limpiarNombre(x.name) || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
+              else s.push([x.series_id, limpiarNombre(x.name) || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]);
             }
             hecha();
           }, hecha);
@@ -2023,7 +2045,7 @@
       for (var t in eps) for (var j = 0; j < eps[t].length; j++) if (String(eps[t][j].id) === String(m.ep)) {
         var lista = eps[t].map(function (ep, x) {
           var inf = ep.info || {};
-          return { nombre: ep.title || ('Episodio ' + (x + 1)), num: ep.episode_num || (x + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', k: 'e' + ep.id,
+          return { nombre: limpiarNombre(ep.title) || ('Episodio ' + (x + 1)), num: ep.episode_num || (x + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', k: 'e' + ep.id,
                    serie: nombre, temp: t, sid: m.serie, img: img, cod: ((inf.video || {}).codec_name || '?') + '/' + ((inf.audio || {}).codec_name || '?') };
         });
         if (!compatible(lista[j])) { avisarBreve('Ese episodio no lo reproduce esta tele'); return; }
@@ -2329,7 +2351,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0018';
+  var VERSION = '20261201-0021';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

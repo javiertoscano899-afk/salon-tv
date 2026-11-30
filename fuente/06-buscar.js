@@ -4,7 +4,9 @@
                      'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u', 'ç': 'c', 'ñ': 'n' };
   // «El Camión (2021) – 4K» → «el camion 2021 4k»
   function normalizar(t) {
-    t = String(t == null ? '' : t).toLowerCase();
+    t = String(t == null ? '' : t);
+    if (t.normalize) { try { t = t.normalize('NFKC'); } catch (e) {} }   // letras de adorno → normales
+    t = t.toLowerCase();
     t = t.replace(/[áàäâãéèëêíìïîóòöôõúùüûçñ]/g, function (c) { return SIN_TILDES[c]; });
     return t.replace(/[^a-z0-9]+/g, ' ').replace(/^\s+|\s+$/g, '');
   }

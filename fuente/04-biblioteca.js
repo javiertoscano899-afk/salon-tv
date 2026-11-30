@@ -103,10 +103,10 @@
         for (var i = 0; i < (l || []).length; i++) {
           var x = l[i];
           if (bib.modo === 'pelis') {
-            r.push({ nombre: x.name || '?', tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', k: 'm' + x.stream_id,
+            r.push({ nombre: limpiarNombre(x.name) || '?', tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', k: 'm' + x.stream_id,
                      img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, fecha: parseInt(x.added, 10) || 0, anio: anioNombre(x.name) });
           } else {
-            r.push({ nombre: x.name || '?', tipo: 'serie', id: x.series_id, k: 's' + x.series_id, img: urlImg(x.cover),
+            r.push({ nombre: limpiarNombre(x.name) || '?', tipo: 'serie', id: x.series_id, k: 's' + x.series_id, img: urlImg(x.cover),
                      fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0,
                      genero: x.genre || '', plot: x.plot || '' });
           }
@@ -286,7 +286,7 @@
         for (var j = 0; j < e.length; j++) {
           var ep = e[j], info = ep.info || {}, vi = info.video || {}, au = info.audio || {};
           var dur = info.duration_secs || info.duration;
-          lista.push({ nombre: ep.title || ('Episodio ' + (j + 1)), num: ep.episode_num || (j + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4',
+          lista.push({ nombre: limpiarNombre(ep.title) || ('Episodio ' + (j + 1)), num: ep.episode_num || (j + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4',
                        k: 'e' + ep.id, dur: typeof dur === 'number' ? hhmm(dur) : String(dur || '').replace(/^00:/, ''), mini: urlImg(info.movie_image),
                        serie: se.info.nombre, temp: nums[i], sid: se.info.id, img: se.info.img,
                        cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?') });

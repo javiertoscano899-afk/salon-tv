@@ -12,6 +12,26 @@
   function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function borrar(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // Nombres "de adorno" (𝗟𝗔 𝟭 ᴴᴰ, Ｃａｎａｌ…) → letras normales; títulos TODO EN MAYÚSCULAS → formato normal,
+  // respetando siglas cortas (HD, TV, T2, 4K…) y las conocidas (DAZN, NCIS…).
+  var SIGLAS = /^(f?hd|uhd|sd|4k|8k|hevc|h26[45]|tv|dazn|ncis|espn|fifa|uefa|nba|nfl|ufc|wwe|mtv|cnn|bbc|hbo|amc|tnt|axn|tcm|rtve|ccma|vip|dj|usa|uk|eeuu|csi|uci|fbi|cia|ovni|nasa|onu|ue|ee|bbva|psg|cat|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i;
+  var MINUSC = { de: 1, del: 1, la: 1, las: 1, el: 1, los: 1, y: 1, e: 1, o: 1, u: 1, a: 1, en: 1, con: 1, por: 1, para: 1, un: 1, una: 1, al: 1, of: 1, the: 1, and: 1 };
+  function limpiarNombre(t) {
+    t = String(t == null ? '' : t);
+    if (t.normalize) { try { t = t.normalize('NFKC'); } catch (e) {} }
+    t = t.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    var letras = t.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
+    if (letras.length >= 6 && letras === letras.toUpperCase()) {
+      var ws = t.split(' ');
+      t = ws.map(function (w, i) {
+        var lw = w.toLowerCase(), trasDosPuntos = i > 0 && /[:.\-–]$/.test(ws[i - 1]);
+        if (/\d/.test(w) || SIGLAS.test(w.replace(/[^A-Za-z0-9]/g, ''))) return w;
+        if (i > 0 && MINUSC[lw] && !trasDosPuntos) return lw;
+        return lw.replace(/^([^a-záéíóúüñ]*)([a-záéíóúüñ])/, function (m, a, b) { return a + b.toUpperCase(); });
+      }).join(' ');
+    }
+    return t.replace(/\b(f?hd|uhd|sd|4k|8k)\b/gi, function (s) { return s.toUpperCase(); });
+  }
   function urlImg(u) { u = String(Object.prototype.toString.call(u) === '[object Array]' ? (u[0] || '') : (u || '')); return /^(https?:\/\/|data:image\/)/i.test(u) ? u.replace(/^http:\/\//i, 'https://') : ''; }
   function hhmm(s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
   function hora(ms) { var d = new Date(ms); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
@@ -245,7 +265,7 @@
     if (actP >= 4 || !colaP.length || !cuenta) return;
     var fila = colaP.shift(), s = fila.getAttribute('data-s'); actP++;
     api('get_short_epg&stream_id=' + encodeURIComponent(s) + '&limit=40', function (d) {
-      actP--; var l = limpiarEpg(((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: b64(x.title), desc: b64(x.description) }; }));
+      actP--; var l = limpiarEpg(((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: limpiarNombre(b64(x.title)), desc: b64(x.description) }; }));
       epgP[s] = { t: Date.now(), l: l }; if (document.body.contains(fila)) pintarFilaP(fila, l); sigP();
     }, function () { actP--; sigP(); }, 2);
   }
@@ -333,7 +353,7 @@
         if (sig >= lc.length) return;
         var id = lc[sig++].category_id;
         api('get_live_streams&category_id=' + encodeURIComponent(id), function (ls) {
-          for (var i = 0; i < (ls || []).length; i++) { var s = ls[i]; if (!vistos[s.stream_id]) { vistos[s.stream_id] = 1; todos.push([parseInt(s.num, 10) || 0, s.name || '', String(s.category_id), String(s.stream_id), urlImg(s.stream_icon)]); } }
+          for (var i = 0; i < (ls || []).length; i++) { var s = ls[i]; if (!vistos[s.stream_id]) { vistos[s.stream_id] = 1; todos.push([parseInt(s.num, 10) || 0, limpiarNombre(s.name), String(s.category_id), String(s.stream_id), urlImg(s.stream_icon)]); } }
           hecha();
         }, hecha);
       }
@@ -424,7 +444,7 @@
     var fila = colaEpg.shift(), s = fila.getAttribute('data-s'); activas++;
     api('get_short_epg&stream_id=' + encodeURIComponent(s) + '&limit=4', function (d) {
       activas--; var p = null, ahora = Date.now();
-      var l = limpiarEpg(((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: b64(x.title) }; }));
+      var l = limpiarEpg(((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: limpiarNombre(b64(x.title)) }; }));
       for (var i = 0; i < l.length; i++) { if (l[i].fin > ahora && l[i].ini <= ahora + 60000) { p = l[i]; break; } }
       epg[s] = { t: Date.now(), p: p }; if (document.body.contains(fila)) pintarEpg(fila, p); siguienteEpg();
     }, function () { activas--; siguienteEpg(); }, 2);
@@ -519,9 +539,9 @@
     api((modo === 'pelis' ? 'get_vod_streams' : 'get_series') + '&category_id=' + encodeURIComponent(cat), function (l) {
       b.listas[cat] = (l || []).map(function (x) {
         return modo === 'pelis'
-          ? { tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', nombre: x.name || '?', img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, k: 'm' + x.stream_id,
+          ? { tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', nombre: limpiarNombre(x.name) || '?', img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, k: 'm' + x.stream_id,
               fecha: parseInt(x.added, 10) || 0, anio: anioNombre(x.name) }
-          : { tipo: 'serie', id: x.series_id, nombre: x.name || '?', img: urlImg(x.cover), fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, plot: x.plot || '', genero: x.genre || '', anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0, k: 's' + x.series_id };
+          : { tipo: 'serie', id: x.series_id, nombre: limpiarNombre(x.name) || '?', img: urlImg(x.cover), fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, plot: x.plot || '', genero: x.genre || '', anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0, k: 's' + x.series_id };
       });
       if (b.sel === cat) pintarBibM(modo);
     }, function () { aviso('No se pudo cargar la categoría'); });
@@ -615,7 +635,7 @@
       nums.sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
       memoSerie[it.id] = { info: (d && d.info) || {}, temps: nums.map(function (n) { return { num: n, eps: eps[n].map(function (e, x) {
         var inf = e.info || {}, dur = inf.duration_secs || inf.duration;
-        return { id: e.id, num: e.episode_num || (x + 1), nombre: e.title || ('Episodio ' + (x + 1)), ext: e.container_extension || 'mp4', k: 'e' + e.id,
+        return { id: e.id, num: e.episode_num || (x + 1), nombre: limpiarNombre(e.title) || ('Episodio ' + (x + 1)), ext: e.container_extension || 'mp4', k: 'e' + e.id,
                  mini: urlImg(inf.movie_image), dur: typeof dur === 'number' ? hhmm(dur) : String(dur || '').replace(/^00:/, '') }; }) }; }) };
       if (fichaAbierta === pintar) pintar();
     }, function () { aviso('No se pudo cargar la serie'); }, 3);
@@ -666,8 +686,8 @@
       cargandoIndice.total = tareas.length; var sig = 0, pend = tareas.length; pintarEstadoQ();
       function una() { if (sig >= tareas.length) return; var t = tareas[sig++], pel = /^get_vod/.test(t);
         api(t, function (l) { (l || []).forEach(function (x) { var k = pel ? 'm' + x.stream_id : 's' + x.series_id; if (vistos[k]) return; vistos[k] = 1;
-          if (pel) p.push([x.stream_id, x.name || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
-          else s.push([x.series_id, x.name || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]); }); hecha(); }, hecha, 3); }
+          if (pel) p.push([x.stream_id, limpiarNombre(x.name) || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
+          else s.push([x.series_id, limpiarNombre(x.name) || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]); }); hecha(); }, hecha, 3); }
       function hecha() { cargandoIndice.hechas++; pintarEstadoQ(); if (--pend > 0) { una(); return; }
         var g = { t: Date.now(), p: p, s: s }; guardar('elterron.indice', g); usarIndiceM(g); cargandoIndice = null; pintarEstadoQ(); buscarM(); }
       if (!tareas.length) hecha(); else for (var n = 0; n < 4; n++) una();

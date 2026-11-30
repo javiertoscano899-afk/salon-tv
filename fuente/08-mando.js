@@ -171,7 +171,7 @@
       for (var t in eps) for (var j = 0; j < eps[t].length; j++) if (String(eps[t][j].id) === String(m.ep)) {
         var lista = eps[t].map(function (ep, x) {
           var inf = ep.info || {};
-          return { nombre: ep.title || ('Episodio ' + (x + 1)), num: ep.episode_num || (x + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', k: 'e' + ep.id,
+          return { nombre: limpiarNombre(ep.title) || ('Episodio ' + (x + 1)), num: ep.episode_num || (x + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', k: 'e' + ep.id,
                    serie: nombre, temp: t, sid: m.serie, img: img, cod: ((inf.video || {}).codec_name || '?') + '/' + ((inf.audio || {}).codec_name || '?') };
         });
         if (!compatible(lista[j])) { avisarBreve('Ese episodio no lo reproduce esta tele'); return; }

@@ -35,8 +35,8 @@
             for (var i = 0; i < (l || []).length; i++) {
               var x = l[i], k = pelis ? 'm' + x.stream_id : 's' + x.series_id;
               if (vistos[k]) continue; vistos[k] = 1;
-              if (pelis) p.push([x.stream_id, x.name || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
-              else s.push([x.series_id, x.name || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]);
+              if (pelis) p.push([x.stream_id, limpiarNombre(x.name) || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
+              else s.push([x.series_id, limpiarNombre(x.name) || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]);
             }
             hecha();
           }, hecha);

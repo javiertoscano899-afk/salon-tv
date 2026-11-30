@@ -12,6 +12,26 @@
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return (h ? h + ':' + dos(m) : m) + ':' + dos(x);
   }
+  // Nombres "de adorno" (𝗟𝗔 𝟭 ᴴᴰ, Ｃａｎａｌ…) → letras normales; títulos TODO EN MAYÚSCULAS → formato normal,
+  // respetando siglas cortas (HD, TV, T2, 4K…) y las conocidas (DAZN, NCIS…).
+  var SIGLAS = /^(f?hd|uhd|sd|4k|8k|hevc|h26[45]|tv|dazn|ncis|espn|fifa|uefa|nba|nfl|ufc|wwe|mtv|cnn|bbc|hbo|amc|tnt|axn|tcm|rtve|ccma|vip|dj|usa|uk|eeuu|csi|uci|fbi|cia|ovni|nasa|onu|ue|ee|bbva|psg|cat|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i;
+  var MINUSC = { de: 1, del: 1, la: 1, las: 1, el: 1, los: 1, y: 1, e: 1, o: 1, u: 1, a: 1, en: 1, con: 1, por: 1, para: 1, un: 1, una: 1, al: 1, of: 1, the: 1, and: 1 };
+  function limpiarNombre(t) {
+    t = String(t == null ? '' : t);
+    if (t.normalize) { try { t = t.normalize('NFKC'); } catch (e) {} }
+    t = t.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    var letras = t.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
+    if (letras.length >= 6 && letras === letras.toUpperCase()) {
+      var ws = t.split(' ');
+      t = ws.map(function (w, i) {
+        var lw = w.toLowerCase(), trasDosPuntos = i > 0 && /[:.\-–]$/.test(ws[i - 1]);
+        if (/\d/.test(w) || SIGLAS.test(w.replace(/[^A-Za-z0-9]/g, ''))) return w;
+        if (i > 0 && MINUSC[lw] && !trasDosPuntos) return lw;
+        return lw.replace(/^([^a-záéíóúüñ]*)([a-záéíóúüñ])/, function (m, a, b) { return a + b.toUpperCase(); });
+      }).join(' ');
+    }
+    return t.replace(/\b(f?hd|uhd|sd|4k|8k)\b/gi, function (s) { return s.toUpperCase(); });
+  }
   function esLista(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
   function primera(x) { return esLista(x) ? (x[0] || '') : (x || ''); }
   function b64(t) { if (!t) return ''; try { return decodeURIComponent(escape(atob(t))); } catch (e) { return String(t); } }
@@ -156,7 +176,7 @@
           canales = [];
           for (var j = 0; j < (ls || []).length; j++) {
             var s = ls[j];
-            canales.push({ n: parseInt(s.num, 10) || (j + 1), nombre: s.name || ('Canal ' + (j + 1)), cat: String(s.category_id),
+            canales.push({ n: parseInt(s.num, 10) || (j + 1), nombre: limpiarNombre(s.name) || ('Canal ' + (j + 1)), cat: String(s.category_id),
                            url: urlVivo(s.stream_id), k: 'x' + s.stream_id, sid: String(s.stream_id), logo: urlImg(s.stream_icon) });
           }
           canales.sort(function (a, c) { return a.n - c.n; });
@@ -198,7 +218,7 @@
     cats = c.cats || []; canales = [];
     for (var i = 0; i < c.ch.length; i++) {
       var x = c.ch[i];
-      canales.push({ n: x[0], nombre: x[1], cat: x[2], url: urlVivo(x[3]), k: 'x' + x[3], sid: String(x[3]), logo: x[4] || '' });
+      canales.push({ n: x[0], nombre: limpiarNombre(x[1]), cat: x[2], url: urlVivo(x[3]), k: 'x' + x[3], sid: String(x[3]), logo: x[4] || '' });
     }
     log('lista desde copia local · canales=' + canales.length + ' · con logos=' + (c.v === 2));
     return canales.length > 0;
@@ -214,7 +234,7 @@
       var l = [], x = (d && d.epg_listings) || [];
       for (var i = 0; i < x.length; i++) {
         var ini = parseInt(x[i].start_timestamp, 10) * 1000, fin = parseInt(x[i].stop_timestamp, 10) * 1000;
-        if (ini && fin) l.push({ ini: ini, fin: fin, titulo: b64(x[i].title), desc: b64(x[i].description) });
+        if (ini && fin) l.push({ ini: ini, fin: fin, titulo: limpiarNombre(b64(x[i].title)), desc: b64(x[i].description) });
       }
       l = limpiarEpg(l);
       epgMemo[c.sid] = { t: ahora(), l: l };

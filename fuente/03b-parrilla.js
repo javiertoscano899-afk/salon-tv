@@ -37,7 +37,7 @@
       var l = [], x = (d && d.epg_listings) || [];
       for (var i = 0; i < x.length; i++) {
         var ini = parseInt(x[i].start_timestamp, 10) * 1000, fin = parseInt(x[i].stop_timestamp, 10) * 1000;
-        if (ini && fin > ini) l.push({ ini: ini, fin: fin, titulo: b64(x[i].title), desc: b64(x[i].description) });
+        if (ini && fin > ini) l.push({ ini: ini, fin: fin, titulo: limpiarNombre(b64(x[i].title)), desc: b64(x[i].description) });
       }
       l = limpiarEpg(l);
       epgLargo[c.sid] = { t: ahora(), l: l };
