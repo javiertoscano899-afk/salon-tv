@@ -160,7 +160,6 @@
   var infoMemo = {};
   function metaHero(it, inf) {
     var m = [], p = progreso[it.k];
-    if (it.nota) m.push(nota(it.nota));
     if (it.seguir && p) m.push('<span class="ac">' + (it.serie ? esc(it.nombre) + ' · ' : '') + 'Vas por ' + hhmm(p.t) + ' de ' + hhmm(p.d) + '</span>');
     var a = inf ? anio(inf.releasedate) : it.anio;
     if (a) m.push(a);
@@ -168,7 +167,7 @@
     var gen = inf ? inf.genre : it.genero;
     if (gen) m.push(esc(gen));
     if (!compatible(it)) m.push('<span style="color:#ff8a80">Formato ' + esc(String(it.ext).toUpperCase()) + ': esta tele no lo reproduce</span>');
-    return m.join(' &nbsp;·&nbsp; ');
+    return (it.nota ? nota(it.nota) : '') + m.join(' &nbsp;·&nbsp; ');
   }
   function pintarHero() {
     var it = bib.items[bib.sel];
@@ -309,11 +308,10 @@
   function pintarCabSerie() {
     var i = se.info, meta = [];
     $('sTitulo').innerHTML = esc(i.nombre);
-    if (i.nota) meta.push(nota(i.nota));
     if (i.anio) meta.push(i.anio);
     if (se.temps.length) meta.push(se.temps.length + (se.temps.length === 1 ? ' temporada' : ' temporadas'));
     if (i.genero) meta.push(esc(i.genero));
-    $('sMeta').innerHTML = meta.join(' &nbsp;·&nbsp; ');
+    $('sMeta').innerHTML = (i.nota ? nota(i.nota) : '') + meta.join(' &nbsp;·&nbsp; ');
     $('sPlot').innerHTML = esc(i.plot || '');
     ponerImg($('sPoster'), i.img);
     ponerImg($('sFondo'), i.fondo || i.img);

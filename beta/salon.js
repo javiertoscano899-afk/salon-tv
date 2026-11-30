@@ -311,7 +311,7 @@
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
   }
-  function avisar(t) { if (t) { $('aviso').innerHTML = t; mostrar($('aviso'), true); } else mostrar($('aviso'), false); }
+  function avisar(t) { if (t) { $('aviso').innerHTML = t; $('aviso').style.top = pantalla === 'peli' ? '120px' : ''; mostrar($('aviso'), true); } else mostrar($('aviso'), false); }
   var tAviso = null;
   function avisarBreve(t) { avisar(t); clearTimeout(tAviso); tAviso = setTimeout(function () { avisar(''); }, 2000); }
 
@@ -1016,7 +1016,6 @@
   var infoMemo = {};
   function metaHero(it, inf) {
     var m = [], p = progreso[it.k];
-    if (it.nota) m.push(nota(it.nota));
     if (it.seguir && p) m.push('<span class="ac">' + (it.serie ? esc(it.nombre) + ' · ' : '') + 'Vas por ' + hhmm(p.t) + ' de ' + hhmm(p.d) + '</span>');
     var a = inf ? anio(inf.releasedate) : it.anio;
     if (a) m.push(a);
@@ -1024,7 +1023,7 @@
     var gen = inf ? inf.genre : it.genero;
     if (gen) m.push(esc(gen));
     if (!compatible(it)) m.push('<span style="color:#ff8a80">Formato ' + esc(String(it.ext).toUpperCase()) + ': esta tele no lo reproduce</span>');
-    return m.join(' &nbsp;·&nbsp; ');
+    return (it.nota ? nota(it.nota) : '') + m.join(' &nbsp;·&nbsp; ');
   }
   function pintarHero() {
     var it = bib.items[bib.sel];
@@ -1165,11 +1164,10 @@
   function pintarCabSerie() {
     var i = se.info, meta = [];
     $('sTitulo').innerHTML = esc(i.nombre);
-    if (i.nota) meta.push(nota(i.nota));
     if (i.anio) meta.push(i.anio);
     if (se.temps.length) meta.push(se.temps.length + (se.temps.length === 1 ? ' temporada' : ' temporadas'));
     if (i.genero) meta.push(esc(i.genero));
-    $('sMeta').innerHTML = meta.join(' &nbsp;·&nbsp; ');
+    $('sMeta').innerHTML = (i.nota ? nota(i.nota) : '') + meta.join(' &nbsp;·&nbsp; ');
     $('sPlot').innerHTML = esc(i.plot || '');
     ponerImg($('sPoster'), i.img);
     ponerImg($('sFondo'), i.fondo || i.img);
@@ -2387,7 +2385,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0033';
+  var VERSION = '20261201-0035';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

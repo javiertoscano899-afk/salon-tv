@@ -11,7 +11,7 @@
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
   }
-  function avisar(t) { if (t) { $('aviso').innerHTML = t; mostrar($('aviso'), true); } else mostrar($('aviso'), false); }
+  function avisar(t) { if (t) { $('aviso').innerHTML = t; $('aviso').style.top = pantalla === 'peli' ? '120px' : ''; mostrar($('aviso'), true); } else mostrar($('aviso'), false); }
   var tAviso = null;
   function avisarBreve(t) { avisar(t); clearTimeout(tAviso); tAviso = setTimeout(function () { avisar(''); }, 2000); }
 

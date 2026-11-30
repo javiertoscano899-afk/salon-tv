@@ -17,7 +17,7 @@
 
   /* ---------- Pestañas (comunes a guía y biblioteca) ---------- */
   #tabs { position: absolute; left: 0; top: 0; width: 1280px; height: 70px; padding: 6px 60px 0; z-index: 5;
-          background: linear-gradient(to bottom, rgba(7,9,13,0.95), rgba(7,9,13,0)); }
+          background: linear-gradient(to bottom, rgba(7,9,13,0.97) 70%, rgba(7,9,13,0.6)); }
   #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 34px; letter-spacing: 1px; }
   #logoApp span { color: #f5b942; }
   #logoApp .beta { font-size: 13px; color: #111; background: #7ee0a1; padding: 2px 7px; border-radius: 6px; vertical-align: middle; letter-spacing: 0; }
@@ -123,7 +123,7 @@
   #sPlot { font-size: 18px; line-height: 25px; color: #aab2c0; margin-top: 12px; max-height: 125px; overflow: hidden; }
   #temps { position: absolute; left: 60px; top: 286px; width: 1160px; height: 40px; white-space: nowrap; overflow: hidden; }
   #eps { position: absolute; left: 50px; top: 334px; width: 1180px; }
-  .ep { height: 112px; padding: 10px; margin-bottom: 4px; border-radius: 12px; border: 3px solid transparent; overflow: hidden; }
+  .ep { height: 106px; padding: 8px 10px; margin-bottom: 2px; border-radius: 12px; border: 3px solid transparent; overflow: hidden; }
   .ep .mini { position: relative; float: left; width: 160px; height: 86px; margin-right: 18px; border-radius: 8px; overflow: hidden; background: #151a24; }
   .ep .mini img { position: absolute; left: 0; top: 0; width: 160px; height: 86px; object-fit: cover; }
   .ep .mini .num { position: absolute; left: 0; top: 0; width: 160px; line-height: 86px; text-align: center; font-size: 30px; color: #4a5263; font-weight: bold; }
@@ -245,17 +245,17 @@
   #empNota { font-size: 18px; color: #f5b942; margin-top: 16px; min-height: 24px; }
 
   /* ---------- Ajustes ---------- */
-  #ajustes { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 90px 120px; }
+  #ajustes { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 56px 120px 0; }
   #ajustes h1 { margin: 0 0 8px; font-size: 38px; }
-  #ajustes p { margin: 0 0 26px; font-size: 20px; color: #8f98a8; }
-  .aj { height: 62px; margin-bottom: 10px; padding: 0 22px; border-radius: 12px; border: 3px solid transparent;
-        background: #121722; font-size: 23px; line-height: 56px; }
+  #ajustes p { margin: 0 0 18px; font-size: 20px; color: #8f98a8; }
+  .aj { height: 58px; margin-bottom: 8px; padding: 0 22px; border-radius: 12px; border: 3px solid transparent;
+        background: #121722; font-size: 23px; line-height: 52px; }
   .aj.sel { border-color: #f5b942; background: #1d1f22; }
   .aj label { display: inline-block; width: 220px; color: #8f98a8; }
   .aj input { width: 760px; height: 42px; font-size: 22px; padding: 0 12px; border: 0; border-radius: 8px;
               background: #07090d; color: #eef1f6; vertical-align: middle; }
   .aj.boton { text-align: center; font-weight: bold; }
-  #ajEstado { font-size: 22px; color: #f5b942; margin-top: 10px; }
+  #ajEstado { font-size: 20px; color: #f5b942; margin-top: 8px; line-height: 27px; }
 </style>
 </head>
 <body>
@@ -370,6 +370,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261201-0033"></script>
+<script src="salon.js?v=20261201-0035"></script>
 </body>
 </html>
