@@ -78,12 +78,24 @@
     }
     if (visible($('ctl'))) pintarCtl();
   }
+  // Subtítulos desactivados por defecto: se apagan todas las pistas (también las que la tele añada después)
+  // hasta que se elija una en el menú «Subtítulos».
+  function apagarSubs() {
+    if (!vod || vod.subsElegidos) return;
+    var tt = video.textTracks, n = 0;
+    if (tt) for (var i = 0; i < tt.length; i++) if (tt[i].mode !== 'disabled') { tt[i].mode = 'disabled'; n++; }
+    if (n && !vod.subsApagados) { vod.subsApagados = true; log('subtítulos apagados por defecto · pistas=' + tt.length); }
+  }
+  if (video.textTracks && video.textTracks.addEventListener) video.textTracks.addEventListener('addtrack', function () { setTimeout(apagarSubs, 0); }, false);
+  video.addEventListener('loadedmetadata', apagarSubs, false);
+  video.addEventListener('playing', apagarSubs, false);
   video.addEventListener('loadedmetadata', prepararVod, false);
   video.addEventListener('durationchange', prepararVod, false);
   video.addEventListener('playing', prepararVod, false);
   video.addEventListener('timeupdate', function () {
     if (!vod) return;
     if (visible($('ctl'))) pintarCtl();
+    apagarSubs();
     if (ahora() - tGuardar > 10000) { tGuardar = ahora(); guardarProgreso(); }
   }, false);
   video.addEventListener('pause', function () { if (vod) { guardarProgreso(); mostrarCtl(); } }, false);
@@ -118,8 +130,14 @@
       setTimeout(function () { if (!vod) return; vod.reanudar = t; vod.reanudado = false; video.src = rutaVod(it.tipo, it.id, it.ext); try { video.play(); } catch (e) {} }, 2000);
       return;
     }
-    avisar(c === 4 ? 'Este archivo no se puede abrir.<br><span class="gris" style="font-size:21px">Suele ser un archivo dañado o vacío en el servidor. Prueba otro.</span>' : 'Se ha cortado la conexión con el servidor.<br><span class="gris" style="font-size:21px">Vuelve a abrirlo: seguirá desde donde ibas.</span>');
-    setTimeout(function () { if (pantalla === 'peli') salirVod(); }, 3000);
+    var it2 = vod.it;
+    // Antes de culpar al archivo, se mira si la cuenta está llena (el servidor responde igual en los dos casos).
+    comprobarCuenta(function (cu) {
+      if (!vod || vod.it !== it2) return;
+      if (cu && cu.activas >= cu.max) avisar(textoCuentaLlena(cu));
+      else avisar(c === 4 ? 'Este archivo no se puede abrir.<br><span class="gris" style="font-size:21px">Suele ser un archivo dañado o vacío en el servidor. Prueba otro.</span>' : 'Se ha cortado la conexión con el servidor.<br><span class="gris" style="font-size:21px">Vuelve a abrirlo: seguirá desde donde ibas.</span>');
+      setTimeout(function () { if (pantalla === 'peli') salirVod(); }, cu && cu.activas >= cu.max ? 6000 : 3000);
+    });
   }
 
   function salirVod() {
@@ -254,6 +272,7 @@
     } else {
       var tt = video.textTracks;
       // Solo una copia visible (la primera del idioma elegido); el resto, apagadas.
+      vod.subsElegidos = true;   // a partir de aquí manda lo que se elija
       if (tt) for (var k = 0; k < tt.length; k++) tt[k].mode = (k === op.i ? 'showing' : 'disabled');
       avisarBreve(op.i < 0 ? 'Subtítulos desactivados' : 'Subtítulos: ' + esc(op.nombre));
     }

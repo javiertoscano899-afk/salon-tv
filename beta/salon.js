@@ -173,6 +173,21 @@
     apiR(accion, function (d) { memo[accion] = d; ok(d); }, ko || function () {});
   }
 
+  // ¿Está la cuenta llena? (el servidor admite pocas conexiones a la vez: Fire TV, Supa, VLC… cuentan)
+  // cb(null) si no se sabe; cb({ activas, max }) si responde.
+  function comprobarCuenta(cb) {
+    if (cfg.fuente !== 'xtream') { cb(null); return; }
+    api('', function (d) {
+      var u = (d && d.user_info) || {}, a = parseInt(u.active_cons, 10), m = parseInt(u.max_connections, 10);
+      log('cuenta · conexiones ' + (isNaN(a) ? '?' : a) + '/' + (isNaN(m) ? '?' : m));
+      cb(isNaN(a) || isNaN(m) ? null : { activas: a, max: m });
+    }, function () { cb(null); });
+  }
+  function textoCuentaLlena(c) {
+    return 'Tu cuenta ya se está usando en otros aparatos.<br><span class="gris" style="font-size:21px">' + c.activas + ' conexiones abiertas de ' + c.max +
+           ' permitidas (Fire TV, Supa, VLC…). Cierra alguno y vuelve a intentarlo.</span>';
+  }
+
   function urlVivo(sid) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + sid + '.m3u8'; }
 
   function cargarXtream(listo, fallo) {
@@ -390,8 +405,10 @@
       var c = canales[actual];
       // Si iba por .ts y no ha funcionado, la próxima vez se vuelve a probar por la vía normal.
       if (c && viaTs[c.k]) { delete viaTs[c.k]; almacen.guardar('viats', viaTs); }
-      avisar(http === 403 ? 'El servidor no deja abrir este canal ahora.<br><span class="gris" style="font-size:21px">Suele pasar si la cuenta se está usando en otro aparato (máximo 2 a la vez).</span>'
-                          : 'Este canal no carga ahora mismo.<br><span class="gris" style="font-size:21px">Prueba otro con ▲▼ o abre la guía con OK.</span>');
+      var cuando = actual;
+      avisar('Este canal no carga ahora mismo.<br><span class="gris" style="font-size:21px">Prueba otro con ▲▼ o abre la guía con OK.</span>');
+      // ¿Es por la cuenta llena? Se pregunta al servidor y, si es eso, se dice claramente.
+      comprobarCuenta(function (c) { if (c && c.activas >= c.max && actual === cuando && pantalla === 'tv') avisar(textoCuentaLlena(c)); });
     }
   }
 
@@ -1288,12 +1305,24 @@
     }
     if (visible($('ctl'))) pintarCtl();
   }
+  // Subtítulos desactivados por defecto: se apagan todas las pistas (también las que la tele añada después)
+  // hasta que se elija una en el menú «Subtítulos».
+  function apagarSubs() {
+    if (!vod || vod.subsElegidos) return;
+    var tt = video.textTracks, n = 0;
+    if (tt) for (var i = 0; i < tt.length; i++) if (tt[i].mode !== 'disabled') { tt[i].mode = 'disabled'; n++; }
+    if (n && !vod.subsApagados) { vod.subsApagados = true; log('subtítulos apagados por defecto · pistas=' + tt.length); }
+  }
+  if (video.textTracks && video.textTracks.addEventListener) video.textTracks.addEventListener('addtrack', function () { setTimeout(apagarSubs, 0); }, false);
+  video.addEventListener('loadedmetadata', apagarSubs, false);
+  video.addEventListener('playing', apagarSubs, false);
   video.addEventListener('loadedmetadata', prepararVod, false);
   video.addEventListener('durationchange', prepararVod, false);
   video.addEventListener('playing', prepararVod, false);
   video.addEventListener('timeupdate', function () {
     if (!vod) return;
     if (visible($('ctl'))) pintarCtl();
+    apagarSubs();
     if (ahora() - tGuardar > 10000) { tGuardar = ahora(); guardarProgreso(); }
   }, false);
   video.addEventListener('pause', function () { if (vod) { guardarProgreso(); mostrarCtl(); } }, false);
@@ -1328,8 +1357,14 @@
       setTimeout(function () { if (!vod) return; vod.reanudar = t; vod.reanudado = false; video.src = rutaVod(it.tipo, it.id, it.ext); try { video.play(); } catch (e) {} }, 2000);
       return;
     }
-    avisar(c === 4 ? 'Este archivo no se puede abrir.<br><span class="gris" style="font-size:21px">Suele ser un archivo dañado o vacío en el servidor. Prueba otro.</span>' : 'Se ha cortado la conexión con el servidor.<br><span class="gris" style="font-size:21px">Vuelve a abrirlo: seguirá desde donde ibas.</span>');
-    setTimeout(function () { if (pantalla === 'peli') salirVod(); }, 3000);
+    var it2 = vod.it;
+    // Antes de culpar al archivo, se mira si la cuenta está llena (el servidor responde igual en los dos casos).
+    comprobarCuenta(function (cu) {
+      if (!vod || vod.it !== it2) return;
+      if (cu && cu.activas >= cu.max) avisar(textoCuentaLlena(cu));
+      else avisar(c === 4 ? 'Este archivo no se puede abrir.<br><span class="gris" style="font-size:21px">Suele ser un archivo dañado o vacío en el servidor. Prueba otro.</span>' : 'Se ha cortado la conexión con el servidor.<br><span class="gris" style="font-size:21px">Vuelve a abrirlo: seguirá desde donde ibas.</span>');
+      setTimeout(function () { if (pantalla === 'peli') salirVod(); }, cu && cu.activas >= cu.max ? 6000 : 3000);
+    });
   }
 
   function salirVod() {
@@ -1464,6 +1499,7 @@
     } else {
       var tt = video.textTracks;
       // Solo una copia visible (la primera del idioma elegido); el resto, apagadas.
+      vod.subsElegidos = true;   // a partir de aquí manda lo que se elija
       if (tt) for (var k = 0; k < tt.length; k++) tt[k].mode = (k === op.i ? 'showing' : 'disabled');
       avisarBreve(op.i < 0 ? 'Subtítulos desactivados' : 'Subtítulos: ' + esc(op.nombre));
     }
@@ -2351,7 +2387,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0025';
+  var VERSION = '20261201-0033';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
@@ -2372,10 +2408,35 @@
   setInterval(comprobarVersion, 10 * 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) comprobarVersion(); }, false);
 
+  // ================================================================ medición de velocidad (solo números al registro)
+  // Cada minuto: cuántas veces se ha dibujado cada pantalla y cuánto tarda (media y máximo).
+  var T0_APP = ahora(), tiempos = {}, primeraImagen = false;
+  function reloj() { return window.performance && performance.now ? performance.now() : ahora(); }
+  function medir(nombre, fn) {
+    return function () {
+      var t = reloj(), r = fn.apply(this, arguments), d = reloj() - t, x = tiempos[nombre] || (tiempos[nombre] = { n: 0, suma: 0, max: 0 });
+      x.n++; x.suma += d; if (d > x.max) x.max = d;
+      return r;
+    };
+  }
+  procesarTecla = medir('tecla', procesarTecla);
+  pintarGuia = medir('guia', pintarGuia); abrirGuia = medir('abrirGuia', abrirGuia);
+  pintarBib = medir('biblioteca', pintarBib); pintarSerie = medir('serie', pintarSerie);
+  pintarParrilla = medir('parrilla', pintarParrilla); pintarBuscar = medir('buscar', pintarBuscar);
+  mostrarBarra = medir('barra', mostrarBarra); pintarCtl = medir('controles', pintarCtl);
+  setInterval(function () {
+    var l = [];
+    for (var k in tiempos) { var x = tiempos[k]; if (x.n) l.push(k + ' n=' + x.n + ' media=' + Math.round(x.suma / x.n) + 'ms máx=' + Math.round(x.max) + 'ms'); }
+    if (l.length) log('tiempos · ' + l.join(' · '));
+    tiempos = {};
+  }, 60000);
+  video.addEventListener('playing', function () { if (!primeraImagen) { primeraImagen = true; log('tiempos · desde abrir la app hasta ver imagen: ' + (ahora() - T0_APP) + ' ms'); } }, false);
+
   // ================================================================ arranque
   function arrancar() {
     leerDatosDeEnlace();
     pintarReloj();
+    setTimeout(function () { log('tiempos · arranque hasta primera pantalla: ' + (ahora() - T0_APP) + ' ms · canales=' + canales.length); }, 0);
     log('versión ' + VERSION);
     setTimeout(comprobarVersion, 3000);
     setTimeout(iniciarEnlace, 2000);                 // mando desde el móvil (si está emparejado)

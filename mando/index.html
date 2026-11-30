@@ -14,6 +14,8 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
   :root { --ac: #f5b942; --fondo: #07090d; --caja: #141a26; --caja2: #1c2332; --gris: #8f98a8; --verde: #7ee0a1; --nav: 84px; }
+  /* Safari (iPhone) agranda solo el texto de las cajas anchas (p. ej. programas largos de la parrilla): se desactiva para que todo tenga el mismo tamaño. */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   html, body { height: 100%; background: var(--fondo); color: #eef1f6; font-family: -apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; overscroll-behavior: none; }
   body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   button { font-family: inherit; border: 0; color: inherit; background: none; touch-action: manipulation; cursor: pointer; }
@@ -111,6 +113,25 @@
   .qIt:active { background: var(--caja); }
   .qIt .pos { width: 42px; flex: none; } .qIt .lg { width: 54px; height: 40px; border-radius: 9px; flex: none; background: #fff center/contain no-repeat; }
   .qIt .t1 { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .qIt .t2 { font-size: 12px; color: var(--gris); margin-top: 2px; }
+  /* Parrilla del móvil */
+  /* La parrilla se desplaza en las dos direcciones dentro de su caja: así la regla de horas (arriba) y los canales (izquierda) quedan siempre a la vista. */
+  #dParrilla { position: relative; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+               height: calc(100vh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: calc(100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .gTiempo { position: sticky; top: 0; z-index: 3; height: 26px; background: var(--fondo); border-bottom: 1px solid #1c2332; }
+  .gEsq { position: sticky; left: 0; z-index: 4; width: 78px; height: 26px; background: var(--fondo); float: left; }
+  .gHora { position: absolute; top: 4px; font-size: 11.5px; color: var(--gris); border-left: 1px solid #2a3242; padding-left: 5px; height: 20px; }
+  .gFila { position: relative; height: 56px; border-bottom: 1px solid #10151f; }
+  .gCan { position: sticky; left: 0; z-index: 2; width: 78px; height: 56px; float: left; background: var(--fondo); display: flex; align-items: center; justify-content: center; flex-direction: column; border-right: 1px solid #1c2332; }
+  .gCan .lg { width: 46px; height: 32px; border-radius: 6px; background: #fff center/contain no-repeat; }
+  .gCan .lg.sin { background: var(--caja2); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--gris); }
+  .gCan small { font-size: 10px; color: var(--gris); margin-top: 2px; }
+  .gProg { position: absolute; top: 4px; height: 48px; border-radius: 8px; background: var(--caja); padding: 4px 8px; overflow: hidden; font-size: 12.5px; line-height: 1.25; }
+  .gProg .gTxt { will-change: transform; }
+  .gProg b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .gProg span { color: var(--gris); font-size: 11px; }
+  .gProg.ya { background: #1d2738; box-shadow: inset 3px 0 0 var(--verde); }
+  .gProg.pasado { opacity: .45; }
+  .gAhora { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff5d5d; z-index: 1; }
   /* Barra flotante (lo que se ve) */
   #mini { position: fixed; left: 10px; right: 10px; bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 8px); height: 62px; background: #1a2130; border-radius: 16px;
           display: none; align-items: center; gap: 10px; padding: 0 10px 0 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); z-index: 5; }
@@ -193,8 +214,10 @@
 
 <!-- ===================== DIRECTO ===================== -->
 <section class="vista" id="vDirecto">
+  <div style="display:flex;gap:8px;padding:2px 16px 4px"><button class="chip on" id="modoLista">Lista</button><button class="chip" id="modoParrilla">Parrilla</button></div>
   <div class="chips" id="dCats"></div>
   <div id="dLista"></div>
+  <div id="dParrilla" style="display:none"></div>
 </section>
 
 <!-- ===================== PELÍCULAS / SERIES / BUSCAR (próximos pasos) ===================== -->

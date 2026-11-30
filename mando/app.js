@@ -12,6 +12,26 @@
   function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function borrar(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // Nombres "de adorno" (𝗟𝗔 𝟭 ᴴᴰ, Ｃａｎａｌ…) → letras normales; títulos TODO EN MAYÚSCULAS → formato normal,
+  // respetando siglas cortas (HD, TV, T2, 4K…) y las conocidas (DAZN, NCIS…).
+  var SIGLAS = /^(f?hd|uhd|sd|4k|8k|hevc|h26[45]|tv|dazn|ncis|espn|fifa|uefa|nba|nfl|ufc|wwe|mtv|cnn|bbc|hbo|amc|tnt|axn|tcm|rtve|ccma|vip|dj|usa|uk|eeuu|csi|uci|fbi|cia|ovni|nasa|onu|ue|ee|bbva|psg|cat|ii|iii|iv|vi|vii|viii|ix|xi|xii|es|mx|ar|pt|fr|latam|lat|vo|vose)$/i;
+  var MINUSC = { de: 1, del: 1, la: 1, las: 1, el: 1, los: 1, y: 1, e: 1, o: 1, u: 1, a: 1, en: 1, con: 1, por: 1, para: 1, un: 1, una: 1, al: 1, of: 1, the: 1, and: 1 };
+  function limpiarNombre(t) {
+    t = String(t == null ? '' : t);
+    if (t.normalize) { try { t = t.normalize('NFKC'); } catch (e) {} }
+    t = t.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    var letras = t.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
+    if (letras.length >= 6 && letras === letras.toUpperCase()) {
+      var ws = t.split(' ');
+      t = ws.map(function (w, i) {
+        var lw = w.toLowerCase(), trasDosPuntos = i > 0 && /[:.\-–]$/.test(ws[i - 1]);
+        if (/\d/.test(w) || SIGLAS.test(w.replace(/[^A-Za-z0-9]/g, ''))) return w;
+        if (i > 0 && MINUSC[lw] && !trasDosPuntos) return lw;
+        return lw.replace(/^([^a-záéíóúüñ]*)([a-záéíóúüñ])/, function (m, a, b) { return a + b.toUpperCase(); });
+      }).join(' ');
+    }
+    return t.replace(/\b(f?hd|uhd|sd|4k|8k)\b/gi, function (s) { return s.toUpperCase(); });
+  }
   function urlImg(u) { u = String(Object.prototype.toString.call(u) === '[object Array]' ? (u[0] || '') : (u || '')); return /^(https?:\/\/|data:image\/)/i.test(u) ? u.replace(/^http:\/\//i, 'https://') : ''; }
   function hhmm(s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
   function hora(ms) { var d = new Date(ms); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
@@ -70,6 +90,12 @@
   }
   function recibir(msg) {
     if (msg.t === 'estado') recibirEstado(msg);
+    else if (msg.t === 'aviso') {
+      if (navigator.vibrate) navigator.vibrate([60, 80, 60]);
+      var a = $('aviso'); a.innerHTML = '🔔 Empieza <b>' + esc(msg.titulo) + '</b> en ' + esc(msg.canal) + ' · <u>toca para verlo</u>'; a.style.display = 'block';
+      a.onclick = function () { enviar({ t: 'ver', tipo: 'canal', k: msg.k }); a.style.display = 'none'; };
+      clearTimeout(tAviso); tAviso = setTimeout(function () { a.style.display = 'none'; a.onclick = null; }, 30000);
+    }
     else if (msg.t === 'cuenta') recibirCuenta(msg);
     else if (msg.t === 'progreso') { progresoTele = msg.l || []; if (vistaActual === 'vPelis') pintarBibM('pelis'); if (vistaActual === 'vSeries') pintarBibM('series'); if (fichaAbierta) fichaAbierta(); }
     else if (msg.t === 'cuenta_no') { esperandoCuenta = false; pintarDirecto(); aviso(msg.motivo === 'rechazado' ? 'En la tele se ha elegido «No»' : 'La tele no tiene cuenta configurada'); }
@@ -78,7 +104,10 @@
   // ================================================================ lo que se ve en la tele
   var est = null, recibido = 0;
   var progresoTele = [], marcaProg = -1;
-  function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); } est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado'); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
+  var firmaAvisos = '';
+  function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); }
+    var fa = (s.avisos || []).join(','); if (fa !== firmaAvisos) { firmaAvisos = fa; setTimeout(function () { var fs = document.querySelectorAll('.gFila'); for (var i = 0; i < fs.length; i++) { var e = epgP[fs[i].getAttribute('data-s')]; if (e) pintarFilaP(fs[i], e.l); } }, 0); }
+    est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado'); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
   function datosAhora() {
     if (!est) return null;
     var r = { sup: '', tit: '', sub: '', img: '', txtImg: '', portada: false, pct: -1 };
@@ -182,6 +211,110 @@
     vibrar();
   });
 
+  // ================================================================ parrilla en el móvil
+  var PXM = 4, epgP = {}, colaP = [], actP = 0, progsM = [];   // 4 px por minuto
+  // (igual que en la tele) La programación del proveedor a veces se pisa (1:00–2:00 y 1:30–2:30 en el mismo canal).
+  // Regla: cada programa dura hasta que empieza el siguiente; el mismo programa repetido seguido se une;
+  // lo que queda con menos de 2 min (duplicados recortados) se descarta.
+  function limpiarEpg(l) {
+    var o = l.filter(function (p) { return p.fin > p.ini; }).sort(function (a, b) { return a.ini - b.ini || b.fin - a.fin; }), r = [];
+    for (var i = 0; i < o.length; i++) {
+      var p = o[i], prev = r[r.length - 1];
+      if (prev && p.ini < prev.fin) {
+        if (String(p.titulo).toLowerCase() === String(prev.titulo).toLowerCase()) { prev.fin = Math.max(prev.fin, p.fin); continue; }
+        prev.fin = p.ini;
+        if (prev.fin - prev.ini < 2 * 60000) r.pop();
+      }
+      r.push({ ini: p.ini, fin: p.fin, titulo: p.titulo, desc: p.desc });
+    }
+    return r;
+  }
+  function treinta(t) { return Math.floor(t / 1800000) * 1800000; }
+  function pintarParrillaM(lista) {
+    var P = $('dParrilla'), t0 = treinta(Date.now()) - 1800000, horas = 14, ancho = horas * 60 * PXM, h = '<div class="gTiempo" style="width:' + (ancho + 78) + 'px"><div class="gEsq"></div>';
+    for (var t = t0; t < t0 + horas * 3600000; t += 1800000) h += '<div class="gHora" style="left:' + (78 + (t - t0) / 60000 * PXM) + 'px">' + hora(t) + '</div>';
+    h += '</div>';
+    for (var i = 0; i < lista.length; i++) {
+      var c = lista[i];
+      h += '<div class="gFila" data-s="' + c[3] + '" data-k="x' + c[3] + '" style="width:' + (ancho + 78) + 'px"><div class="gCan">' +
+           (c[4] ? '<div class="lg" style="background-image:url(&quot;' + esc(c[4]) + '&quot;)"></div>' : '<div class="lg sin">' + c[0] + '</div>') + '<small>' + c[0] + '</small></div></div>';
+    }
+    h += '<div class="gAhora" style="left:' + (78 + (Date.now() - t0) / 60000 * PXM) + 'px"></div>';
+    P.innerHTML = h; P._t0 = t0; P._fin = t0 + horas * 3600000;
+    P.scrollLeft = Math.max(0, (Date.now() - t0) / 60000 * PXM - 20 * PXM);   // «ahora» con 20 min de margen a la izquierda
+    P.scrollTop = 0; titulosVisibles();
+    filasPedidas = {}; pedirFilasVisibles();
+  }
+  // Pide la programación de las filas que caen dentro de la caja (más un margen), al abrir y al deslizar.
+  var filasPedidas = {};
+  function pedirFilasVisibles() {
+    var P = $('dParrilla'); if (P.style.display === 'none') return;
+    var arriba = P.scrollTop - 200, abajo = P.scrollTop + P.clientHeight + 400, fs = P.querySelectorAll('.gFila');
+    for (var i = 0; i < fs.length; i++) {
+      var y = fs[i].offsetTop, s = fs[i].getAttribute('data-s');
+      if (y > abajo) break;
+      if (y + 56 >= arriba && !filasPedidas[s]) { filasPedidas[s] = 1; pedirEpgP(fs[i]); }
+    }
+  }
+  function pedirEpgP(fila) {
+    var s = fila.getAttribute('data-s'), e = epgP[s];
+    if (e && Date.now() - e.t < 1800000) { pintarFilaP(fila, e.l); return; }
+    colaP.push(fila); sigP();
+  }
+  function sigP() {
+    if (actP >= 4 || !colaP.length || !cuenta) return;
+    var fila = colaP.shift(), s = fila.getAttribute('data-s'); actP++;
+    api('get_short_epg&stream_id=' + encodeURIComponent(s) + '&limit=40', function (d) {
+      actP--; var l = limpiarEpg(((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: limpiarNombre(b64(x.title)), desc: b64(x.description) }; }));
+      epgP[s] = { t: Date.now(), l: l }; if (document.body.contains(fila)) pintarFilaP(fila, l); sigP();
+    }, function () { actP--; sigP(); }, 2);
+  }
+  function pintarFilaP(fila, l) {
+    var P = $('dParrilla'), t0 = P._t0, t1 = P._fin, ahora = Date.now(), h = '', k = fila.getAttribute('data-k'), av = {};
+    if (est && est.avisos) est.avisos.forEach(function (x) { av[x] = 1; });
+    var viejos = fila.querySelectorAll('.gProg'); for (var v = 0; v < viejos.length; v++) viejos[v].remove();
+    if (!l.length) { fila.insertAdjacentHTML('beforeend', '<div class="gProg pasado" style="left:82px;width:240px"><span>Sin programación</span></div>'); return; }
+    for (var i = 0; i < l.length; i++) {
+      var p = l[i]; if (p.fin <= t0 || p.ini >= t1) continue;
+      var a = Math.max(p.ini, t0), b = Math.min(p.fin, t1), idx = progsM.length; progsM.push({ p: p, k: k });
+      var x = 78 + (a - t0) / 60000 * PXM + 2, w = Math.max(8, (b - a) / 60000 * PXM - 4);
+      h += '<div class="gProg' + (p.ini <= ahora && ahora < p.fin ? ' ya' : '') + (p.fin <= ahora ? ' pasado' : '') + '" data-p="' + idx + '" data-x="' + x + '" data-w="' + w + '" style="left:' + x + 'px;width:' + w + 'px">' +
+           '<div class="gTxt"><b>' + (av[k + ':' + p.ini] ? '🔔 ' : '') + esc(p.titulo) + '</b><span>' + hora(p.ini) + '</span></div></div>';
+    }
+    fila.insertAdjacentHTML('beforeend', h);
+    titulosVisibles();
+  }
+  // Si un programa empezó antes de lo que se ve, su título se desplaza para seguir leyéndose entero.
+  var rafT = 0;
+  function titulosVisibles() {
+    if (rafT) return;
+    rafT = requestAnimationFrame(function () {
+      rafT = 0; var P = $('dParrilla'), borde = P.scrollLeft + 78, gs = P.querySelectorAll('.gProg[data-x]');
+      for (var i = 0; i < gs.length; i++) {
+        var x = +gs[i].getAttribute('data-x'), w = +gs[i].getAttribute('data-w'), d = Math.max(0, Math.min(borde - x, w - 70));
+        gs[i].firstChild.style.transform = d > 0 ? 'translateX(' + d + 'px)' : '';
+      }
+    });
+  }
+  $('dParrilla').addEventListener('scroll', function () { titulosVisibles(); pedirFilasVisibles(); }, { passive: true });
+  $('dParrilla').addEventListener('click', function (e) {
+    var g = e.target.closest('[data-p]'); if (g) { abrirFichaProg(progsM[+g.getAttribute('data-p')]); vibrar(); return; }
+    var f = e.target.closest('.gCan'); if (f) { enviar({ t: 'ver', tipo: 'canal', k: f.parentNode.getAttribute('data-k'), cat: catSel }); aviso('Poniendo el canal en la tele…'); vibrar(); }
+  });
+  function abrirFichaProg(x) {
+    var p = x.p, ahora = Date.now(), ya = p.ini <= ahora && ahora < p.fin, c = (canales.ch.filter(function (z) { return 'x' + z[3] === x.k; })[0]) || [],
+        avisado = est && est.avisos && est.avisos.indexOf(x.k + ':' + p.ini) >= 0;
+    mostrarFicha('', '<div class="sup" style="margin-bottom:6px">' + esc((c[0] || '') + ' · ' + (c[1] || '')) + ' · ' + hora(p.ini) + '–' + hora(p.fin) + '</div><h2>' + esc(p.titulo) + '</h2>' +
+      (ya ? '<button class="boton" data-acc="ver">▶ Ver en la tele</button>' : (p.fin <= ahora ? '<button class="boton sec" disabled>Ya emitido</button>'
+        : '<button class="boton' + (avisado ? ' sec' : '') + '" data-acc="avisar">' + (avisado ? 'Quitar el aviso' : '🔔 Avisarme en la tele cuando empiece') + '</button>')) +
+      '<div class="fplot">' + esc(p.desc || '') + '</div>');
+    fichaAbierta = null;
+    $('fCont').onclick = function (e) { var b = e.target.closest('[data-acc]'); if (!b) return;
+      if (b.getAttribute('data-acc') === 'ver') { enviar({ t: 'ver', tipo: 'canal', k: x.k, cat: catSel }); aviso('Poniendo el canal en la tele…'); }
+      else { enviar({ t: 'avisar', k: x.k, ini: p.ini, fin: p.fin, titulo: p.titulo }); aviso(avisado ? 'Aviso quitado' : '🔔 La tele te avisará a las ' + hora(p.ini)); }
+      cerrarFicha(); vibrar(); };
+  }
+
   // ================================================================ cuenta IPTV en el móvil (con permiso doble)
   var cuenta = leer(GUARDA.cuenta, null), esperandoCuenta = false;
   function pedirCuenta() { esperandoCuenta = true; pintarDirecto(); enviar({ t: 'pedir_cuenta' }); setTimeout(function () { if (esperandoCuenta) { esperandoCuenta = false; pintarDirecto(); } }, 70000); }
@@ -207,7 +340,7 @@
   // ================================================================ pestaña Directo
   var canales = null, catSel = leer(GUARDA.cat, '*fav'), cargando = false, epg = {};
   function abrirDirecto() {
-    if (cuenta && !canales) { var c = leer(GUARDA.canales, null); if (c && c.ch) canales = c; if (!c || Date.now() - c.t > 12 * 3600000) cargarCanales(!canales); }
+    if (cuenta && !canales) { var c = leer(GUARDA.canales, null); if (c && c.ch) { c.ch.forEach(function (x) { x[1] = limpiarNombre(x[1]); }); (c.cats || []).forEach(function (k) { k.nombre = limpiarNombre(k.nombre); }); canales = c; } if (!c || Date.now() - c.t > 12 * 3600000) cargarCanales(!canales); }
     pintarDirecto();
   }
   function cargarCanales(mostrarCarga) {
@@ -220,19 +353,25 @@
         if (sig >= lc.length) return;
         var id = lc[sig++].category_id;
         api('get_live_streams&category_id=' + encodeURIComponent(id), function (ls) {
-          for (var i = 0; i < (ls || []).length; i++) { var s = ls[i]; if (!vistos[s.stream_id]) { vistos[s.stream_id] = 1; todos.push([parseInt(s.num, 10) || 0, s.name || '', String(s.category_id), String(s.stream_id), urlImg(s.stream_icon)]); } }
+          for (var i = 0; i < (ls || []).length; i++) { var s = ls[i]; if (!vistos[s.stream_id]) { vistos[s.stream_id] = 1; todos.push([parseInt(s.num, 10) || 0, limpiarNombre(s.name), String(s.category_id), String(s.stream_id), urlImg(s.stream_icon)]); } }
           hecha();
         }, hecha);
       }
       function hecha() { if (--pend > 0) { una(); return; } todos.sort(function (a, b) { return a[0] - b[0]; });
-        canales = { t: Date.now(), cats: lc.map(function (c) { return { id: String(c.category_id), nombre: c.category_name }; }), ch: todos };
+        canales = { t: Date.now(), cats: lc.map(function (c) { return { id: String(c.category_id), nombre: limpiarNombre(c.category_name) }; }), ch: todos };
         guardar(GUARDA.canales, canales); cargando = false; pintarDirecto(); }
       for (var k = 0; k < 4; k++) una();
     }, function () { cargando = false; pintarDirecto(); aviso('No se pudo cargar la lista de canales'); });
   }
   function favsTele() { var r = {}; if (est && est.favs) for (var i = 0; i < est.favs.length; i++) r[est.favs[i]] = 1; return r; }
+  var modoGuia = leer('elterron.modoGuia', 'lista');
+  function ponerModoGuia(m) { modoGuia = m; guardar('elterron.modoGuia', m); $('modoLista').className = 'chip' + (m === 'lista' ? ' on' : ''); $('modoParrilla').className = 'chip' + (m === 'parrilla' ? ' on' : ''); pintarDirecto(); }
+  $('modoLista').addEventListener('click', function () { ponerModoGuia('lista'); vibrar(); });
+  $('modoParrilla').addEventListener('click', function () { ponerModoGuia('parrilla'); vibrar(); });
   function pintarDirecto() {
     var L = $('dLista'), C = $('dCats');
+    $('modoLista').className = 'chip' + (modoGuia === 'lista' ? ' on' : ''); $('modoParrilla').className = 'chip' + (modoGuia === 'parrilla' ? ' on' : '');
+    L.style.display = modoGuia === 'lista' || !cuenta || !canales ? '' : 'none'; $('dParrilla').style.display = modoGuia === 'parrilla' && cuenta && canales ? '' : 'none';
     if (!cuenta) {
       C.innerHTML = '';
       L.innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); return;
@@ -258,6 +397,7 @@
     }
     L.innerHTML = h;
     marcarCanales(); observarFilas();
+    if (modoGuia === 'parrilla') pintarParrillaM(lista);
   }
   // Pulsar una categoría
   $('dCats').addEventListener('click', function (e) { var b = e.target.closest('[data-c]'); if (!b) return; catSel = b.getAttribute('data-c'); guardar(GUARDA.cat, catSel); pintarDirecto(); vibrar(); });
@@ -302,9 +442,10 @@
   function siguienteEpg() {
     if (activas >= 4 || !colaEpg.length || !cuenta) return;
     var fila = colaEpg.shift(), s = fila.getAttribute('data-s'); activas++;
-    api('get_short_epg&stream_id=' + encodeURIComponent(s) + '&limit=2', function (d) {
-      activas--; var l = (d && d.epg_listings) || [], p = null, ahora = Date.now();
-      for (var i = 0; i < l.length; i++) { var ini = l[i].start_timestamp * 1000, fin = l[i].stop_timestamp * 1000; if (fin > ahora && ini <= ahora + 60000) { p = { ini: ini, fin: fin, titulo: b64(l[i].title) }; break; } }
+    api('get_short_epg&stream_id=' + encodeURIComponent(s) + '&limit=4', function (d) {
+      activas--; var p = null, ahora = Date.now();
+      var l = limpiarEpg(((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: limpiarNombre(b64(x.title)) }; }));
+      for (var i = 0; i < l.length; i++) { if (l[i].fin > ahora && l[i].ini <= ahora + 60000) { p = l[i]; break; } }
       epg[s] = { t: Date.now(), p: p }; if (document.body.contains(fila)) pintarEpg(fila, p); siguienteEpg();
     }, function () { activas--; siguienteEpg(); }, 2);
   }
@@ -358,7 +499,7 @@
     if (cuenta && !b.cats && !b.cargando) {
       b.cargando = true;
       api(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
-        b.cargando = false; b.cats = (lc || []).map(function (c) { return { id: String(c.category_id), nombre: c.category_name }; }); pintarBibM(modo);
+        b.cargando = false; b.cats = (lc || []).map(function (c) { return { id: String(c.category_id), nombre: limpiarNombre(c.category_name) }; }); pintarBibM(modo);
       }, function () { b.cargando = false; aviso('No se pudieron cargar las categorías'); pintarBibM(modo); });
     }
     pintarBibM(modo);
@@ -398,9 +539,9 @@
     api((modo === 'pelis' ? 'get_vod_streams' : 'get_series') + '&category_id=' + encodeURIComponent(cat), function (l) {
       b.listas[cat] = (l || []).map(function (x) {
         return modo === 'pelis'
-          ? { tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', nombre: x.name || '?', img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, k: 'm' + x.stream_id,
+          ? { tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', nombre: limpiarNombre(x.name) || '?', img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, k: 'm' + x.stream_id,
               fecha: parseInt(x.added, 10) || 0, anio: anioNombre(x.name) }
-          : { tipo: 'serie', id: x.series_id, nombre: x.name || '?', img: urlImg(x.cover), fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, plot: x.plot || '', genero: x.genre || '', anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0, k: 's' + x.series_id };
+          : { tipo: 'serie', id: x.series_id, nombre: limpiarNombre(x.name) || '?', img: urlImg(x.cover), fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, plot: x.plot || '', genero: x.genre || '', anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0, k: 's' + x.series_id };
       });
       if (b.sel === cat) pintarBibM(modo);
     }, function () { aviso('No se pudo cargar la categoría'); });
@@ -494,7 +635,7 @@
       nums.sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
       memoSerie[it.id] = { info: (d && d.info) || {}, temps: nums.map(function (n) { return { num: n, eps: eps[n].map(function (e, x) {
         var inf = e.info || {}, dur = inf.duration_secs || inf.duration;
-        return { id: e.id, num: e.episode_num || (x + 1), nombre: e.title || ('Episodio ' + (x + 1)), ext: e.container_extension || 'mp4', k: 'e' + e.id,
+        return { id: e.id, num: e.episode_num || (x + 1), nombre: limpiarNombre(e.title) || ('Episodio ' + (x + 1)), ext: e.container_extension || 'mp4', k: 'e' + e.id,
                  mini: urlImg(inf.movie_image), dur: typeof dur === 'number' ? hhmm(dur) : String(dur || '').replace(/^00:/, '') }; }) }; }) };
       if (fichaAbierta === pintar) pintar();
     }, function () { aviso('No se pudo cargar la serie'); }, 3);
@@ -545,16 +686,16 @@
       cargandoIndice.total = tareas.length; var sig = 0, pend = tareas.length; pintarEstadoQ();
       function una() { if (sig >= tareas.length) return; var t = tareas[sig++], pel = /^get_vod/.test(t);
         api(t, function (l) { (l || []).forEach(function (x) { var k = pel ? 'm' + x.stream_id : 's' + x.series_id; if (vistos[k]) return; vistos[k] = 1;
-          if (pel) p.push([x.stream_id, x.name || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
-          else s.push([x.series_id, x.name || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]); }); hecha(); }, hecha, 3); }
+          if (pel) p.push([x.stream_id, limpiarNombre(x.name) || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
+          else s.push([x.series_id, limpiarNombre(x.name) || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]); }); hecha(); }, hecha, 3); }
       function hecha() { cargandoIndice.hechas++; pintarEstadoQ(); if (--pend > 0) { una(); return; }
         var g = { t: Date.now(), p: p, s: s }; guardar('elterron.indice', g); usarIndiceM(g); cargandoIndice = null; pintarEstadoQ(); buscarM(); }
       if (!tareas.length) hecha(); else for (var n = 0; n < 4; n++) una();
     }, function () { cargandoIndice = null; pintarEstadoQ(); }); }, function () { cargandoIndice = null; pintarEstadoQ(); });
   }
   function usarIndiceM(g) {
-    indiceM = { t: g.t, l: g.p.map(function (x) { return { tipo: 'peli', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; })
-      .concat(g.s.map(function (x) { return { tipo: 'serie', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), nota: x[2], img: x[3], k: 's' + x[0] }; })) };
+    indiceM = { t: g.t, l: g.p.map(function (x) { x[1] = limpiarNombre(x[1]); return { tipo: 'peli', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; })
+      .concat(g.s.map(function (x) { x[1] = limpiarNombre(x[1]); return { tipo: 'serie', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), nota: x[2], img: x[3], k: 's' + x[0] }; })) };
   }
   function pintarEstadoQ() {
     $('qEstado').textContent = cargandoIndice ? 'Preparando la búsqueda… ' + cargandoIndice.hechas + ' de ' + (cargandoIndice.total || '…') + (indiceM ? ' (actualizando)' : ' · solo la primera vez')
@@ -592,6 +733,8 @@
     if (/^get_series_categories/.test(a)) return [{ category_id: 5, category_name: 'Populares' }, { category_id: 6, category_name: 'Drama' }];
     if (/^get_vod_streams/.test(a)) return tit.map(function (t, i) { return { name: t, stream_id: 500 + i, container_extension: i === 4 ? 'avi' : 'mkv', rating: (6 + i % 4) + '.' + i % 9, stream_icon: svg(t, col[i % 6][0], col[i % 6][1]) }; });
     if (/^get_series&/.test(a)) return tit.slice(0, 9).map(function (t, i) { return { name: 'Serie ' + t, series_id: 800 + i, cover: svg(t, col[(i + 2) % 6][0], col[(i + 2) % 6][1]), rating: '7.' + i, releaseDate: '2023', genre: 'Drama' }; });
+    if (/^get_short_epg/.test(a)) { var n0 = Math.floor(Date.now() / 1800000) * 1800, sid = +(/stream_id=(\d+)/.exec(a) || [0, 0])[1], nom = ['Informativo', 'Partido en directo', 'Cine: El faro', 'Documental: El mar', 'Magacín', 'Concurso', 'Serie: Mareas', 'Noticias noche'];
+      return { epg_listings: [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { var d = 1800 * (1 + (i + sid) % 3), ini = n0 - 1200 + i * 3000 + (sid % 4) * 600; return { title: btoa(unescape(encodeURIComponent(nom[(i + sid) % 8]))), description: btoa('Programa de ejemplo'), start_timestamp: ini, stop_timestamp: ini + d }; }) }; }
     if (/^get_vod_info/.test(a)) return { info: { plot: 'Un pescador de El Terrón encuentra algo inesperado en sus redes y su vida cambia para siempre.', genre: 'Drama, Aventura', releasedate: '2024-06-14', duration: '01:48:00' } };
     if (/^get_series_info/.test(a)) return { info: { name: 'Serie Atardecer rojo', plot: 'Una historia en un pequeño pueblo pesquero junto al mar.', genre: 'Drama', releaseDate: '2023', rating: '8.1' },
       episodes: { '1': [1, 2, 3, 4, 5].map(function (n) { return { id: '9' + n, episode_num: n, title: 'Capítulo ' + n, container_extension: 'mkv', info: { duration_secs: 2700 } }; }), '2': [{ id: '921', episode_num: 1, title: 'Capítulo 1', container_extension: 'mkv' }] } };
@@ -612,13 +755,14 @@
       mando: { t: 'estado', pantalla: 'tv', favs: ['x101', 'x104'], vivo: { n: 2, k: 'x101', nombre: 'Deportes FHD', logo: '', lista: '★ Favoritos', prog: { titulo: 'Fútbol: Liga', ini: ahoraMs - 1500000, fin: ahoraMs + 2100000 } } },
       peli: { t: 'estado', pantalla: 'peli', favs: [], peli: { titulo: 'Película de ejemplo', sup: 'Película', img: '', d: 6480, t: 2400, pausa: false } },
       directo: null, sincuenta: null };
-    D.directo = D.mando; D.pelis = D.mando; D.series = D.mando; D.ficha = D.mando; D.fichaserie = D.mando; D.orden = D.mando; D.buscar = D.mando;
+    D.directo = D.mando; D.pelis = D.mando; D.series = D.mando; D.ficha = D.mando; D.fichaserie = D.mando; D.orden = D.mando; D.buscar = D.mando; D.parrilla = D.mando;
     progresoTele = [{ k: 'm502', t: 2400, d: 6480, ts: 1, nombre: 'Atardecer rojo', tipo: 'peli', id: 502, ext: 'mkv', img: '' }];
     if (demo[1] === 'sincuenta') { cuenta = null; D.sincuenta = D.mando; }
     catSel = '*todos';
     setTimeout(function () { recibirEstado(D[demo[1]] || D.mando); if (demo[1] === 'directo' || demo[1] === 'sincuenta') irVista('vDirecto');
       if (demo[1] === 'pelis' || demo[1] === 'ficha' || demo[1] === 'orden') { B.pelis.sel = '1'; irVista('vPelis'); }
       if (demo[1] === 'orden') setTimeout(function () { abrirOrden('pelis'); }, 100);
+      if (demo[1] === 'parrilla') { modoGuia = 'parrilla'; irVista('vDirecto'); }
       if (demo[1] === 'buscar') { irVista('vBuscar'); usarIndiceM({ t: Date.now(), p: datosDemo('get_vod_streams').map(function (x) { return [x.stream_id, x.name, x.container_extension, parseFloat(x.rating), x.stream_icon]; }), s: datosDemo('get_series&').map(function (x) { return [x.series_id, x.name, parseFloat(x.rating), x.cover]; }) }); $('qMovil').value = 'pe'; buscarM(); }
       if (demo[1] === 'series' || demo[1] === 'fichaserie') { B.series.sel = '5'; irVista('vSeries'); }
       if (demo[1] === 'ficha') setTimeout(function () { abrirFichaPeli({ tipo: 'peli', id: 502, ext: 'mkv', nombre: 'Atardecer rojo', img: datosDemo('get_vod_streams')[2].stream_icon, nota: 7.2, k: 'm502' }); }, 100);

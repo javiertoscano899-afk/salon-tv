@@ -182,10 +182,35 @@
   setInterval(comprobarVersion, 10 * 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) comprobarVersion(); }, false);
 
+  // ================================================================ medición de velocidad (solo números al registro)
+  // Cada minuto: cuántas veces se ha dibujado cada pantalla y cuánto tarda (media y máximo).
+  var T0_APP = ahora(), tiempos = {}, primeraImagen = false;
+  function reloj() { return window.performance && performance.now ? performance.now() : ahora(); }
+  function medir(nombre, fn) {
+    return function () {
+      var t = reloj(), r = fn.apply(this, arguments), d = reloj() - t, x = tiempos[nombre] || (tiempos[nombre] = { n: 0, suma: 0, max: 0 });
+      x.n++; x.suma += d; if (d > x.max) x.max = d;
+      return r;
+    };
+  }
+  procesarTecla = medir('tecla', procesarTecla);
+  pintarGuia = medir('guia', pintarGuia); abrirGuia = medir('abrirGuia', abrirGuia);
+  pintarBib = medir('biblioteca', pintarBib); pintarSerie = medir('serie', pintarSerie);
+  pintarParrilla = medir('parrilla', pintarParrilla); pintarBuscar = medir('buscar', pintarBuscar);
+  mostrarBarra = medir('barra', mostrarBarra); pintarCtl = medir('controles', pintarCtl);
+  setInterval(function () {
+    var l = [];
+    for (var k in tiempos) { var x = tiempos[k]; if (x.n) l.push(k + ' n=' + x.n + ' media=' + Math.round(x.suma / x.n) + 'ms máx=' + Math.round(x.max) + 'ms'); }
+    if (l.length) log('tiempos · ' + l.join(' · '));
+    tiempos = {};
+  }, 60000);
+  video.addEventListener('playing', function () { if (!primeraImagen) { primeraImagen = true; log('tiempos · desde abrir la app hasta ver imagen: ' + (ahora() - T0_APP) + ' ms'); } }, false);
+
   // ================================================================ arranque
   function arrancar() {
     leerDatosDeEnlace();
     pintarReloj();
+    setTimeout(function () { log('tiempos · arranque hasta primera pantalla: ' + (ahora() - T0_APP) + ' ms · canales=' + canales.length); }, 0);
     log('versión ' + VERSION);
     setTimeout(comprobarVersion, 3000);
     setTimeout(iniciarEnlace, 2000);                 // mando desde el móvil (si está emparejado)

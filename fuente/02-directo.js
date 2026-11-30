@@ -105,8 +105,10 @@
       var c = canales[actual];
       // Si iba por .ts y no ha funcionado, la próxima vez se vuelve a probar por la vía normal.
       if (c && viaTs[c.k]) { delete viaTs[c.k]; almacen.guardar('viats', viaTs); }
-      avisar(http === 403 ? 'El servidor no deja abrir este canal ahora.<br><span class="gris" style="font-size:21px">Suele pasar si la cuenta se está usando en otro aparato (máximo 2 a la vez).</span>'
-                          : 'Este canal no carga ahora mismo.<br><span class="gris" style="font-size:21px">Prueba otro con ▲▼ o abre la guía con OK.</span>');
+      var cuando = actual;
+      avisar('Este canal no carga ahora mismo.<br><span class="gris" style="font-size:21px">Prueba otro con ▲▼ o abre la guía con OK.</span>');
+      // ¿Es por la cuenta llena? Se pregunta al servidor y, si es eso, se dice claramente.
+      comprobarCuenta(function (c) { if (c && c.activas >= c.max && actual === cuando && pantalla === 'tv') avisar(textoCuentaLlena(c)); });
     }
   }
 

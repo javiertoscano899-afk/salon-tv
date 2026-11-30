@@ -184,6 +184,33 @@
   #permCaja p { font-size: 20px; line-height: 29px; color: #c9d0db; margin: 0 0 22px; }
   #permBotones .bt { margin: 0 8px; min-width: 160px; text-align: center; }
 
+  /* ---------- Parrilla ---------- */
+  #parrilla { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; }
+  #pFicha { position: absolute; left: 60px; top: 74px; width: 1160px; height: 118px; overflow: hidden; }
+  .pfSup { font-size: 18px; color: #f5b942; white-space: nowrap; overflow: hidden; }
+  .pfTit { font-size: 30px; font-weight: bold; margin-top: 4px; white-space: nowrap; overflow: hidden; }
+  .pfDesc { font-size: 17px; color: #aab2c0; margin-top: 6px; line-height: 22px; max-height: 22px; overflow: hidden; }
+  .pfEstado { font-size: 16px; color: #8f98a8; margin-top: 6px; }
+  .pfYa { color: #111; background: #7ee0a1; border-radius: 4px; padding: 1px 6px; font-weight: bold; font-size: 14px; }
+  #pRegla { position: absolute; left: 0; top: 196px; width: 1280px; height: 30px; }
+  .pHora { position: absolute; top: 0; font-size: 16px; color: #8f98a8; border-left: 2px solid #2a3242; padding-left: 6px; height: 26px; line-height: 26px; }
+  #pRejilla { position: absolute; left: 0; top: 230px; width: 1280px; height: 406px; overflow: hidden; }
+  .pCanal { position: absolute; left: 40px; width: 252px; height: 54px; border-radius: 10px; background: #10151f; padding: 5px 8px; overflow: hidden; }
+  .pCanal.sel { background: #1d2433; }
+  .pCanal.sonando .pNom { color: #7ee0a1; }
+  .pLogo { float: left; width: 58px; height: 44px; margin-right: 10px; background: rgba(255,255,255,0.9); border-radius: 6px; text-align: center; overflow: hidden; }
+  .pLogo img { max-width: 54px; max-height: 40px; margin-top: 2px; }
+  .pNom { font-size: 17px; font-weight: bold; line-height: 44px; white-space: nowrap; overflow: hidden; }
+  .pProg { position: absolute; height: 54px; line-height: 54px; padding: 0 10px; border-radius: 8px; background: #151b27; font-size: 17px; color: #dfe4ec; white-space: nowrap; overflow: hidden; }
+  .pProg.ya { background: #1c2536; }
+  .pProg.pasado { color: #5f6878; }
+  .pProg.vacio { color: #5f6878; background: #0f131b; }
+  .pProg.sel { background: #f5b942; color: #111; font-weight: bold; }
+  #pAhora { position: absolute; top: 0; width: 2px; height: 406px; background: #ff5d5d; }
+  #avisoProg { position: absolute; right: 60px; top: 80px; width: 460px; padding: 22px 26px; border-radius: 18px; background: rgba(13,16,23,0.97); border: 2px solid #f5b942; z-index: 25; }
+  .apSup { font-size: 18px; color: #f5b942; font-weight: bold; } .apTit { font-size: 27px; font-weight: bold; margin-top: 6px; } .apCan { font-size: 18px; color: #aab2c0; margin-top: 6px; }
+  .apAyuda { font-size: 17px; color: #8f98a8; margin-top: 14px; } .apAyuda b { color: #dfe4ec; }
+
   /* ---------- Buscar ---------- */
   #buscar { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; }
   #bIzq { position: absolute; left: 60px; top: 86px; width: 560px; }
@@ -278,6 +305,14 @@
   <div id="bDer"><div id="bEstado"></div><div id="bRes"></div></div>
 </div>
 
+<div id="parrilla" class="oculto">
+  <div id="pFicha"></div>
+  <div id="pRegla"></div>
+  <div id="pRejilla"></div>
+  <div class="ayuda"><b>◀ ▶</b> moverse por las horas · <b>▲▼</b> canales · <b>OK</b> ver (en emisión) o avisarme (más tarde) · <b>CH+ CH−</b> página · <b>ATRÁS</b> salir</div>
+</div>
+<div id="avisoProg" class="oculto"></div>
+
 <div id="tabs" class="oculto"></div>
 
 <div id="ctl" class="oculto">
@@ -335,6 +370,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261130-2351"></script>
+<script src="salon.js?v=20261201-0025"></script>
 </body>
 </html>
