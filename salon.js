@@ -1,4 +1,5 @@
 /* ElTerrónTV (antes «Salón TV») · app propia para la tele Hisense VIDAA del salón.
+ * ⚠ ARCHIVO GENERADO: no editar aquí. Se edita en app/fuente/*.js y se monta con herramientas/construir.sh.
  * ES5 puro (motor Chrome 53 / Opera 40). Resolución fija 1280x720.
  * Teclas dentro de la app instalada: flechas 37-40, OK 13, ATRÁS 8, números 48-57.
  *
@@ -8,6 +9,7 @@
 (function () {
   'use strict';
 
+  // ─── pieza 01-base.js: utilidades, memoria, registro, servidor, guía de programación, reloj. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ utilidades
   function $(id) { return document.getElementById(id); }
   function mostrar(el, si) { el.className = el.className.replace(/\s*oculto/g, '') + (si ? '' : ' oculto'); }
@@ -51,18 +53,33 @@
         var x = new XMLHttpRequest();
         x.open('POST', '/key', true);
         x.setRequestHeader('Content-Type', 'text/plain');
-        x.send('[salon] ' + t);
+        x.send('[salon' + (BETA ? ' β' : '') + '] ' + t);
       } else {
         // Desde https la tele no deja hacer XHR a http, pero sí cargar imágenes.
-        var im = new Image(); im.src = MAC + '/k.gif?m=' + encodeURIComponent('[salon] ' + t) + '&r=' + Math.random();
+        var im = new Image(); im.src = MAC + '/k.gif?m=' + encodeURIComponent('[salon' + (BETA ? ' β' : '') + '] ' + t) + '&r=' + Math.random();
       }
     } catch (e) {}
   }
 
+  // Versión de pruebas (β): vive en …/beta/ y comparte la memoria de la tele con la versión buena.
+  // Para no estropear la buena: la cuenta (cfg) solo se lee; favoritos y progreso se comparten;
+  // el resto lo guarda aparte (empieza copiando lo de la buena).
+  var BETA = /\/beta\//.test(location.pathname) || /[#&]beta\b/.test(location.hash);
+  var COMPARTIDOS = { cfg: 1, favs: 1, progreso: 1, enlace: 1 };   // enlace: el móvil emparejado sirve para la β y la buena
+  function claveAlmacen(k) { return BETA && !COMPARTIDOS[k] ? 'salonb.' + k : 'salon.' + k; }
   var almacen = {
-    leer: function (k, def) { try { var v = localStorage.getItem('salon.' + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
-    guardar: function (k, v) { try { localStorage.setItem('salon.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
-    borrar: function (k) { try { localStorage.removeItem('salon.' + k); } catch (e) {} }
+    leer: function (k, def) {
+      try {
+        var v = localStorage.getItem(claveAlmacen(k));
+        if (v === null && BETA && !COMPARTIDOS[k]) v = localStorage.getItem('salon.' + k);
+        return v === null ? def : JSON.parse(v);
+      } catch (e) { return def; }
+    },
+    guardar: function (k, v) {
+      if (BETA && k === 'cfg') return false;   // la β nunca cambia la cuenta guardada
+      try { localStorage.setItem(claveAlmacen(k), JSON.stringify(v)); return true; } catch (e) { return false; }
+    },
+    borrar: function (k) { if (BETA && COMPARTIDOS[k]) return; try { localStorage.removeItem(claveAlmacen(k)); } catch (e) {} }
   };
 
   // ================================================================ canales públicos de prueba
@@ -229,6 +246,7 @@
   }
   setInterval(pintarReloj, 20000);
 
+  // ─── pieza 02-directo.js: reproducción en directo (dos vías), zapeo, barra de canal, número tecleado. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ reproducción en directo
   var video = $('video'), hls = null, motorUsado = '', tPedido = 0, reintentos = 0, temporizadorReintento = null;
   var hayHlsJs = !!(window.Hls && window.Hls.isSupported && window.Hls.isSupported());
@@ -443,12 +461,13 @@
     reproducir(mejor);
   }
 
+  // ─── pieza 03-guia.js: pestañas y guía de canales. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ pestañas
   var TABS = [{ id: 'directo', nombre: 'En directo' }, { id: 'pelis', nombre: 'Películas' }, { id: 'series', nombre: 'Series' }, { id: 'ajustes', nombre: 'Ajustes' }];
   var tabs = { act: 0, sel: 0, foco: false };
   function tabsDisponibles() { return cfg.fuente === 'xtream' ? TABS : [TABS[0], TABS[3]]; }
   function pintarTabs() {
-    var t = tabsDisponibles(), h = '<div id="logoApp">ElTerrón<span>TV</span></div>';
+    var t = tabsDisponibles(), h = '<div id="logoApp">ElTerrón<span>TV</span>' + (BETA ? ' <b class="beta">β pruebas</b>' : '') + '</div>';
     for (var i = 0; i < t.length; i++) h += '<div class="tab' + (i === tabs.act ? ' act' : '') + (i === tabs.sel ? ' sel' : '') + '">' + t[i].nombre + '</div>';
     h += '<div id="reloj">' + horaDe(ahora()) + '</div>';
     $('tabs').innerHTML = h;
@@ -475,7 +494,7 @@
   }
   function irATab(id) {
     log('pestaña · ' + id);
-    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false);
+    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false);
     if (id === 'directo') { reanudarVivo(); abrirGuia(); }
     else if (id === 'pelis' || id === 'series') abrirBib(id);
     else if (id === 'ajustes') abrirAjustes();
@@ -608,6 +627,7 @@
     }
   }
 
+  // ─── pieza 04-biblioteca.js: películas, series y ficha de serie. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ películas y series: biblioteca
   // La tele reproduce MKV y MP4 con su propio reproductor (probado); AVI no.
   var COMPATIBLES = { mkv: 1, mp4: 1, m4v: 1, mov: 1, ts: 1, webm: 1 };
@@ -623,6 +643,37 @@
   function anio(t) { var m = /(\d{4})/.exec(String(t || '')); return m ? m[1] : ''; }
   function nota(n) { return n ? '<span class="nota">★ ' + n.toFixed(1) + '</span>' : ''; }
 
+  // ---- ordenar y filtrar (cada OK sobre «⇅» pasa al siguiente)
+  var ORDENES = [{ id: 'recientes', pelis: 'Recién añadidas', series: 'Actualizadas' }, { id: 'valoradas', pelis: 'Mejor valoradas', series: 'Mejor valoradas' },
+                 { id: 'valoradas7', pelis: '★ 7 o más', series: '★ 7 o más' }, { id: 'anio', pelis: 'Por año', series: 'Por año' }, { id: 'az', pelis: 'A–Z', series: 'A–Z' }];
+  var ordenGuardado = almacen.leer('orden', {});
+  function anioNombre(t) { var m = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return m ? m[1] : ''; }
+  function nombreOrden() { for (var i = 0; i < ORDENES.length; i++) if (ORDENES[i].id === bib.orden) return ORDENES[i][bib.modo]; return ORDENES[0][bib.modo]; }
+  // Orden estable; lo que no tiene dato (nota, año) va siempre al final.
+  function ordenar(l) {
+    var o = bib.orden, r = l.map(function (x, i) { x._i = i; return x; });
+    if (o === 'valoradas7') r = r.filter(function (x) { return x.nota >= 7; });
+    r.sort(function (a, b) {
+      var d = 0;
+      if (o === 'recientes') d = (b.fecha || 0) - (a.fecha || 0);
+      else if (o === 'valoradas' || o === 'valoradas7') d = (b.nota || 0) - (a.nota || 0);
+      else if (o === 'anio') d = (parseInt(b.anio, 10) || 0) - (parseInt(a.anio, 10) || 0);
+      else if (o === 'az') d = String(a.nombre).localeCompare(String(b.nombre), 'es', { sensitivity: 'base' });
+      return d || a._i - b._i;
+    });
+    return r;
+  }
+  function cambiarOrden() {
+    var i = 0; for (var j = 0; j < ORDENES.length; j++) if (ORDENES[j].id === bib.orden) i = j;
+    bib.orden = ORDENES[(i + 1) % ORDENES.length].id;
+    ordenGuardado[bib.modo] = bib.orden; almacen.guardar('orden', ordenGuardado);
+    bib.cats[1].nombre = '⇅ ' + nombreOrden();
+    bib.items = ordenar(bib.base || []); bib.sel = 0; bib.fIni = 0;
+    bib.estado = bib.items.length ? '' : (bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más en esta categoría' : 'Categoría vacía');
+    log('biblioteca orden · ' + bib.orden);
+    pintarBib();
+  }
+
   function abrirBib(modo) {
     if (cfg.fuente !== 'xtream') { avisarBreve('Solo con tus datos (no con los canales de prueba)'); return; }
     // Liberar la conexión del directo: la cuenta admite 2 a la vez y la tele va justa de memoria.
@@ -637,10 +688,11 @@
     var t = ++bib.pedido;
     pedir(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
       if (t !== bib.pedido) return;
-      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }];
+      bib.orden = ordenGuardado[modo] || 'recientes';
+      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
       for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: lc[i].category_name });
       log('biblioteca ' + modo + ' · categorías=' + (lc || []).length);
-      bib.ci = listaSeguir().length ? 0 : Math.min(1, bib.cats.length - 1);
+      bib.ci = listaSeguir().length ? 0 : Math.min(2, bib.cats.length - 1);
       cargarItems();
     }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
   }
@@ -665,7 +717,8 @@
   function cargarItems() {
     clearTimeout(tCat);
     var cat = bib.cats[bib.ci];
-    bib.items = []; bib.sel = 0; bib.fIni = 0;
+    if (cat && cat.id === '*orden') { pintarBib(); return; }      // sobre «⇅» se sigue viendo la categoría anterior
+    bib.items = []; bib.base = []; bib.sel = 0; bib.fIni = 0;
     if (!cat) { pintarBib(); return; }
     if (cat.id === '*seguir') { bib.items = listaSeguir(); bib.estado = bib.items.length ? '' : 'Aquí aparecerá lo que dejes a medias.'; pintarBib(); return; }
     bib.estado = 'Cargando…'; pintarBib();
@@ -680,13 +733,15 @@
           var x = l[i];
           if (bib.modo === 'pelis') {
             r.push({ nombre: x.name || '?', tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', k: 'm' + x.stream_id,
-                     img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0 });
+                     img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, fecha: parseInt(x.added, 10) || 0, anio: anioNombre(x.name) });
           } else {
             r.push({ nombre: x.name || '?', tipo: 'serie', id: x.series_id, k: 's' + x.series_id, img: urlImg(x.cover),
-                     fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, anio: anio(x.releaseDate), genero: x.genre || '', plot: x.plot || '' });
+                     fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0,
+                     genero: x.genre || '', plot: x.plot || '' });
           }
         }
-        bib.items = r; bib.estado = r.length ? '' : 'Categoría vacía';
+        bib.base = r; bib.items = ordenar(r);
+        bib.estado = bib.items.length ? '' : (r.length && bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más en esta categoría' : 'Categoría vacía');
         log('biblioteca lista · elementos=' + r.length);
         pintarBib();
       }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
@@ -779,6 +834,7 @@
       if (k === 'izquierda' && bib.ci > 0) { bib.ci--; cargarItems(); }
       else if (k === 'derecha' && bib.ci < bib.cats.length - 1) { bib.ci++; cargarItems(); }
       else if (k === 'arriba') { tabs.foco = true; pintarTabs(); pintarBib(); }
+      else if (k === 'ok' && bib.cats[bib.ci] && bib.cats[bib.ci].id === '*orden') cambiarOrden();
       else if ((k === 'abajo' || k === 'ok') && n) { bib.zona = 'grid'; pintarBib(); }
       return;
     }
@@ -940,6 +996,7 @@
     pintarSerie();
   }
 
+  // ─── pieza 05-reproductor.js: reproductor de películas/episodios, audio y subtítulos. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ reproductor de películas y episodios
   var vod = null, tCtl = null, tSalto = null, saltoA = null, tGuardar = 0;
   var ctl = { foco: 'botones', bi: 0, menu: null, racha: 0, tRacha: 0 };
@@ -1070,6 +1127,8 @@
     parar(); avisar(''); cerrarMenu();
     mostrar($('ctl'), false); mostrar($('ctlPausa'), false);
     if (volver === 'serie') { pantalla = 'serie'; mostrar($('serie'), true); pintarSerie(); return; }
+    // Elegida desde el móvil viendo la tele: volver a lo que se estaba viendo (el directo).
+    if (volver === 'directo') { pantalla = 'tv'; if (actual >= 0) { vivoParado = true; reanudarVivo(); } else abrirGuia(); return; }
     pantalla = 'bib';
     mostrar($('bib'), true); mostrarTabs(bib.modo);
     if (bib.cats[bib.ci] && bib.cats[bib.ci].id === '*seguir') bib.items = listaSeguir();
@@ -1243,6 +1302,428 @@
     else if (k === 'ok' && bs[ctl.bi] && !bs[ctl.bi].no) accionBoton(bs[ctl.bi].id);
   }
 
+  // ─── pieza 07-enlace.js: enlace con el móvil (mensajería MQTT por WebSocket seguro + cifrado AES-GCM). Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
+  // ================================================================ enlace con el móvil: piezas básicas
+  // El móvil y la tele se encuentran en un servidor público de mensajería (MQTT sobre wss).
+  // Todo lo que viaja va cifrado con una clave que solo tienen la tele y el móvil (nunca pasa por el servidor).
+  var SERVIDORES_MENSAJERIA = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://test.mosquitto.org:8081/',
+    'wss://broker.hivemq.com:8884/mqtt'
+  ];
+
+  // ---- texto ⇄ bytes (UTF-8)
+  function aBytes(t) {
+    if (window.TextEncoder) return new TextEncoder().encode(t);
+    var s = unescape(encodeURIComponent(t)), b = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    return b;
+  }
+  function deBytes(b) {
+    if (window.TextDecoder) return new TextDecoder('utf-8').decode(b);
+    var s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return decodeURIComponent(escape(s));
+  }
+  function unir(a, b) { var r = new Uint8Array(a.length + b.length); r.set(a, 0); r.set(b, a.length); return r; }
+  function azar(n) { var b = new Uint8Array(n); window.crypto.getRandomValues(b); return b; }
+  function aHex(b) { var s = ''; for (var i = 0; i < b.length; i++) s += (b[i] < 16 ? '0' : '') + b[i].toString(16); return s; }
+  function b64url(b) { var s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function deB64url(t) { var s = atob(t.replace(/-/g, '+').replace(/_/g, '/')), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+
+  // ---- cliente MQTT 3.1.1 mínimo sobre WebSocket
+  function Mensajeria(url, op) {
+    var self = this;
+    this.url = url; this.op = op || {}; this.abierto = false; this.buf = new Uint8Array(0); this.pid = 1;
+    try { this.ws = new WebSocket(url, ['mqtt']); } catch (e) { setTimeout(function () { self._estado('error', 'websocket: ' + e.message); }, 0); return; }
+    this.ws.binaryType = 'arraybuffer';
+    this.ws.onopen = function () {
+      var id = 'et' + aHex(azar(6));
+      var cuerpo = unir(unir(Mensajeria.cad('MQTT'), new Uint8Array([4, 2, 0, 60])), Mensajeria.cad(id));
+      self._enviar(0x10, cuerpo);
+    };
+    this.ws.onmessage = function (ev) { self.buf = unir(self.buf, new Uint8Array(ev.data)); self._leer(); };
+    this.ws.onerror = function () { self._estado('error', 'websocket'); };
+    this.ws.onclose = function () { clearInterval(self.ping); var era = self.abierto; self.abierto = false; self._estado('cerrado', era ? 'cerrado' : 'no conectó'); };
+  }
+  Mensajeria.cad = function (t) { var b = aBytes(t); return unir(new Uint8Array([b.length >> 8, b.length & 255]), b); };
+  Mensajeria.prototype._estado = function (e, d) { if (this.op.estado) this.op.estado(e, d); };
+  Mensajeria.prototype._enviar = function (tipo, cuerpo) {
+    var n = cuerpo.length, lon = [];
+    do { var x = n % 128; n = Math.floor(n / 128); lon.push(n ? x | 128 : x); } while (n);
+    var p = unir(unir(new Uint8Array([tipo]), new Uint8Array(lon)), cuerpo);
+    try { this.ws.send(p.buffer); } catch (e) {}
+  };
+  Mensajeria.prototype._leer = function () {
+    for (;;) {
+      var b = this.buf; if (b.length < 2) return;
+      var mult = 1, lon = 0, i = 1, x;
+      do { if (i >= b.length) return; x = b[i++]; lon += (x & 127) * mult; mult *= 128; } while (x & 128);
+      if (b.length < i + lon) return;
+      var tipo = b[0] >> 4, cuerpo = b.subarray(i, i + lon);
+      this.buf = b.subarray(i + lon);
+      if (tipo === 2) {                       // CONNACK
+        if (cuerpo[1] === 0) {
+          var self = this; this.abierto = true;
+          this.ping = setInterval(function () { self._enviar(0xC0, new Uint8Array(0)); }, 30000);
+          this._estado('abierto');
+        } else this._estado('error', 'rechazado ' + cuerpo[1]);
+      } else if (tipo === 3) {                // PUBLISH (QoS 0)
+        var lt = (cuerpo[0] << 8) | cuerpo[1], tema = deBytes(cuerpo.subarray(2, 2 + lt));
+        if (this.op.mensaje) this.op.mensaje(tema, cuerpo.subarray(2 + lt));
+      }
+    }
+  };
+  Mensajeria.prototype.suscribir = function (tema) {
+    var id = this.pid++;
+    this._enviar(0x82, unir(unir(new Uint8Array([id >> 8, id & 255]), Mensajeria.cad(tema)), new Uint8Array([0])));
+  };
+  Mensajeria.prototype.publicar = function (tema, datos, retener) { this._enviar(retener ? 0x31 : 0x30, unir(Mensajeria.cad(tema), datos)); };
+  Mensajeria.prototype.cerrar = function () { try { this._enviar(0xE0, new Uint8Array(0)); this.ws.close(); } catch (e) {} };
+
+  // ---- cifrado AES-GCM (WebCrypto)
+  function hayCifrado() { return !!(window.crypto && window.crypto.subtle && window.crypto.getRandomValues); }
+  function claveCifrado(bytes) { return window.crypto.subtle.importKey('raw', bytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']); }
+  function cifrar(clave, texto) {
+    var iv = azar(12);
+    return window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, clave, aBytes(texto)).then(function (c) { return unir(iv, new Uint8Array(c)); });
+  }
+  function descifrar(clave, datos) {
+    return window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: datos.subarray(0, 12) }, clave, datos.subarray(12)).then(function (p) { return deBytes(new Uint8Array(p)); });
+  }
+
+  // ================================================================ diagnóstico del enlace (solo en la β)
+  // Comprueba en la tele real: cifrado disponible y conexión + ida y vuelta cifrada con cada servidor. Solo datos técnicos.
+  function diagnosticoEnlace() {
+    if (!hayCifrado()) { log('enlace diag · cifrado=NO (crypto.subtle no disponible) · websocket=' + !!window.WebSocket); return; }
+    var claveB = azar(16), i = 0;
+    claveCifrado(claveB).then(function (k) {
+      return cifrar(k, 'prueba ñ €').then(function (c) { return descifrar(k, c); }).then(function (t) {
+        log('enlace diag · cifrado=' + (t === 'prueba ñ €' ? 'ok' : 'MAL') + ' · websocket=' + !!window.WebSocket + ' · TextEncoder=' + !!window.TextEncoder);
+        siguiente(k);
+      });
+    }).catch(function (e) { log('enlace diag · cifrado=ERROR ' + (e && e.name)); });
+    function siguiente(k) {
+      if (i >= SERVIDORES_MENSAJERIA.length) return;
+      var url = SERVIDORES_MENSAJERIA[i++], t0 = ahora(), tema = 'elterron/diag/' + aHex(azar(8)), hecho = false, m;
+      var limite = setTimeout(function () { if (!hecho) { hecho = true; log('enlace diag · servidor ' + i + ' · SIN RESPUESTA en 15 s'); try { m.cerrar(); } catch (e) {} siguiente(k); } }, 15000);
+      m = new Mensajeria(url, {
+        estado: function (e, d) {
+          if (e === 'abierto') {
+            var tc = ahora() - t0;
+            m.suscribir(tema);
+            setTimeout(function () { m.t1 = ahora(); cifrar(k, 'eco').then(function (c) { m.publicar(tema, c); }); m.tc = tc; }, 300);
+          } else if (!hecho && e !== 'abierto') { hecho = true; clearTimeout(limite); log('enlace diag · servidor ' + i + ' · ' + e + ' (' + (d || '') + ') · ' + (ahora() - t0) + ' ms'); siguiente(k); }
+        },
+        mensaje: function (t, datos) {
+          descifrar(k, datos).then(function (txt) {
+            if (hecho) return; hecho = true; clearTimeout(limite);
+            log('enlace diag · servidor ' + i + ' · OK · conecta ' + m.tc + ' ms · ida y vuelta ' + (ahora() - m.t1) + ' ms · descifrado=' + (txt === 'eco'));
+            m.cerrar(); siguiente(k);
+          });
+        }
+      });
+    }
+  }
+
+  // ─── pieza 08-mando.js: el móvil como mando (emparejar con QR, conexión, órdenes). Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
+  // ================================================================ mando desde el móvil
+  // Emparejamiento = identificador de sala (12 bytes) + clave de cifrado (16 bytes), aleatorios, guardados en la tele.
+  // El QR lleva ambos tras '#' (no llegan a ningún servidor). Nunca se escriben en el registro.
+  var enlace = almacen.leer('enlace', null);       // { i: id, k: clave } en base64url
+  var conexiones = [], kEnlace = null, movilVisto = 0, vistos = {}, ordenVistos = [];
+  var TECLAS_MOVIL = /^(arriba|abajo|izquierda|derecha|ok|atras|canal\+|canal-|play|pausa|playpausa|stop|ff|rew|d\d)$/;
+
+  function tema(x) { return 'elterron/v1/' + enlace.i + '/' + x; }
+  function urlMando() {
+    var dir = location.pathname.replace(/[^\/]*$/, '');      // …/salon-tv/  o  …/salon-tv/beta/
+    return location.protocol + '//' + location.hostname + dir + 'mando/#i=' + enlace.i + '&k=' + enlace.k;
+  }
+  function crearEnlace() {
+    enlace = { i: b64url(azar(12)), k: b64url(azar(16)), creado: ahora() };
+    almacen.guardar('enlace', enlace);
+    log('mando · emparejamiento nuevo creado');
+  }
+
+  function iniciarEnlace() {
+    cerrarConexiones();
+    if (!enlace || !hayCifrado() || !window.WebSocket) { if (enlace) log('mando · esta tele no puede cifrar o no tiene WebSocket'); return; }
+    claveCifrado(deB64url(enlace.k)).then(function (k) {
+      kEnlace = k;
+      // Conectar a todos los servidores a la vez: el móvil puede llegar solo a uno de ellos.
+      for (var i = 0; i < SERVIDORES_MENSAJERIA.length; i++) conectar(i, 0);
+    }, function () { log('mando · no se pudo preparar la clave'); });
+  }
+  function conectar(i, espera) {
+    var c = conexiones[i] = { i: i, m: null, abierta: false, espera: espera };
+    c.m = new Mensajeria(SERVIDORES_MENSAJERIA[i], {
+      estado: function (e) {
+        if (conexiones[i] !== c) return;
+        if (e === 'abierto') {
+          c.abierta = true; c.espera = 0;
+          c.m.suscribir(tema('m'));
+          log('mando · servidor ' + (i + 1) + ' conectado');
+          pintarEmparejar();
+        } else {
+          c.abierta = false;
+          // Reconexión con espera creciente: 5 s, 10 s, 20 s… hasta 2 min.
+          var sig = Math.min(120000, Math.max(5000, (espera || 2500) * 2));
+          c.t = setTimeout(function () { if (conexiones[i] === c && enlace) conectar(i, sig); }, sig);
+          pintarEmparejar();
+        }
+      },
+      mensaje: function (t, datos) { recibir(datos); }
+    });
+  }
+  function cerrarConexiones() {
+    for (var i = 0; i < conexiones.length; i++) { var c = conexiones[i]; if (c) { clearTimeout(c.t); try { c.m.cerrar(); } catch (e) {} } }
+    conexiones = [];
+  }
+  function servidoresAbiertos() { var n = 0; for (var i = 0; i < conexiones.length; i++) if (conexiones[i] && conexiones[i].abierta) n++; return n; }
+
+  function recibir(datos) {
+    if (!kEnlace) return;
+    descifrar(kEnlace, datos).then(function (txt) {
+      var m; try { m = JSON.parse(txt); } catch (e) { return; }
+      // El mismo mensaje puede llegar por varios servidores: se atiende una sola vez.
+      if (!m || !m.n || vistos[m.n]) return;
+      vistos[m.n] = 1; ordenVistos.push(m.n); if (ordenVistos.length > 200) delete vistos[ordenVistos.shift()];
+      atenderMovil(m);
+    }, function () { /* mensaje de otra sala o manipulado: se ignora */ });
+  }
+  function atenderMovil(m) {
+    var primera = ahora() - movilVisto > 60000;
+    movilVisto = ahora();
+    if (m.t === 'hola') {
+      if (primera) { log('mando · móvil conectado'); if (pantalla !== 'emparejar') avisarBreve('📱 Móvil conectado'); }
+      enviarEstado(); pintarEmparejar();
+    } else if (m.t === 'tecla' && TECLAS_MOVIL.test(m.k || '')) {
+      procesarTecla(m.k);
+    } else if (m.t === 'accion') {
+      accionMovil(m.a);
+    } else if (m.t === 'texto' && typeof m.v === 'string') {
+      // Lo que se escribe en el móvil sustituye el contenido del campo activo de la tele (nunca va al registro).
+      var campo = campoActivo();
+      if (campo) { campo.el.value = m.v.slice(0, 300); vigilarEstado(); }
+    } else if (m.t === 'texto_hecho') {
+      if (campoActivo()) procesarTecla('ok');          // igual que OK con el mando: confirma y pasa al siguiente
+    } else if (m.t === 'editar') {
+      // «Escribir» en el móvil con un campo seleccionado pero sin abrir: lo abre.
+      if (pantalla === 'ajustes' && !aj.editando && campoSeleccionado()) procesarTecla('ok');
+    } else if (m.t === 'pedir_cuenta') {
+      pedirPermisoCuenta();
+    } else if (m.t === 'ver' && m.tipo === 'canal' && typeof m.k === 'string') {
+      verCanalDesdeMovil(m.k, m.cat);
+    } else if (m.t === 'ver' && m.tipo === 'peli' && m.id) {
+      verPeliDesdeMovil(m);
+    } else if (m.t === 'ver' && m.tipo === 'ep' && m.serie && m.ep) {
+      verEpisodioDesdeMovil(m);
+    } else if (m.t === 'progreso') {
+      enviarProgreso();
+    } else if (m.t === 'fav' && typeof m.k === 'string' && buscarClave(m.k) >= 0) {
+      if (favs[m.k]) delete favs[m.k]; else favs[m.k] = 1;
+      almacen.guardar('favs', favs);
+      log('mando · favorito cambiado desde el móvil');
+      if (pantalla === 'guia') pintarGuia();
+    } else if (m.t === 'canal' && /^\d{1,4}$/.test(m.v || '')) {
+      // Número de canal entero en un solo mensaje (si fueran sueltos podrían llegar desordenados).
+      if (pantalla === 'peli') salirVod();
+      if (pantalla !== 'tv' && pantalla !== 'guia') irATab('directo');
+      for (var i = 0; i < m.v.length; i++) procesarTecla('d' + m.v.charAt(i));
+    }
+    vigilarEstado();
+  }
+  // Órdenes que solo existen en el móvil (botones que el mando físico no tiene).
+  function accionMovil(a) {
+    log('mando · acción ' + a);
+    if (a === 'guia' || a === 'inicio') {
+      if (pantalla === 'peli') salirVod();
+      if (pantalla !== 'guia') irATab('directo');
+      if (a === 'inicio' && pantalla === 'guia') { tabs.foco = true; pintarTabs(); pintarGuia(); }
+    } else if (a === 'ajustes') {
+      if (pantalla === 'peli') salirVod();
+      irATab('ajustes');
+    } else if ((a === 'audio' || a === 'subs') && pantalla === 'peli') {
+      mostrarCtl(); abrirMenu(a);
+    } else if (a === 'anterior' && pantalla === 'tv' && anterior >= 0) {
+      reproducir(anterior);
+    } else if (a === 'via' && pantalla === 'tv') {
+      procesarTecla('play');
+    }
+  }
+
+  // ---- ver un canal elegido en el móvil (y que ▲▼ sigan la lista desde la que se eligió)
+  function verCanalDesdeMovil(k, cat) {
+    var idx = buscarClave(k);
+    if (idx < 0) return;
+    if (cat && (cat === '*todos' || cat === '*fav' || nombreCategoria(cat))) { zapCat = cat; almacen.guardar('zapcat', zapCat); }
+    if (pantalla === 'peli') salirVod();
+    mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false);
+    if (pantalla === 'guia') cerrarGuia();
+    ocultarTabs(); pantalla = 'tv';
+    log('mando · canal elegido desde el móvil');
+    reproducir(idx);
+  }
+
+  // ---- películas y episodios elegidos en el móvil
+  function volverDesde() { return pantalla === 'bib' ? 'bib' : (pantalla === 'serie' ? 'serie' : 'directo'); }
+  function prepararVerDesdeMovil() {
+    mostrar($('ajustes'), false); mostrar($('emparejar'), false);
+    if (pantalla === 'guia') cerrarGuia();
+  }
+  function verPeliDesdeMovil(m) {
+    var it = { nombre: String(m.nombre || 'Película'), tipo: 'peli', id: m.id, ext: String(m.ext || 'mp4'), k: 'm' + m.id, img: urlImg(m.img) };
+    if (!compatible(it)) { avisarBreve('Ese archivo (' + esc(it.ext.toUpperCase()) + ') no lo reproduce esta tele'); return; }
+    var volver = pantalla === 'peli' ? (vod ? vod.volver : 'directo') : volverDesde();
+    if (m.desdeInicio && progreso[it.k]) { delete progreso[it.k]; almacen.guardar('progreso', progreso); }
+    prepararVerDesdeMovil();
+    log('mando · película elegida desde el móvil');
+    verVod([it], 0, { volver: volver });
+  }
+  function verEpisodioDesdeMovil(m) {
+    var volver = pantalla === 'peli' ? (vod ? vod.volver : 'directo') : volverDesde();
+    pedir('get_series_info&series_id=' + encodeURIComponent(m.serie), function (d) {
+      var info = (d && d.info) || {}, eps = normalizarEpisodios(d && d.episodes), nombre = String(m.nombreSerie || info.name || ''), img = urlImg(m.img) || urlImg(info.cover);
+      for (var t in eps) for (var j = 0; j < eps[t].length; j++) if (String(eps[t][j].id) === String(m.ep)) {
+        var lista = eps[t].map(function (ep, x) {
+          var inf = ep.info || {};
+          return { nombre: ep.title || ('Episodio ' + (x + 1)), num: ep.episode_num || (x + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', k: 'e' + ep.id,
+                   serie: nombre, temp: t, sid: m.serie, img: img, cod: ((inf.video || {}).codec_name || '?') + '/' + ((inf.audio || {}).codec_name || '?') };
+        });
+        if (!compatible(lista[j])) { avisarBreve('Ese episodio no lo reproduce esta tele'); return; }
+        if (m.desdeInicio && progreso[lista[j].k]) { delete progreso[lista[j].k]; almacen.guardar('progreso', progreso); }
+        prepararVerDesdeMovil();
+        log('mando · episodio elegido desde el móvil');
+        verVod(lista, j, { volver: volver });
+        return;
+      }
+      avisarBreve('No encuentro ese episodio');
+    }, function () { avisarBreve('No se pudo cargar la serie'); });
+  }
+  // «Seguir viendo»: lo que hay a medias en la tele (viaja cifrado; nunca va al registro)
+  function enviarProgreso() {
+    var l = [];
+    for (var k in progreso) { var p = progreso[k]; l.push({ k: k, t: p.t, d: p.d, ts: p.ts, nombre: p.nombre, tipo: p.tipo, id: p.id, ext: p.ext, serie: p.serie || '', img: p.img || '', sid: p.sid || '' }); }
+    l.sort(function (a, b) { return b.ts - a.ts; });
+    enviarAlMovil({ t: 'progreso', l: l.slice(0, 40) });
+  }
+
+  // ---- datos de la cuenta para el móvil: doble permiso (en el móvil y aquí, con el mando)
+  var permiso = null;
+  function pedirPermisoCuenta() {
+    if (cfg.fuente !== 'xtream' || !cfg.servidor) { enviarAlMovil({ t: 'cuenta_no', motivo: 'sin cuenta' }); return; }
+    if (permiso) return;
+    permiso = { sel: 0, t: setTimeout(function () { responderPermiso(false); }, 60000) };
+    pintarPermiso();
+    mostrar($('permiso'), true);
+    log('mando · el móvil pide los datos de la cuenta (esperando permiso)');
+  }
+  function pintarPermiso() {
+    var b = ['Permitir', 'No'], h = '';
+    for (var i = 0; i < b.length; i++) h += '<div class="bt' + (i === permiso.sel ? ' sel' : '') + '">' + b[i] + '</div>';
+    $('permBotones').innerHTML = h;
+  }
+  function responderPermiso(si) {
+    if (!permiso) return;
+    clearTimeout(permiso.t); permiso = null; mostrar($('permiso'), false);
+    if (si) { enviarAlMovil({ t: 'cuenta', s: base(), u: cfg.usuario, p: cfg.clave }); log('mando · datos de la cuenta enviados al móvil (cifrados)'); avisarBreve('✓ Datos enviados al móvil'); }
+    else { enviarAlMovil({ t: 'cuenta_no', motivo: 'rechazado' }); log('mando · permiso de cuenta rechazado'); }
+  }
+  // Teclas mientras se muestra la pregunta (tienen prioridad sobre la pantalla de debajo).
+  function teclaPermiso(k) {
+    if (!permiso) return false;
+    if (k === 'izquierda') permiso.sel = 0; else if (k === 'derecha') permiso.sel = 1;
+    else if (k === 'ok') { responderPermiso(permiso.sel === 0); return true; }
+    else if (k === 'atras') { responderPermiso(false); return true; }
+    pintarPermiso(); return true;
+  }
+
+  // ---- campos de texto de la tele (ajustes; más adelante el buscador)
+  var ETIQUETAS = { servidor: 'Servidor', usuario: 'Usuario', clave: 'Contraseña' };
+  function campoDeFila(fila) {
+    var n = fila && fila.getAttribute && fila.getAttribute('data-campo'), inp = fila && fila.querySelector && fila.querySelector('input');
+    return n && inp ? { id: n, etiqueta: ETIQUETAS[n] || n, el: inp, clave: n === 'clave' } : null;
+  }
+  function campoActivo() { return pantalla === 'ajustes' && aj.editando ? campoDeFila(aj.filas[aj.sel]) : null; }
+  function campoSeleccionado() { return pantalla === 'ajustes' ? campoDeFila(aj.filas[aj.sel]) : null; }
+
+  // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
+  function construirEstado() {
+    var s = { t: 'estado', pantalla: pantalla };
+    if ((pantalla === 'tv' || pantalla === 'guia') && actual >= 0 && canales[actual] && !vivoParado) {
+      var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
+      s.vivo = { n: c.n, k: c.k, nombre: c.nombre, logo: c.logo || '', lista: nombreZap(), zap: zapCat };
+      if (ep) s.vivo.prog = { titulo: ep[0].titulo, ini: ep[0].ini, fin: ep[0].fin };
+    }
+    if (pantalla === 'peli' && vod) {
+      var it = vod.it, d = video.duration > 0 && video.duration !== Infinity ? Math.floor(video.duration) : 0;
+      s.peli = { titulo: it.nombre, sup: it.tipo === 'ep' ? (it.serie + (it.temp ? ' · T' + it.temp + ' · E' + it.num : '')) : 'Película',
+                 img: it.img || '', d: d, t: Math.floor(video.currentTime || 0), pausa: !!video.paused, ep: it.tipo === 'ep' };
+    }
+    var fl = []; for (var fk in favs) fl.push(fk); s.favs = fl;
+    var ca = campoActivo(), cs = campoSeleccionado();
+    if (ca) s.campo = { id: ca.id, etiqueta: ca.etiqueta, clave: ca.clave, valor: ca.el.value || '' };
+    else if (cs) s.campoSel = { id: cs.id, etiqueta: cs.etiqueta };
+    s.prog = 0; for (var pk in progreso) s.prog = Math.max(s.prog, progreso[pk].ts || 0);   // marca de cambio de «Seguir viendo»
+    if (pantalla === 'bib') s.menu = bib.modo === 'pelis' ? 'Películas' : 'Series';
+    if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
+    return s;
+  }
+  var ultimoEstado = '', ultimoEnvio = 0;
+  // Se comprueba cada segundo mientras el móvil esté activo; solo se envía si algo cambia (o cada 10 s en una película, por el tiempo).
+  function vigilarEstado() {
+    if (!kEnlace || ahora() - movilVisto > 120000) return;
+    var s = construirEstado(), firma = JSON.stringify(s).replace(/"t":\d+,/, '');
+    if (firma !== ultimoEstado || (s.peli && ahora() - ultimoEnvio > 10000)) { ultimoEstado = firma; ultimoEnvio = ahora(); enviarAlMovil(s); }
+  }
+  setInterval(vigilarEstado, 1000);
+  function enviarAlMovil(obj) {
+    if (!kEnlace || !servidoresAbiertos()) return;
+    obj.n = aHex(azar(8));
+    cifrar(kEnlace, JSON.stringify(obj)).then(function (c) {
+      for (var i = 0; i < conexiones.length; i++) if (conexiones[i] && conexiones[i].abierta) conexiones[i].m.publicar(tema('t'), c);
+    });
+  }
+  function enviarEstado() { var s = construirEstado(); ultimoEstado = JSON.stringify(s).replace(/"t":\d+,/, ''); ultimoEnvio = ahora(); enviarAlMovil(s); }
+
+  // ---- pantalla «Emparejar móvil»
+  var emp = { sel: 0, confirmar: false };
+  function abrirEmparejar() {
+    if (!hayCifrado()) { $('ajEstado').innerHTML = '✘ Esta tele no permite el cifrado necesario para el mando del móvil.'; return; }
+    if (!enlace) { crearEnlace(); iniciarEnlace(); }
+    else if (!conexiones.length) iniciarEnlace();
+    pantalla = 'emparejar'; emp.sel = 0; emp.confirmar = false;
+    mostrar($('ajustes'), false); mostrar($('emparejar'), true);
+    var qr = qrcode(0, 'M'); qr.addData(urlMando()); qr.make();
+    $('empQR').innerHTML = qr.createSvgTag(7, 4);
+    pintarEmparejar();
+    log('mando · pantalla de emparejar abierta');
+  }
+  function pintarEmparejar() {
+    if (pantalla !== 'emparejar') return;
+    var n = servidoresAbiertos(), conectado = ahora() - movilVisto < 120000;
+    $('empEstado').innerHTML = conectado ? '<span style="color:#7ee0a1">✓ Móvil conectado. Ya puedes usarlo como mando.</span>'
+      : (n ? 'Esperando al móvil… <span class="gris">(conectada a ' + n + ' de ' + SERVIDORES_MENSAJERIA.length + ' servidores)</span>'
+           : 'Conectando con los servidores…');
+    var b = emp.confirmar ? ['Sí, crear uno nuevo', 'Cancelar'] : ['Volver', 'Cambiar emparejamiento'], h = '';
+    for (var i = 0; i < b.length; i++) h += '<div class="bt' + (i === emp.sel ? ' sel' : '') + '">' + b[i] + '</div>';
+    $('empBotones').innerHTML = h;
+    $('empNota').innerHTML = emp.confirmar ? 'El móvil emparejado ahora <b>dejará de funcionar</b> y tendrás que volver a escanear el código.' : '';
+  }
+  function cerrarEmparejar() { mostrar($('emparejar'), false); abrirAjustes(); }
+  function teclaEmparejar(k) {
+    if (k === 'izquierda') emp.sel = 0;
+    else if (k === 'derecha') emp.sel = 1;
+    else if (k === 'atras') { if (emp.confirmar) { emp.confirmar = false; emp.sel = 0; } else { cerrarEmparejar(); return; } }
+    else if (k === 'ok') {
+      if (!emp.confirmar && emp.sel === 0) { cerrarEmparejar(); return; }
+      if (!emp.confirmar && emp.sel === 1) { emp.confirmar = true; emp.sel = 1; }
+      else if (emp.confirmar && emp.sel === 0) { movilVisto = 0; crearEnlace(); iniciarEnlace(); emp.confirmar = false; abrirEmparejar(); return; }
+      else { emp.confirmar = false; emp.sel = 0; }
+    }
+    pintarEmparejar();
+  }
+
+  // ─── pieza 09-inicio.js: ajustes, teclado, datos por enlace, actualización y arranque. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ ajustes
   var aj = { sel: 0, filas: [], editando: null };
   function abrirAjustes() {
@@ -1252,7 +1733,8 @@
     $('inServidor').value = cfg.servidor; $('inUsuario').value = cfg.usuario; $('inClave').value = cfg.clave;
     aj.filas = $('ajustes').querySelectorAll('.aj');
     aj.sel = 0;
-    $('ajEstado').innerHTML = (cfg.fuente === 'xtream' ? 'Ahora mismo: tus canales.' : 'Ahora mismo: canales públicos de prueba.') + ' <span class="gris">· versión ' + VERSION + '</span>';
+    $('ajEstado').innerHTML = (cfg.fuente === 'xtream' ? 'Ahora mismo: tus canales.' : 'Ahora mismo: canales públicos de prueba.') + ' <span class="gris">· versión ' + VERSION + (BETA ? ' β' : '') + '</span>' +
+      (BETA ? '<br><span class="gris">Versión de pruebas: aquí no se guardan cambios de la cuenta (hazlos en la app normal).</span>' : '');
     pintarAjustes();
     log('ajustes abiertos');
   }
@@ -1274,6 +1756,7 @@
   }
   function accionAjustes(a) {
     if (a === 'volver') { cerrarAjustes(); return; }
+    if (a === 'emparejar') { abrirEmparejar(); return; }
     if (a === 'demo') {
       cfg.fuente = 'demo'; almacen.guardar('cfg', cfg);
       cargarDemo(); parar(); actual = -1; anterior = -1; vivoParado = false;
@@ -1346,6 +1829,14 @@
   window.addEventListener('keydown', function (e) {
     var k = nombreTecla(e);
     if (!k) { log('tecla sin uso · keyCode=' + e.keyCode); return; }
+    procesarTecla(k, e);
+  }, true);
+
+  // Qué hace cada tecla según la pantalla. La usan el mando físico y el móvil (con e = evento simulado).
+  function procesarTecla(k, e) {
+    e = e || { preventDefault: function () {} };
+    if (teclaPermiso(k)) { e.preventDefault(); return; }
+    if (pantalla === 'emparejar') { e.preventDefault(); teclaEmparejar(k); return; }
     if (pantalla !== 'peli' && !(pantalla === 'tv' && /^(play|playpausa)$/.test(k)) && /^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) return;
     if (pantalla === 'ajustes') { if (teclaAjustes(k)) e.preventDefault(); return; }
     e.preventDefault();
@@ -1368,7 +1859,7 @@
       reproducir(actual, false, otra);
       avisarBreve(otra === 'ts' ? 'Reproductor de la tele' : 'Reproductor de la app');
     }
-  }, true);
+  }
 
   document.addEventListener('click', function () { try { window.focus(); } catch (e) {} }, false);
 
@@ -1392,7 +1883,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261130-2116';
+  var VERSION = '20261130-2338';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
@@ -1419,6 +1910,7 @@
     pintarReloj();
     log('versión ' + VERSION);
     setTimeout(comprobarVersion, 3000);
+    setTimeout(iniciarEnlace, 2000);                 // mando desde el móvil (si está emparejado)
     var ok = false;
     if (cfg.fuente === 'xtream' && cfg.servidor) {
       ok = cargarCache();

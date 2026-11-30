@@ -20,6 +20,7 @@
           background: linear-gradient(to bottom, rgba(7,9,13,0.95), rgba(7,9,13,0)); }
   #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 34px; letter-spacing: 1px; }
   #logoApp span { color: #f5b942; }
+  #logoApp .beta { font-size: 13px; color: #111; background: #7ee0a1; padding: 2px 7px; border-radius: 6px; vertical-align: middle; letter-spacing: 0; }
   .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 20px; margin-right: 8px; font-size: 21px;
          color: #aab2c0; border-radius: 20px; border: 2px solid transparent; }
   .tab.act { color: #fff; font-weight: bold; border-color: rgba(245,185,66,0.7); }
@@ -176,6 +177,24 @@
   .op.sel.act:before { color: #111; }
   #menuNota { font-size: 16px; color: #8f98a8; margin: 10px 8px 0; line-height: 21px; }
 
+  /* ---------- Permiso: datos de la cuenta al móvil ---------- */
+  #permiso { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: rgba(7,9,13,0.82); z-index: 30; }
+  #permCaja { position: absolute; left: 290px; top: 150px; width: 700px; padding: 36px 44px; border-radius: 22px; background: #121722; border: 1px solid rgba(245,185,66,0.5); text-align: center; }
+  #permCaja h2 { margin: 10px 0 12px; font-size: 30px; }
+  #permCaja p { font-size: 20px; line-height: 29px; color: #c9d0db; margin: 0 0 22px; }
+  #permBotones .bt { margin: 0 8px; min-width: 160px; text-align: center; }
+
+  /* ---------- Emparejar móvil ---------- */
+  #emparejar { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 70px 80px; }
+  #empCaja { float: left; width: 420px; height: 420px; margin: 40px 60px 0 0; background: #fff; border-radius: 22px; padding: 26px; }
+  #empQR svg { width: 368px; height: 368px; display: block; }
+  #empTxt { overflow: hidden; padding-top: 30px; }
+  #empTxt h1 { margin: 0 0 18px; font-size: 38px; }
+  #empTxt ol { font-size: 22px; line-height: 36px; color: #c9d0db; padding-left: 26px; margin: 0 0 22px; }
+  #empEstado { font-size: 23px; margin-bottom: 22px; min-height: 30px; }
+  #empBotones .bt { margin-right: 14px; }
+  #empNota { font-size: 18px; color: #f5b942; margin-top: 16px; min-height: 24px; }
+
   /* ---------- Ajustes ---------- */
   #ajustes { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 90px 120px; }
   #ajustes h1 { margin: 0 0 8px; font-size: 38px; }
@@ -242,8 +261,33 @@
 <div id="ctlPausa" class="oculto"></div>
 <div id="menuPista" class="oculto"></div>
 
+<div id="permiso" class="oculto">
+  <div id="permCaja">
+    <div style="font-size:44px">📱</div>
+    <h2>El móvil pide los datos de tu cuenta</h2>
+    <p>Para ver la guía, las películas y las series <b>en el móvil</b>, este necesita los datos de tu cuenta IPTV. Viajan cifrados y solo se guardan en tu móvil.</p>
+    <div id="permBotones"></div>
+    <p class="gris" style="font-size:16px;margin-top:16px">◀ ▶ elegir · OK confirmar · si no respondes en 1 minuto, se rechaza</p>
+  </div>
+</div>
 <div id="numero" class="oculto"></div>
 <div id="aviso" class="oculto"></div>
+
+<div id="emparejar" class="oculto">
+  <div id="empCaja"><div id="empQR"></div></div>
+  <div id="empTxt">
+    <h1>Emparejar el móvil</h1>
+    <ol>
+      <li>Abre la <b>cámara</b> del móvil y apunta a este código.</li>
+      <li>Toca el enlace que aparece: se abre el mando.</li>
+      <li>Consejo: en el móvil, «Añadir a pantalla de inicio» para tenerlo como una app.</li>
+    </ol>
+    <div id="empEstado"></div>
+    <div id="empBotones"></div>
+    <div id="empNota"></div>
+    <p class="gris" style="font-size:16px">Lo que envía el móvil va cifrado de extremo a extremo con una clave que solo tienen la tele y el móvil.</p>
+  </div>
+</div>
 
 <div id="ajustes" class="oculto">
   <h1>Ajustes</h1>
@@ -251,6 +295,7 @@
   <div class="aj" data-campo="servidor"><label>Servidor</label><input id="inServidor" type="text" autocomplete="off" placeholder="https://..."></div>
   <div class="aj" data-campo="usuario"><label>Usuario</label><input id="inUsuario" type="text" autocomplete="off"></div>
   <div class="aj" data-campo="clave"><label>Contraseña</label><input id="inClave" type="password" autocomplete="off"></div>
+  <div class="aj boton" data-accion="emparejar">📱 Emparejar móvil (usarlo como mando y teclado)</div>
   <div class="aj boton" data-accion="guardar">Guardar y cargar mis canales</div>
   <div class="aj boton" data-accion="demo">Usar canales públicos de prueba</div>
   <div class="aj boton" data-accion="volver">Volver</div>
@@ -258,6 +303,7 @@
 </div>
 
 <script src="hls.min.js"></script>
-<script src="salon.js?v=20261130-2116"></script>
+<script src="qrcode.js"></script>
+<script src="salon.js?v=20261130-2338"></script>
 </body>
 </html>

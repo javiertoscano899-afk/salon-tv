@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ElTerrónTV">
+<link rel="apple-touch-icon" href="../icono-terron3.png">
+<link rel="icon" href="../icono-terron3.png">
+<title>ElTerrónTV · móvil</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+  :root { --ac: #f5b942; --fondo: #07090d; --caja: #141a26; --caja2: #1c2332; --gris: #8f98a8; --verde: #7ee0a1; --nav: 84px; }
+  html, body { height: 100%; background: var(--fondo); color: #eef1f6; font-family: -apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; overscroll-behavior: none; }
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button { font-family: inherit; border: 0; color: inherit; background: none; touch-action: manipulation; cursor: pointer; }
+  button:active, .pulsado { transform: scale(.95); filter: brightness(1.25); }
+  .gris { color: var(--gris); } .ac { color: var(--ac); }
+
+  header { position: sticky; top: 0; z-index: 4; display: flex; justify-content: space-between; align-items: center;
+           padding: calc(env(safe-area-inset-top) + 12px) 18px 10px; background: linear-gradient(var(--fondo) 75%, rgba(7,9,13,0)); }
+  .logo { font-weight: 800; font-size: 21px; letter-spacing: .2px; } .logo span { color: var(--ac); }
+  .beta { font-size: 10px; background: var(--verde); color: #111; border-radius: 5px; padding: 2px 6px; margin-left: 6px; vertical-align: middle; font-weight: 800; }
+  #estado { font-size: 12px; color: var(--gris); display: flex; align-items: center; gap: 6px; max-width: 58%; text-align: right; }
+  #punto { width: 8px; height: 8px; border-radius: 50%; background: #5f6878; flex: none; }
+  #punto.ok { background: var(--verde); box-shadow: 0 0 8px rgba(126,224,161,.6); } #punto.espera { background: var(--ac); }
+
+  .vista { display: none; padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 84px); }
+  .vista.si { display: block; }
+  #sinEmparejar { text-align: center; padding: 80px 30px; color: #aab2c0; font-size: 17px; line-height: 1.55; } #sinEmparejar b { color: #fff; }
+
+  /* Lo que se ve en la tele */
+  .ahora { margin: 4px 16px 0; background: var(--caja); border-radius: 18px; padding: 12px; display: flex; gap: 12px; align-items: center; min-height: 80px; }
+  .ahora .img { width: 56px; height: 56px; border-radius: 12px; background: var(--caja2) center/contain no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--ac); font-size: 19px; }
+  .ahora .img.portada { background-size: cover; }
+  .ahora .txt { flex: 1; min-width: 0; }
+  .sup { font-size: 11.5px; color: var(--ac); font-weight: 700; letter-spacing: .3px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tit { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .sub { font-size: 12.5px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .barra { height: 3px; background: #2a3242; border-radius: 2px; margin-top: 7px; overflow: hidden; } .barra i { display: block; height: 100%; width: 0; background: var(--ac); border-radius: 2px; }
+
+  /* Mando */
+  .cruz { position: relative; width: 216px; height: 216px; margin: 22px auto 18px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #182031, #10151f); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .cruz button { position: absolute; width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #dfe4ec; }
+  .cruz svg { width: 24px; height: 24px; fill: currentColor; }
+  .cruz .ar { left: 72px; top: 0; } .cruz .ab { left: 72px; bottom: 0; } .cruz .iz { left: 0; top: 72px; } .cruz .de { right: 0; top: 72px; }
+  .cruz .ok { left: 58px; top: 58px; width: 100px; height: 100px; background: linear-gradient(#ffc95c, #f0ab2c); color: #111; font-weight: 800; font-size: 21px; box-shadow: 0 6px 18px rgba(245,185,66,.22); }
+  .rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 18px; }
+  .b { height: 60px; border-radius: 16px; background: var(--caja); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 15px; font-weight: 700; }
+  .b .ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .b b { font-size: 16px; }
+  .b small { font-size: 10.5px; font-weight: 500; color: var(--gris); }
+  .b.acento { background: var(--ac); color: #111; } .b.acento small { color: #4a3a10; }
+  .b[disabled] { opacity: .35; }
+
+  /* Listas */
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 6px 16px 12px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
+  .chip { padding: 9px 15px; border-radius: 19px; background: var(--caja); font-size: 13.5px; white-space: nowrap; color: #c9d0db; flex: none; }
+  .chip.on { background: var(--ac); color: #111; font-weight: 800; }
+  .canal { display: flex; gap: 12px; align-items: center; padding: 10px 12px; margin: 0 10px 4px; border-radius: 14px; border: 1px solid transparent; }
+  .canal.tele { background: #161d2b; border-color: rgba(245,185,66,.35); }
+  .canal .lg { width: 54px; height: 40px; border-radius: 9px; flex: none; background: var(--caja2) center/contain no-repeat; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--gris); }
+  .canal .lg.conimg { background-color: #fff; }
+  .canal .nom { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .canal .num { color: var(--gris); font-weight: 600; margin-right: 4px; }
+  .canal .fl { flex: 1; min-width: 0; }
+  .canal .marca { font-size: 10.5px; color: var(--verde); font-weight: 800; flex: none; }
+  .canal .flecha { color: #3a4458; font-size: 20px; flex: none; }
+  .vacio { text-align: center; color: var(--gris); padding: 40px 30px; font-size: 15px; line-height: 1.5; }
+  .tarjeta { margin: 10px 16px; background: var(--caja); border-radius: 18px; padding: 20px; font-size: 15px; line-height: 1.5; color: #c9d0db; }
+  .tarjeta h3 { color: #fff; font-size: 18px; margin-bottom: 8px; }
+  .boton { display: block; width: 100%; height: 50px; border-radius: 14px; background: var(--ac); color: #111; font-weight: 800; font-size: 16px; margin-top: 14px; }
+  .boton.sec { background: var(--caja2); color: #fff; }
+
+  .op { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 13px 6px; font-size: 16px; border-radius: 10px; text-align: left; }
+  .op.on { color: var(--ac); font-weight: 800; } .op.on::after { content: '✓'; }
+  .chip.orden { background: transparent; border: 1.5px solid #2a3242; }
+  /* Portadas */
+  .rejP { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; padding: 0 14px; }
+  .pos { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; background: var(--caja2) center/cover no-repeat; overflow: hidden; }
+  .pos .alt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: 12px; color: var(--gris); }
+  .pos .nota { position: absolute; left: 5px; top: 5px; background: var(--ac); color: #111; font-size: 10.5px; font-weight: 800; border-radius: 5px; padding: 1px 5px; }
+  .pos .mal { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(140,20,20,.9); font-size: 10px; text-align: center; padding: 3px; font-weight: 700; }
+  .pos .pr { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 4px; background: rgba(0,0,0,.6); border-radius: 2px; } .pos .pr i { display: block; height: 100%; background: var(--ac); border-radius: 2px; }
+  .ptit { font-size: 12px; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9d0db; }
+  .psub { font-size: 10.5px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Ficha */
+  #ficha { position: fixed; inset: 0; background: var(--fondo); z-index: 7; overflow-y: auto; display: none; padding-bottom: 40px; }
+  #ficha.si { display: block; }
+  #fFondo { position: absolute; left: 0; right: 0; top: 0; height: 300px; background: center/cover no-repeat; opacity: .45; }
+  #fFondo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(7,9,13,.2), var(--fondo)); }
+  #fCerrar { position: fixed; left: 12px; top: calc(env(safe-area-inset-top) + 10px); width: 42px; height: 42px; border-radius: 50%; background: rgba(20,26,38,.85); font-size: 28px; line-height: 1; z-index: 8; }
+  #fCont { position: relative; padding: calc(env(safe-area-inset-top) + 70px) 18px 0; }
+  .fcab { display: flex; gap: 14px; align-items: flex-end; }
+  .fcab .pos { width: 110px; flex: none; }
+  .fcab h2 { font-size: 21px; line-height: 1.2; }
+  .fmeta { font-size: 12.5px; color: #c0c7d2; margin-top: 6px; line-height: 1.5; }
+  .fmeta .nota { background: var(--ac); color: #111; font-weight: 800; border-radius: 5px; padding: 1px 6px; margin-right: 4px; }
+  .fplot { font-size: 14px; line-height: 1.55; color: #aab2c0; margin-top: 16px; }
+  .ep { display: flex; gap: 12px; align-items: center; padding: 10px; margin: 0 -6px 4px; border-radius: 14px; }
+  .ep .mini { width: 112px; height: 63px; border-radius: 9px; background: var(--caja2) center/cover no-repeat; flex: none; position: relative; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #4a5263; }
+  .ep .mini .pr { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0,0,0,.6); } .ep .mini .pr i { display: block; height: 100%; background: var(--ac); }
+  .ep .t1 { font-size: 14.5px; font-weight: 700; } .ep .t2 { font-size: 12px; color: var(--gris); margin-top: 3px; }
+  .ep:active { background: var(--caja); }
+
+  /* Barra flotante (lo que se ve) */
+  #mini { position: fixed; left: 10px; right: 10px; bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 8px); height: 62px; background: #1a2130; border-radius: 16px;
+          display: none; align-items: center; gap: 10px; padding: 0 10px 0 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); z-index: 5; }
+  #mini.si { display: flex; }
+  #mini .img { width: 42px; height: 42px; border-radius: 10px; background: var(--caja2) center/contain no-repeat; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--ac); }
+  #mini .img.portada { background-size: cover; }
+  #mini .txt { flex: 1; min-width: 0; }
+  #mini .tit { font-size: 14px; } #mini .sub { font-size: 11.5px; }
+  #mini button { width: 42px; height: 42px; border-radius: 50%; background: #2a3242; font-size: 15px; flex: none; }
+
+  /* Pestañas */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+        background: #0d111a; border-top: 1px solid #1c2332; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 9px; z-index: 6; }
+  nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #7c8596; width: 20%; }
+  nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  nav button.on { color: var(--ac); font-weight: 700; }
+
+  /* Hojas y avisos */
+  .capa { position: fixed; inset: 0; background: rgba(7,9,13,.96); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; z-index: 8; }
+  .capa.si { display: flex; }
+  #numPant { font-size: 44px; font-weight: 800; color: var(--ac); min-height: 56px; margin-bottom: 18px; letter-spacing: 4px; }
+  .teclado { display: grid; grid-template-columns: repeat(3, 84px); gap: 14px; }
+  .teclado button { height: 70px; border-radius: 18px; background: var(--caja); color: #fff; font-size: 28px; font-weight: 700; }
+  #hoja { position: fixed; left: 0; right: 0; bottom: 0; background: var(--caja); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+          box-shadow: 0 -10px 40px rgba(0,0,0,.5); transform: translateY(110%); transition: transform .22s ease; z-index: 9; }
+  #hoja.si { transform: none; }
+  #hojaEt { font-size: 13px; color: var(--ac); margin: 0 4px 8px; font-weight: 800; }
+  .caja { display: flex; gap: 8px; }
+  #texto { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 2px solid #2a3242; background: var(--fondo); color: #fff; font-size: 18px; padding: 0 14px; outline: none; font-family: inherit; }
+  #texto:focus { border-color: var(--ac); }
+  #ver { width: 52px; border-radius: 14px; background: var(--caja2); font-size: 20px; display: none; }
+  .acciones { display: flex; gap: 10px; margin-top: 12px; }
+  .acciones button { flex: 1; height: 50px; border-radius: 14px; font-size: 16px; font-weight: 800; background: var(--caja2); }
+  .acciones .hecho { background: var(--ac); color: #111; }
+  #aviso { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%); background: #222a3a; color: #fff; padding: 10px 16px; border-radius: 12px;
+           font-size: 14px; font-weight: 600; z-index: 10; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.4); max-width: 90%; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">ElTerrón<span>TV</span><span class="beta" id="marcaBeta" style="display:none">β</span></div>
+  <div style="display:flex;align-items:center;gap:10px"><div id="estado"><div id="punto"></div><span id="estadoTxt">Conectando…</span></div>
+  <button id="btAjMovil" aria-label="Ajustes del móvil" style="width:34px;height:34px;border-radius:50%;background:var(--caja);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button></div>
+</header>
+
+<div id="sinEmparejar" style="display:none">
+  Este móvil aún no está emparejado con la tele.<br><br>
+  En la tele abre <b>ElTerrónTV → Ajustes → Emparejar móvil</b> y escanea el código con la cámara del móvil.
+</div>
+
+<!-- ===================== MANDO ===================== -->
+<section class="vista si" id="vMando">
+  <div class="ahora" id="ahora"><div class="img"></div><div class="txt"><div class="sup"></div><div class="tit">—</div><div class="sub"></div><div class="barra" style="display:none"><i></i></div></div></div>
+  <div class="cruz">
+    <button class="ar" data-k="arriba" data-rep aria-label="Arriba"><svg viewBox="0 0 24 24"><path d="M12 7l7 9H5z"/></svg></button>
+    <button class="iz" data-k="izquierda" data-rep aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M7 12l9-7v14z"/></svg></button>
+    <button class="ok" data-k="ok">OK</button>
+    <button class="de" data-k="derecha" data-rep aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="M17 12L8 19V5z"/></svg></button>
+    <button class="ab" data-k="abajo" data-rep aria-label="Abajo"><svg viewBox="0 0 24 24"><path d="M12 17L5 8h14z"/></svg></button>
+  </div>
+  <div class="rejilla">
+    <button class="b" data-k="atras"><svg viewBox="0 0 24 24" class="ic"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg><small>Atrás</small></button>
+    <button class="b" data-a="guia"><svg viewBox="0 0 24 24" class="ic"><path d="M4 6h16M4 12h16M4 18h10"/></svg><small>Guía</small></button>
+    <button class="b" data-a="inicio"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><small>Menú</small></button>
+    <!-- viendo un canal -->
+    <button class="b sv" data-k="canal+" data-rep><b>CH ▲</b><small>Siguiente</small></button>
+    <button class="b acento sv" data-a="via"><svg viewBox="0 0 24 24" class="ic"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg><small>Reproductor</small></button>
+    <button class="b sv" data-k="canal-" data-rep><b>CH ▼</b><small>Anterior</small></button>
+    <button class="b sv" data-a="anterior"><svg viewBox="0 0 24 24" class="ic"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg><small>Último canal</small></button>
+    <button class="b sv" id="btNum"><b>123</b><small>Ir a canal</small></button>
+    <!-- viendo una película -->
+    <button class="b sp" data-k="rew" data-rep style="display:none"><b>« 10 s</b><small>Atrás</small></button>
+    <button class="b acento sp" data-k="playpausa" id="btPlay" style="display:none"><b>❚❚</b><small>Pausa</small></button>
+    <button class="b sp" data-k="ff" data-rep style="display:none"><b>10 s »</b><small>Adelante</small></button>
+    <button class="b sp" data-a="audio" style="display:none"><svg viewBox="0 0 24 24" class="ic"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg><small>Audio</small></button>
+    <button class="b sp" data-a="subs" style="display:none"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 16h7"/></svg><small>Subtítulos</small></button>
+    <button class="b" id="btEscribir" disabled><svg viewBox="0 0 24 24" class="ic"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><small>Escribir</small></button>
+  </div>
+</section>
+
+<!-- ===================== DIRECTO ===================== -->
+<section class="vista" id="vDirecto">
+  <div class="chips" id="dCats"></div>
+  <div id="dLista"></div>
+</section>
+
+<!-- ===================== PELÍCULAS / SERIES / BUSCAR (próximos pasos) ===================== -->
+<section class="vista" id="vPelis"><div class="chips" id="pCats"></div><div id="pLista"></div></section>
+<section class="vista" id="vSeries"><div class="chips" id="sCats"></div><div id="sLista"></div></section>
+<section class="vista" id="vBuscar"><div class="tarjeta"><h3>Buscar</h3>Llegará en la Fase 2: películas, series y canales a la vez, escribiendo o por voz.</div></section>
+
+<!-- Barra flotante con lo que se ve en la tele -->
+<div id="mini"><div class="img"></div><div class="txt"><div class="tit"></div><div class="sub"></div></div>
+  <button id="miniA" aria-label="Anterior">▼</button><button id="miniB" aria-label="Siguiente">▲</button></div>
+
+<nav>
+  <button class="on" data-v="vMando"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Mando</button>
+  <button data-v="vDirecto"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>Directo</button>
+  <button data-v="vPelis"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M16 3v18"/></svg>Películas</button>
+  <button data-v="vSeries"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/></svg>Series</button>
+  <button data-v="vBuscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.3-4.3"/></svg>Buscar</button>
+</nav>
+
+<div class="capa" id="numeros">
+  <div id="numPant"></div>
+  <div class="teclado">
+    <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button>
+    <button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+    <button data-n="7">7</button><button data-n="8">8</button><button data-n="9">9</button>
+    <button id="numCerrar" style="font-size:17px">Cerrar</button><button data-n="0">0</button><button id="numIr" style="background:var(--ac);color:#111;font-size:20px">Ir</button>
+  </div>
+</div>
+
+<div id="hoja">
+  <div id="hojaEt">Escribir en la tele</div>
+  <div class="caja"><input id="texto" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="ver" aria-label="Ver contraseña">👁</button></div>
+  <div class="acciones"><button id="cerrarHoja">Cerrar</button><button class="hecho" id="hecho">Hecho ✓</button></div>
+</div>
+
+<!-- Ficha de película / serie -->
+<div id="ficha"><div id="fFondo"></div><button id="fCerrar" aria-label="Volver">‹</button><div id="fCont"></div></div>
+
+<div class="capa" id="ajMovil" style="justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 60px);overflow-y:auto">
+  <div style="width:100%;max-width:420px">
+    <h2 style="font-size:22px;margin-bottom:14px">Ajustes del móvil</h2>
+    <div class="tarjeta" style="margin:0 0 12px" id="ajResumen"></div>
+    <button class="boton sec" id="ajBorrarCuenta">Borrar los datos de la cuenta de este móvil</button>
+    <button class="boton sec" id="ajOlvidar" style="color:#ff8a80">Olvidar este emparejamiento</button>
+    <button class="boton" id="ajCerrar">Cerrar</button>
+  </div>
+</div>
+
+<div class="capa" id="ordenCapa" style="justify-content:flex-end;padding:0">
+  <div style="width:100%;background:var(--caja);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))">
+    <h2 style="font-size:19px;margin:0 4px 12px">Ordenar</h2>
+    <div id="ordenOps"></div>
+    <label style="display:flex;align-items:center;justify-content:space-between;padding:14px 6px;margin-top:6px;border-top:1px solid #222a3a;font-size:16px">
+      Solo ★ 7 o más <input type="checkbox" id="orden7" style="width:22px;height:22px;accent-color:#f5b942"></label>
+    <button class="boton" id="ordenListo">Listo</button>
+  </div>
+</div>
+
+<div id="aviso"></div>
+
+<script src="enlace.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
