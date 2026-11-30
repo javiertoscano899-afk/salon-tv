@@ -61,7 +61,7 @@
       if (t !== bib.pedido) return;
       bib.orden = ordenGuardado[modo] || 'recientes';
       bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
-      for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: lc[i].category_name });
+      for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: limpiarNombre(lc[i].category_name) });
       log('biblioteca ' + modo + ' · categorías=' + (lc || []).length);
       bib.ci = listaSeguir().length ? 0 : Math.min(2, bib.cats.length - 1);
       cargarItems();

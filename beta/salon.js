@@ -25,7 +25,7 @@
   }
   // Nombres "de adorno" (𝗟𝗔 𝟭 ᴴᴰ, Ｃａｎａｌ…) → letras normales; títulos TODO EN MAYÚSCULAS → formato normal,
   // respetando siglas cortas (HD, TV, T2, 4K…) y las conocidas (DAZN, NCIS…).
-  var SIGLAS = /^(f?hd|uhd|sd|4k|8k|hevc|h26[45]|tv|dazn|ncis|espn|fifa|uefa|nba|nfl|ufc|wwe|mtv|cnn|bbc|hbo|amc|tnt|axn|tcm|rtve|ccma|vip|dj|usa|uk|eeuu|csi|uci|fbi|cia|ovni|nasa|onu|ue|ee|bbva|psg|cat|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i;
+  var SIGLAS = /^(f?hd|uhd|sd|4k|8k|hevc|h26[45]|tv|dazn|ncis|espn|fifa|uefa|nba|nfl|ufc|wwe|mtv|cnn|bbc|hbo|amc|tnt|axn|tcm|rtve|ccma|vip|dj|usa|uk|eeuu|csi|uci|fbi|cia|ovni|nasa|onu|ue|ee|bbva|psg|cat|ii|iii|iv|vi|vii|viii|ix|xi|xii|es|mx|ar|pt|fr|latam|lat|vo|vose)$/i;
   var MINUSC = { de: 1, del: 1, la: 1, las: 1, el: 1, los: 1, y: 1, e: 1, o: 1, u: 1, a: 1, en: 1, con: 1, por: 1, para: 1, un: 1, una: 1, al: 1, of: 1, the: 1, and: 1 };
   function limpiarNombre(t) {
     t = String(t == null ? '' : t);
@@ -183,7 +183,7 @@
         // La lista completa llega con un permiso CORS caducado: se pide categoría a categoría (4 a la vez).
         streamsPorCategoria(lc || [], function (ls) {
           cats = [];
-          for (var i = 0; i < (lc || []).length; i++) cats.push({ id: String(lc[i].category_id), nombre: lc[i].category_name });
+          for (var i = 0; i < (lc || []).length; i++) cats.push({ id: String(lc[i].category_id), nombre: limpiarNombre(lc[i].category_name) });
           canales = [];
           for (var j = 0; j < (ls || []).length; j++) {
             var s = ls[j];
@@ -226,7 +226,7 @@
   function cargarCache() {
     var c = almacen.leer('cache', null);
     if (!c || !c.ch) return false;
-    cats = c.cats || []; canales = [];
+    cats = (c.cats || []).map(function (k) { return { id: k.id, nombre: limpiarNombre(k.nombre) }; }); canales = [];
     for (var i = 0; i < c.ch.length; i++) {
       var x = c.ch[i];
       canales.push({ n: x[0], nombre: limpiarNombre(x[1]), cat: x[2], url: urlVivo(x[3]), k: 'x' + x[3], sid: String(x[3]), logo: x[4] || '' });
@@ -900,7 +900,7 @@
       if (t !== bib.pedido) return;
       bib.orden = ordenGuardado[modo] || 'recientes';
       bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
-      for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: lc[i].category_name });
+      for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: limpiarNombre(lc[i].category_name) });
       log('biblioteca ' + modo + ' · categorías=' + (lc || []).length);
       bib.ci = listaSeguir().length ? 0 : Math.min(2, bib.cats.length - 1);
       cargarItems();
@@ -2351,7 +2351,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0022';
+  var VERSION = '20261201-0025';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

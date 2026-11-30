@@ -14,7 +14,7 @@
   function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   // Nombres "de adorno" (𝗟𝗔 𝟭 ᴴᴰ, Ｃａｎａｌ…) → letras normales; títulos TODO EN MAYÚSCULAS → formato normal,
   // respetando siglas cortas (HD, TV, T2, 4K…) y las conocidas (DAZN, NCIS…).
-  var SIGLAS = /^(f?hd|uhd|sd|4k|8k|hevc|h26[45]|tv|dazn|ncis|espn|fifa|uefa|nba|nfl|ufc|wwe|mtv|cnn|bbc|hbo|amc|tnt|axn|tcm|rtve|ccma|vip|dj|usa|uk|eeuu|csi|uci|fbi|cia|ovni|nasa|onu|ue|ee|bbva|psg|cat|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/i;
+  var SIGLAS = /^(f?hd|uhd|sd|4k|8k|hevc|h26[45]|tv|dazn|ncis|espn|fifa|uefa|nba|nfl|ufc|wwe|mtv|cnn|bbc|hbo|amc|tnt|axn|tcm|rtve|ccma|vip|dj|usa|uk|eeuu|csi|uci|fbi|cia|ovni|nasa|onu|ue|ee|bbva|psg|cat|ii|iii|iv|vi|vii|viii|ix|xi|xii|es|mx|ar|pt|fr|latam|lat|vo|vose)$/i;
   var MINUSC = { de: 1, del: 1, la: 1, las: 1, el: 1, los: 1, y: 1, e: 1, o: 1, u: 1, a: 1, en: 1, con: 1, por: 1, para: 1, un: 1, una: 1, al: 1, of: 1, the: 1, and: 1 };
   function limpiarNombre(t) {
     t = String(t == null ? '' : t);
@@ -340,7 +340,7 @@
   // ================================================================ pestaña Directo
   var canales = null, catSel = leer(GUARDA.cat, '*fav'), cargando = false, epg = {};
   function abrirDirecto() {
-    if (cuenta && !canales) { var c = leer(GUARDA.canales, null); if (c && c.ch) { c.ch.forEach(function (x) { x[1] = limpiarNombre(x[1]); }); canales = c; } if (!c || Date.now() - c.t > 12 * 3600000) cargarCanales(!canales); }
+    if (cuenta && !canales) { var c = leer(GUARDA.canales, null); if (c && c.ch) { c.ch.forEach(function (x) { x[1] = limpiarNombre(x[1]); }); (c.cats || []).forEach(function (k) { k.nombre = limpiarNombre(k.nombre); }); canales = c; } if (!c || Date.now() - c.t > 12 * 3600000) cargarCanales(!canales); }
     pintarDirecto();
   }
   function cargarCanales(mostrarCarga) {
@@ -358,7 +358,7 @@
         }, hecha);
       }
       function hecha() { if (--pend > 0) { una(); return; } todos.sort(function (a, b) { return a[0] - b[0]; });
-        canales = { t: Date.now(), cats: lc.map(function (c) { return { id: String(c.category_id), nombre: c.category_name }; }), ch: todos };
+        canales = { t: Date.now(), cats: lc.map(function (c) { return { id: String(c.category_id), nombre: limpiarNombre(c.category_name) }; }), ch: todos };
         guardar(GUARDA.canales, canales); cargando = false; pintarDirecto(); }
       for (var k = 0; k < 4; k++) una();
     }, function () { cargando = false; pintarDirecto(); aviso('No se pudo cargar la lista de canales'); });
@@ -499,7 +499,7 @@
     if (cuenta && !b.cats && !b.cargando) {
       b.cargando = true;
       api(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
-        b.cargando = false; b.cats = (lc || []).map(function (c) { return { id: String(c.category_id), nombre: c.category_name }; }); pintarBibM(modo);
+        b.cargando = false; b.cats = (lc || []).map(function (c) { return { id: String(c.category_id), nombre: limpiarNombre(c.category_name) }; }); pintarBibM(modo);
       }, function () { b.cargando = false; aviso('No se pudieron cargar las categorías'); pintarBibM(modo); });
     }
     pintarBibM(modo);

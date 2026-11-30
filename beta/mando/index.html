@@ -14,6 +14,8 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
   :root { --ac: #f5b942; --fondo: #07090d; --caja: #141a26; --caja2: #1c2332; --gris: #8f98a8; --verde: #7ee0a1; --nav: 84px; }
+  /* Safari (iPhone) agranda solo el texto de las cajas anchas (p. ej. programas largos de la parrilla): se desactiva para que todo tenga el mismo tamaño. */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   html, body { height: 100%; background: var(--fondo); color: #eef1f6; font-family: -apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; overscroll-behavior: none; }
   body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   button { font-family: inherit; border: 0; color: inherit; background: none; touch-action: manipulation; cursor: pointer; }
