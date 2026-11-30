@@ -1,4 +1,4 @@
-  // ─── pieza 06-inicio.js: ajustes, teclado, datos por enlace, actualización y arranque. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
+  // ─── pieza 09-inicio.js: ajustes, teclado, datos por enlace, actualización y arranque. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ ajustes
   var aj = { sel: 0, filas: [], editando: null };
   function abrirAjustes() {
@@ -176,6 +176,7 @@
     pintarReloj();
     log('versión ' + VERSION);
     setTimeout(comprobarVersion, 3000);
+    if (BETA) setTimeout(diagnosticoEnlace, 8000);   // Fase 1, paso 1: ¿puede la tele hablar con el móvil?
     var ok = false;
     if (cfg.fuente === 'xtream' && cfg.servidor) {
       ok = cargarCache();
