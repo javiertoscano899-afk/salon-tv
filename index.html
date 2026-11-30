@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Salón TV</title>
+<style>
+  * { box-sizing: border-box; }
+  /* El vídeo de la tele se pinta DEBAJO de la página: el fondo debe ser transparente mientras se reproduce. */
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: transparent;
+               color: #e8eaed; font-family: Arial, Helvetica, sans-serif; cursor: none; }
+  #fondo { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #0b0d12; }
+  #video { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: transparent; }
+  .oculto { display: none !important; }
+
+  /* Barra de información del canal */
+  #barra { position: absolute; left: 40px; right: 40px; bottom: 36px; height: 96px; padding: 0 28px;
+           background: rgba(11,13,18,0.88); border-radius: 12px; }
+  #barraNum { float: left; width: 120px; font-size: 54px; line-height: 96px; color: #fdd663; font-weight: bold; }
+  #barraNombre { font-size: 34px; padding-top: 14px; white-space: nowrap; overflow: hidden; }
+  #barraCat { font-size: 22px; color: #9aa0a6; padding-top: 4px; white-space: nowrap; overflow: hidden; }
+
+  /* Número tecleado */
+  #numero { position: absolute; right: 50px; top: 40px; min-width: 160px; padding: 10px 24px; text-align: center;
+            font-size: 72px; font-weight: bold; color: #fdd663; background: rgba(11,13,18,0.88); border-radius: 12px; }
+
+  /* Estado (cargando / error) */
+  #aviso { position: absolute; left: 340px; top: 300px; width: 600px; padding: 26px 30px; text-align: center;
+           font-size: 28px; background: rgba(11,13,18,0.9); border-radius: 12px; }
+
+  /* Guía de canales */
+  #guia { position: absolute; left: 0; top: 0; width: 900px; height: 720px; background: rgba(11,13,18,0.96); }
+  #guiaTitulo { height: 70px; padding: 18px 36px; font-size: 28px; color: #9aa0a6; }
+  #guiaTitulo b { color: #e8eaed; }
+  #cats { position: absolute; left: 20px; top: 70px; width: 300px; }
+  #chans { position: absolute; left: 330px; top: 70px; width: 550px; }
+  .fila { height: 52px; line-height: 52px; padding: 0 16px; font-size: 25px; white-space: nowrap; overflow: hidden;
+          border-radius: 8px; border: 3px solid transparent; }
+  .fila .n { display: inline-block; width: 70px; color: #9aa0a6; }
+  .fila .f { color: #fdd663; }
+  .fila.sel { background: #26324a; }
+  .col.activa .fila.sel { border-color: #fdd663; background: #3a3320; }
+  .fila.sonando .nom { color: #81c995; }
+  #ayuda { position: absolute; left: 36px; bottom: 18px; font-size: 19px; color: #9aa0a6; }
+  #ayuda b { color: #e8eaed; }
+  #scroll { position: absolute; left: 884px; top: 76px; width: 6px; height: 580px; background: #1c2230; border-radius: 3px; }
+  #scrollPos { position: absolute; left: 0; width: 6px; background: #5f6b80; border-radius: 3px; }
+
+  /* Ajustes */
+  #ajustes { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #0b0d12; padding: 40px 80px; }
+  #ajustes h1 { margin: 0 0 8px; font-size: 40px; }
+  #ajustes p { margin: 0 0 22px; font-size: 21px; color: #9aa0a6; }
+  .aj { height: 64px; margin-bottom: 10px; padding: 0 20px; border-radius: 10px; border: 3px solid transparent;
+        background: #161b26; font-size: 25px; line-height: 58px; }
+  .aj.sel { border-color: #fdd663; background: #2b2a20; }
+  .aj label { display: inline-block; width: 230px; color: #9aa0a6; }
+  .aj input { width: 780px; height: 44px; font-size: 24px; padding: 0 12px; border: 0; border-radius: 6px;
+              background: #0b0d12; color: #e8eaed; vertical-align: middle; }
+  .aj.boton { text-align: center; font-weight: bold; }
+  #ajEstado { font-size: 23px; color: #fdd663; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="fondo"></div>
+<video id="video" autoplay></video>
+
+<div id="barra" class="oculto"><div id="barraNum"></div><div id="barraNombre"></div><div id="barraCat"></div></div>
+<div id="numero" class="oculto"></div>
+<div id="aviso" class="oculto"></div>
+
+<div id="guia" class="oculto">
+  <div id="guiaTitulo"></div>
+  <div id="cats" class="col"></div>
+  <div id="chans" class="col"></div>
+  <div id="scroll"><div id="scrollPos"></div></div>
+  <div id="ayuda"><b>OK</b> ver · <b>▶</b> en un canal: favorito ★ · <b>ATRÁS</b> cerrar · números: ir al canal</div>
+</div>
+
+<div id="ajustes" class="oculto">
+  <h1>Ajustes</h1>
+  <p>Tus datos se guardan solo en esta tele. <b>OK</b> en un campo para escribir · <b>▲▼</b> moverse · <b>ATRÁS</b> salir.</p>
+  <div class="aj" data-campo="servidor"><label>Servidor</label><input id="inServidor" type="text" autocomplete="off" placeholder="https://..."></div>
+  <div class="aj" data-campo="usuario"><label>Usuario</label><input id="inUsuario" type="text" autocomplete="off"></div>
+  <div class="aj" data-campo="clave"><label>Contraseña</label><input id="inClave" type="password" autocomplete="off"></div>
+  <div class="aj boton" data-accion="guardar">Guardar y cargar mis canales</div>
+  <div class="aj boton" data-accion="demo">Usar canales públicos de prueba</div>
+  <div class="aj boton" data-accion="volver">Volver</div>
+  <div id="ajEstado"></div>
+</div>
+
+<script src="hls.min.js"></script>
+<script src="salon.js"></script>
+</body>
+</html>
