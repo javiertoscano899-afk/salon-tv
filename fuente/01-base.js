@@ -76,6 +76,33 @@
   var BETA = /\/beta\//.test(location.pathname) || /[#&]beta\b/.test(location.hash);
   var COMPARTIDOS = { cfg: 1, favs: 1, progreso: 1, enlace: 1 };   // enlace: el móvil emparejado sirve para la β y la buena
   function claveAlmacen(k) { return BETA && !COMPARTIDOS[k] ? 'salonb.' + k : 'salon.' + k; }
+  // Almacén grande (IndexedDB) para el índice del catálogo (~30.000 títulos no caben en los ~5 MB de localStorage).
+  // Si el navegador no lo tiene, se usa localStorage como siempre.
+  var idbAbierta = null;
+  function idb(cb) {
+    if (idbAbierta) { cb(idbAbierta); return; }
+    if (!window.indexedDB) { cb(null); return; }
+    try {
+      var r = indexedDB.open('elterron', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onsuccess = function () { idbAbierta = r.result; cb(idbAbierta); };
+      r.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function grandeLeer(k, cb) {
+    idb(function (db) {
+      if (!db) { cb(almacen.leer(k, null)); return; }
+      try { var g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { cb(g.result || null); }; g.onerror = function () { cb(null); }; }
+      catch (e) { cb(null); }
+    });
+  }
+  function grandeGuardar(k, v, cb) {
+    idb(function (db) {
+      if (!db) { var ok = almacen.guardar(k, v); if (cb) cb(ok); return; }
+      try { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = function () { if (cb) cb(true); }; t.onerror = function () { if (cb) cb(false); }; }
+      catch (e) { if (cb) cb(false); }
+    });
+  }
   var almacen = {
     leer: function (k, def) {
       try {

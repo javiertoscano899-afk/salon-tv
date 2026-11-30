@@ -2,7 +2,7 @@
   // ================================================================ índice de búsqueda
   // El servidor no tiene buscador ni deja pedirlo todo de golpe: se descargan las listas por categoría (3 a la vez),
   // se guarda un índice compacto en la tele y se renueva cada 24 h. Los canales salen de la lista que ya tiene la app.
-  var indice = null, indiceT = 0, indiceCarga = null;   // indiceCarga: { hechas, total } mientras se prepara
+  var indice = null, indiceT = 0, indiceCarga = null, indiceMirado = false;   // indiceCarga: { hechas, total } mientras se prepara
   // Índice guardado ya preparado (v4) → al abrir Buscar o «Todas» no hay que recalcular nada.
   //   películas: [id, nombre limpio, ext, nota, img, normalizado, fecha de alta, año]
   //   series:    [id, nombre limpio, nota, img, normalizado, última actualización, año]
@@ -31,6 +31,18 @@
   }
   function prepararIndice(listo) {
     if (cfg.fuente !== 'xtream') { indice = []; listo(); return; }
+    if (!indice && !indiceMirado) {
+      // Primero se mira el almacén grande (asíncrono); después se sigue con lo que haya.
+      indiceMirado = true;
+      grandeLeer('indice', function (g) {
+        if (g && g.p && g.s) { if (idbAbierta) almacen.borrar('indice'); }   // ya está en el almacén grande: liberar localStorage
+        else g = almacen.leer('indice', null);
+        if (g && g.p && g.s && g.v === 4) usarIndice(g);
+        else if (g && g.p && g.s && g.v === 3) { usarIndice(g); indiceT = 0; }
+        prepararIndice(listo);
+      });
+      return;
+    }
     if (!indice) {
       var c = almacen.leer('indice', null);
       if (c && c.p && c.s && c.v === 4) usarIndice(c);
@@ -71,9 +83,11 @@
           if (pantalla === 'buscar') pintarBuscar();
           if (--pend > 0) { una(); return; }
           prepararATrozos({ t: ahora(), p: p, s: s }, function (c) {
-            var guardado = almacen.guardar('indice', c);
             usarIndice(c); indiceCarga = null;
-            log('buscar · índice listo · películas=' + p.length + ' · series=' + s.length + ' · guardado=' + guardado);
+            grandeGuardar('indice', c, function (guardado) {
+              if (guardado && idbAbierta) almacen.borrar('indice');   // solo si quedó en el almacén grande
+              log('buscar · índice listo · películas=' + p.length + ' · series=' + s.length + ' · guardado=' + guardado + ' · almacén=' + (idbAbierta ? 'grande' : 'local'));
+            });
             if (!habia) listo(); else if (pantalla === 'buscar') buscarAhora();
           });
         }

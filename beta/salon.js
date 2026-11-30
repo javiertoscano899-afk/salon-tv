@@ -87,6 +87,33 @@
   var BETA = /\/beta\//.test(location.pathname) || /[#&]beta\b/.test(location.hash);
   var COMPARTIDOS = { cfg: 1, favs: 1, progreso: 1, enlace: 1 };   // enlace: el móvil emparejado sirve para la β y la buena
   function claveAlmacen(k) { return BETA && !COMPARTIDOS[k] ? 'salonb.' + k : 'salon.' + k; }
+  // Almacén grande (IndexedDB) para el índice del catálogo (~30.000 títulos no caben en los ~5 MB de localStorage).
+  // Si el navegador no lo tiene, se usa localStorage como siempre.
+  var idbAbierta = null;
+  function idb(cb) {
+    if (idbAbierta) { cb(idbAbierta); return; }
+    if (!window.indexedDB) { cb(null); return; }
+    try {
+      var r = indexedDB.open('elterron', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onsuccess = function () { idbAbierta = r.result; cb(idbAbierta); };
+      r.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function grandeLeer(k, cb) {
+    idb(function (db) {
+      if (!db) { cb(almacen.leer(k, null)); return; }
+      try { var g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { cb(g.result || null); }; g.onerror = function () { cb(null); }; }
+      catch (e) { cb(null); }
+    });
+  }
+  function grandeGuardar(k, v, cb) {
+    idb(function (db) {
+      if (!db) { var ok = almacen.guardar(k, v); if (cb) cb(ok); return; }
+      try { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = function () { if (cb) cb(true); }; t.onerror = function () { if (cb) cb(false); }; }
+      catch (e) { if (cb) cb(false); }
+    });
+  }
   var almacen = {
     leer: function (k, def) {
       try {
@@ -1674,7 +1701,7 @@
   // ================================================================ índice de búsqueda
   // El servidor no tiene buscador ni deja pedirlo todo de golpe: se descargan las listas por categoría (3 a la vez),
   // se guarda un índice compacto en la tele y se renueva cada 24 h. Los canales salen de la lista que ya tiene la app.
-  var indice = null, indiceT = 0, indiceCarga = null;   // indiceCarga: { hechas, total } mientras se prepara
+  var indice = null, indiceT = 0, indiceCarga = null, indiceMirado = false;   // indiceCarga: { hechas, total } mientras se prepara
   // Índice guardado ya preparado (v4) → al abrir Buscar o «Todas» no hay que recalcular nada.
   //   películas: [id, nombre limpio, ext, nota, img, normalizado, fecha de alta, año]
   //   series:    [id, nombre limpio, nota, img, normalizado, última actualización, año]
@@ -1703,6 +1730,18 @@
   }
   function prepararIndice(listo) {
     if (cfg.fuente !== 'xtream') { indice = []; listo(); return; }
+    if (!indice && !indiceMirado) {
+      // Primero se mira el almacén grande (asíncrono); después se sigue con lo que haya.
+      indiceMirado = true;
+      grandeLeer('indice', function (g) {
+        if (g && g.p && g.s) { if (idbAbierta) almacen.borrar('indice'); }   // ya está en el almacén grande: liberar localStorage
+        else g = almacen.leer('indice', null);
+        if (g && g.p && g.s && g.v === 4) usarIndice(g);
+        else if (g && g.p && g.s && g.v === 3) { usarIndice(g); indiceT = 0; }
+        prepararIndice(listo);
+      });
+      return;
+    }
     if (!indice) {
       var c = almacen.leer('indice', null);
       if (c && c.p && c.s && c.v === 4) usarIndice(c);
@@ -1743,9 +1782,11 @@
           if (pantalla === 'buscar') pintarBuscar();
           if (--pend > 0) { una(); return; }
           prepararATrozos({ t: ahora(), p: p, s: s }, function (c) {
-            var guardado = almacen.guardar('indice', c);
             usarIndice(c); indiceCarga = null;
-            log('buscar · índice listo · películas=' + p.length + ' · series=' + s.length + ' · guardado=' + guardado);
+            grandeGuardar('indice', c, function (guardado) {
+              if (guardado && idbAbierta) almacen.borrar('indice');   // solo si quedó en el almacén grande
+              log('buscar · índice listo · películas=' + p.length + ' · series=' + s.length + ' · guardado=' + guardado + ' · almacén=' + (idbAbierta ? 'grande' : 'local'));
+            });
             if (!habia) listo(); else if (pantalla === 'buscar') buscarAhora();
           });
         }
@@ -2487,7 +2528,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0053';
+  var VERSION = '20261201-0057';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
