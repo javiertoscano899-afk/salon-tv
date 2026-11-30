@@ -65,7 +65,13 @@
     log('lista de prueba cargada · canales=' + canales.length);
   }
 
-  function base() { return cfg.servidor.replace(/\/+$/, ''); }
+  // Desde una página https la tele bloquea peticiones http: si la app va por https, el servidor también.
+  function base() {
+    var b = cfg.servidor.replace(/^\s+|\s+$/g, '').replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(b)) b = 'https://' + b;
+    if (location.protocol === 'https:') b = b.replace(/^http:\/\//i, 'https://');
+    return b;
+  }
   function api(accion, ok, ko) {
     var url = base() + '/player_api.php?username=' + encodeURIComponent(cfg.usuario) + '&password=' + encodeURIComponent(cfg.clave) +
               (accion ? '&action=' + accion : '');
@@ -357,7 +363,7 @@
   }
   function leerCampos() {
     var s = $('inServidor').value.replace(/^\s+|\s+$/g, '');
-    if (s && !/^https?:\/\//i.test(s)) s = 'http://' + s;
+    if (s && !/^https?:\/\//i.test(s)) s = 'https://' + s;
     cfg.servidor = s.replace(/\/+$/, '');
     cfg.usuario = $('inUsuario').value.replace(/^\s+|\s+$/g, '');
     cfg.clave = $('inClave').value.replace(/^\s+|\s+$/g, '');
