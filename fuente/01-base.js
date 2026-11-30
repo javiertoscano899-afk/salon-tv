@@ -54,7 +54,7 @@
   // Para no estropear la buena: la cuenta (cfg) solo se lee; favoritos y progreso se comparten;
   // el resto lo guarda aparte (empieza copiando lo de la buena).
   var BETA = /\/beta\//.test(location.pathname) || /[#&]beta\b/.test(location.hash);
-  var COMPARTIDOS = { cfg: 1, favs: 1, progreso: 1 };
+  var COMPARTIDOS = { cfg: 1, favs: 1, progreso: 1, enlace: 1 };   // enlace: el móvil emparejado sirve para la β y la buena
   function claveAlmacen(k) { return BETA && !COMPARTIDOS[k] ? 'salonb.' + k : 'salon.' + k; }
   var almacen = {
     leer: function (k, def) {

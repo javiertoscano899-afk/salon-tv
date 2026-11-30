@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mando Terrón">
+<link rel="apple-touch-icon" href="../../icono-terron3.png">
+<title>Mando · ElTerrónTV</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #07090d; color: #eef1f6; font-family: -apple-system, system-ui, Arial, sans-serif; }
+  body { padding: max(16px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; user-select: none; -webkit-user-select: none; }
+  header { width: 100%; max-width: 420px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .logo { font-weight: 800; font-size: 22px; letter-spacing: .5px; } .logo span { color: #f5b942; }
+  .beta { font-size: 11px; background: #7ee0a1; color: #111; border-radius: 5px; padding: 2px 6px; margin-left: 6px; vertical-align: middle; }
+  #estado { font-size: 13px; color: #8f98a8; display: flex; align-items: center; gap: 6px; }
+  #punto { width: 9px; height: 9px; border-radius: 50%; background: #8f98a8; }
+  #punto.ok { background: #7ee0a1; } #punto.espera { background: #f5b942; }
+  #sinEmparejar { max-width: 420px; text-align: center; margin-top: 60px; color: #aab2c0; font-size: 17px; line-height: 1.5; }
+  #sinEmparejar b { color: #fff; }
+  #mando { width: 100%; max-width: 420px; display: none; flex-direction: column; align-items: center; gap: 18px; }
+  .cruz { position: relative; width: 270px; height: 270px; border-radius: 50%; background: #121722; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .cruz button { position: absolute; border: 0; background: transparent; color: #dfe4ec; font-size: 30px; width: 90px; height: 90px; border-radius: 50%; }
+  .cruz .ar { left: 90px; top: 0; } .cruz .ab { left: 90px; bottom: 0; } .cruz .iz { left: 0; top: 90px; } .cruz .de { right: 0; top: 90px; }
+  .cruz .ok { left: 75px; top: 75px; width: 120px; height: 120px; background: #f5b942; color: #111; font-weight: 800; font-size: 26px; }
+  button:active { transform: scale(.94); filter: brightness(1.25); }
+  .fila { display: flex; gap: 12px; width: 100%; justify-content: center; }
+  .b { flex: 1; max-width: 130px; height: 56px; border: 0; border-radius: 16px; background: #121722; color: #eef1f6; font-size: 17px; font-weight: 600; }
+  .b small { display: block; font-size: 11px; color: #8f98a8; font-weight: 400; }
+  footer { margin-top: auto; padding-top: 18px; font-size: 12px; color: #5f6878; text-align: center; max-width: 420px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">ElTerrón<span>TV</span><span class="beta" id="marcaBeta" style="display:none">β</span></div>
+  <div id="estado"><div id="punto"></div><span id="estadoTxt">Conectando…</span></div>
+</header>
+
+<div id="sinEmparejar">
+  Este mando aún no está emparejado.<br><br>
+  En la tele abre <b>ElTerrónTV → Ajustes → Emparejar móvil</b> y escanea el código con la cámara del móvil.
+</div>
+
+<div id="mando">
+  <div class="cruz">
+    <button class="ar" data-k="arriba">▲</button>
+    <button class="iz" data-k="izquierda">◀</button>
+    <button class="ok" data-k="ok">OK</button>
+    <button class="de" data-k="derecha">▶</button>
+    <button class="ab" data-k="abajo">▼</button>
+  </div>
+  <div class="fila">
+    <button class="b" data-k="atras">↩ Atrás</button>
+    <button class="b" data-k="playpausa">⏯</button>
+  </div>
+  <div class="fila">
+    <button class="b" data-k="canal+">CH +</button>
+    <button class="b" data-k="canal-">CH −</button>
+  </div>
+</div>
+
+<footer>Cifrado de extremo a extremo · solo esta tele y este móvil tienen la clave</footer>
+
+<script src="enlace.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = window.Enlace, $ = function (id) { return document.getElementById(id); };
+  var BETA = /\/beta\//.test(location.pathname);
+  if (BETA) $('marcaBeta').style.display = '';
+  var CLAVE_LOCAL = 'elterron.enlace';
+
+  // 1) Emparejamiento: llega en el QR tras '#'. Se guarda en el móvil y se borra de la barra de direcciones.
+  var m = /[#&]i=([A-Za-z0-9_-]+)&k=([A-Za-z0-9_-]+)/.exec(location.hash || ''), enlace = null;
+  if (m) { enlace = { i: m[1], k: m[2] }; try { localStorage.setItem(CLAVE_LOCAL, JSON.stringify(enlace)); } catch (e) {} history.replaceState(null, '', location.pathname); }
+  else { try { enlace = JSON.parse(localStorage.getItem(CLAVE_LOCAL) || 'null'); } catch (e) {} }
+  if (!enlace) { estado('', 'Sin emparejar'); return; }
+  $('sinEmparejar').style.display = 'none'; $('mando').style.display = 'flex';
+  if (!E.hayCifrado()) { estado('', 'Este navegador no permite el cifrado'); return; }
+
+  function tema(x) { return 'elterron/v1/' + enlace.i + '/' + x; }
+  function estado(clase, txt) { $('punto').className = clase; $('estadoTxt').textContent = txt; }
+
+  // 2) Conexión: prueba los servidores por orden hasta que uno abra.
+  var clave = null, con = null, idx = 0, teleVista = 0, tHola = null;
+  E.claveCifrado(E.deB64url(enlace.k)).then(function (k) { clave = k; conectar(); });
+  function conectar() {
+    var url = E.SERVIDORES[idx % E.SERVIDORES.length], abierto = false, yo;
+    estado('espera', 'Conectando…');
+    yo = con = new E.Mensajeria(url, {
+      estado: function (e) {
+        if (con !== yo) return;
+        if (e === 'abierto') {
+          abierto = true; con.suscribir(tema('t')); hola();
+          clearInterval(tHola); tHola = setInterval(hola, 25000);
+        } else {
+          clearInterval(tHola); estado('', 'Sin conexión · reintentando…');
+          idx++; setTimeout(conectar, abierto ? 1500 : 800);
+        }
+      },
+      mensaje: function (t, datos) {
+        E.descifrar(clave, datos).then(function (txt) {
+          var msg = JSON.parse(txt);
+          if (msg.t === 'estado') { teleVista = Date.now(); estado('ok', 'Conectado a la tele'); }
+        }, function () {});
+      }
+    });
+    setTimeout(function () { if (con === yo && !abierto) { try { yo.cerrar(); } catch (e) {} } }, 7000);
+  }
+  function enviar(obj) {
+    if (!clave || !con || !con.abierto) return;
+    obj.n = E.aHex(E.azar(8));
+    E.cifrar(clave, JSON.stringify(obj)).then(function (c) { con.publicar(tema('m'), c); });
+  }
+  function hola() {
+    enviar({ t: 'hola' });
+    setTimeout(function () { if (Date.now() - teleVista > 6000) estado('espera', 'Esperando a la tele… ¿está ElTerrónTV abierta?'); }, 4000);
+  }
+
+  // 3) Botones → teclas
+  var botones = document.querySelectorAll('[data-k]');
+  for (var i = 0; i < botones.length; i++) botones[i].addEventListener('click', function () {
+    enviar({ t: 'tecla', k: this.getAttribute('data-k') });
+    if (navigator.vibrate) navigator.vibrate(12);
+  });
+  // Al volver a la página (móvil desbloqueado), reconectar si hace falta.
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && (!con || !con.abierto)) conectar(); else if (!document.hidden) hola(); });
+})();
+</script>
+</body>
+</html>

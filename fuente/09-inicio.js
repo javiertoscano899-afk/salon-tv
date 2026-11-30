@@ -31,6 +31,7 @@
   }
   function accionAjustes(a) {
     if (a === 'volver') { cerrarAjustes(); return; }
+    if (a === 'emparejar') { abrirEmparejar(); return; }
     if (a === 'demo') {
       cfg.fuente = 'demo'; almacen.guardar('cfg', cfg);
       cargarDemo(); parar(); actual = -1; anterior = -1; vivoParado = false;
@@ -103,6 +104,13 @@
   window.addEventListener('keydown', function (e) {
     var k = nombreTecla(e);
     if (!k) { log('tecla sin uso · keyCode=' + e.keyCode); return; }
+    procesarTecla(k, e);
+  }, true);
+
+  // Qué hace cada tecla según la pantalla. La usan el mando físico y el móvil (con e = evento simulado).
+  function procesarTecla(k, e) {
+    e = e || { preventDefault: function () {} };
+    if (pantalla === 'emparejar') { e.preventDefault(); teclaEmparejar(k); return; }
     if (pantalla !== 'peli' && !(pantalla === 'tv' && /^(play|playpausa)$/.test(k)) && /^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) return;
     if (pantalla === 'ajustes') { if (teclaAjustes(k)) e.preventDefault(); return; }
     e.preventDefault();
@@ -125,7 +133,7 @@
       reproducir(actual, false, otra);
       avisarBreve(otra === 'ts' ? 'Reproductor de la tele' : 'Reproductor de la app');
     }
-  }, true);
+  }
 
   document.addEventListener('click', function () { try { window.focus(); } catch (e) {} }, false);
 
@@ -176,7 +184,7 @@
     pintarReloj();
     log('versión ' + VERSION);
     setTimeout(comprobarVersion, 3000);
-    if (BETA) setTimeout(diagnosticoEnlace, 8000);   // Fase 1, paso 1: ¿puede la tele hablar con el móvil?
+    setTimeout(iniciarEnlace, 2000);                 // mando desde el móvil (si está emparejado)
     var ok = false;
     if (cfg.fuente === 'xtream' && cfg.servidor) {
       ok = cargarCache();
