@@ -534,5 +534,24 @@
   E.claveCifrado(E.deB64url(enlace.k)).then(function (k) { clave = k; conectar(); });
   irVista(leer(GUARDA.vista, 'vMando'));
   document.addEventListener('visibilitychange', function () { if (document.hidden) return; if (!con || !con.abierto) conectar(); else hola(); });
-  window.olvidarCuenta = olvidarCuenta;   // (se usará desde un menú de ajustes del móvil)
+  // ---- Ajustes del móvil: qué se guarda aquí y cómo borrarlo
+  function pintarAjMovil() {
+    $('ajResumen').innerHTML = '<b>Qué guarda este móvil</b><br>• El emparejamiento con la tele (identificador y clave de cifrado).<br>' +
+      (cuenta ? '• Los datos de tu cuenta IPTV, para ver la guía, las películas y las series.<br>' : '• No guarda los datos de tu cuenta IPTV.<br>') +
+      '• Preferencias de esta app (pestaña y categorías).<br><br>Todo lo que viaja entre el móvil y la tele va <b>cifrado de extremo a extremo</b>.' +
+      (BETA ? '<br><br><span class="gris">Versión de pruebas (β).</span>' : '');
+    $('ajBorrarCuenta').style.display = cuenta ? 'block' : 'none';
+  }
+  $('btAjMovil').addEventListener('click', function () { pintarAjMovil(); $('ajMovil').className = 'capa si'; vibrar(); });
+  $('ajCerrar').addEventListener('click', function () { $('ajMovil').className = 'capa'; });
+  $('ajBorrarCuenta').addEventListener('click', function () {
+    if (!confirm('¿Borrar de este móvil los datos de tu cuenta IPTV? Podrás volver a pedirlos a la tele cuando quieras.')) return;
+    olvidarCuenta(); B.pelis.cats = B.series.cats = null; B.pelis.listas = {}; B.series.listas = {}; pintarAjMovil(); $('ajMovil').className = 'capa';
+  });
+  $('ajOlvidar').addEventListener('click', function () {
+    if (!confirm('¿Olvidar el emparejamiento? Este móvil dejará de funcionar como mando hasta que vuelvas a escanear el código de la tele. También se borrarán los datos de la cuenta.')) return;
+    [GUARDA.enlace, GUARDA.cuenta, GUARDA.canales, GUARDA.cat, GUARDA.vista, 'elterron.pcat', 'elterron.scat'].forEach(borrar);
+    try { con && con.cerrar(); } catch (e) {}
+    location.replace(location.pathname);
+  });
 })();

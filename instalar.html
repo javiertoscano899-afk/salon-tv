@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Instalar ElTerrónTV</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1115; color: #e8eaed; font-family: Arial, Helvetica, sans-serif; }
+  body { padding: 50px 80px; }
+  h1 { font-size: 48px; margin: 0 0 10px; }
+  p { font-size: 28px; line-height: 1.5; }
+  img { width: 160px; height: 160px; float: right; margin: 0 0 20px 30px; }
+  .boton { display: inline-block; font-size: 40px; padding: 30px 60px; margin: 20px 30px 20px 0; border-radius: 14px; cursor: pointer; }
+  #instalar { background: #1e8e3e; }
+  #quitar { background: #5f6368; font-size: 30px; padding: 22px 40px; }
+  #estado { font-size: 30px; margin-top: 20px; color: #fdd663; }
+</style>
+</head>
+<body>
+<img src="icono-terron3.png" alt="">
+<h1>Instalar «ElTerrónTV» (versión online)</h1>
+<p>Lleva el puntero del mando al botón verde y pulsa <b>OK</b>.<br>
+Se añadirá el icono al inicio de VIDAA (o se reinstalará si ya está). Para pasar tus datos sin teclear, empareja el móvil desde Ajustes de la app.</p>
+<div class="boton" id="instalar">Instalar</div>
+<div class="boton" id="quitar">Desinstalar</div><br>
+<br>
+<div class="boton" id="instalarBeta" style="background:#2e7d5b;font-size:30px;padding:22px 40px">Instalar β (pruebas)</div>
+<div class="boton" id="quitarBeta" style="background:#5f6368;font-size:30px;padding:22px 40px">Quitar β</div>
+<div id="estado"></div>
+<div id="lista" style="font-size:26px;margin-top:14px;color:#81c995"></div>
+<script>
+// ES5. Usa las funciones internas de la tienda de VIDAA (las mismas que usa la App Store).
+// Versión online (GitHub Pages). La versión de pruebas del Mac era 'salontv_debug'.
+var ID = 'salontv_web', NOMBRE = 'ElTerrónTV', ID_VIEJO = 'salontv_debug';
+var BASE = 'https://javiertoscano899-afk.github.io/salon-tv/';
+var URL_APP = BASE;
+var ICONO = BASE + 'icono-terron3.png';
+var webOk = false;
+function $(id) { return document.getElementById(id); }
+function post(r, t) { try { new Image().src = 'http://192.168.0.201:8080/k.gif?m=' + encodeURIComponent(t) + '&r=' + Math.random(); } catch (e) {} }
+function estado(t) { $('estado').innerHTML = t; post('/key', '[instalar] ' + t.replace(/<[^>]+>/g, '')); }
+
+function refrescarInicio(info) {
+  var m = { type: 'APPMessage', MsgType: 'appControl', action: 'updateAppState', source: 'browser', startAppType: 2,
+            param: { event: 'AllAppsUpdate', SubModuleName: 'AllApps', startFrom: '', appInfo: info } };
+  try {
+    if (window.omi_platform) omi_platform.sendPlatformMessage(JSON.stringify(m));
+    else if (window.opera_omi) opera_omi.sendPlatformMessage(JSON.stringify(m));
+    post('/key', '[instalar] refresco del inicio enviado');
+  } catch (e) { post('/key', '[instalar] refresco error ' + e.message); }
+}
+
+$('instalar').onclick = function () {
+  if (typeof window.Hisense_installApp !== 'function') { estado('✘ Esta tele no permite instalar desde aquí.'); return; }
+  if (!webOk) { estado('Espera a que termine la comprobación de conexión con GitHub.'); return; }
+  // Quitar la versión de pruebas (solo si existe: si no, la tele borraría todas las apps instaladas).
+  if (contiene(ID_VIEJO)) { try { Hisense_uninstallApp(ID_VIEJO, function (r) { post('/key', '[instalar] versión de pruebas quitada=' + r); }); } catch (e) {} }
+  estado('Instalando…');
+  reinstalar(URL_APP, function (ok) {
+    estado(ok ? '✔ Instalada. Pulsa el botón de <b>inicio</b> del mando y busca «ElTerrónTV». Dile "ya" a Claude.' : '✘ La tele no la ha añadido a la lista. Dile "ya" a Claude.');
+  });
+};
+
+$('quitar').onclick = function () {
+  if (typeof window.Hisense_uninstallApp !== 'function') { estado('✘ No disponible.'); return; }
+  // OJO: en este firmware, desinstalar un id que no existe BORRA todas las apps instaladas por el usuario.
+  if (!instalada()) { estado('No está instalada; no hago nada.'); return; }
+  estado('Desinstalando…');
+  try {
+    Hisense_uninstallApp(ID, function (res) {
+      estado((res ? '✔ Desinstalada' : '✘ No se pudo desinstalar') + ' (código ' + res + ').');
+      if (res) refrescarInicio();
+    });
+  } catch (e) { estado('✘ Error: ' + e.message); }
+};
+
+// Reinstala el icono apuntando a "url" (solo desinstala si existe: si no, la tele borraría todas las apps).
+// Importante: esperar a que TERMINE la desinstalación antes de instalar (si no, la desinstalación llega tarde y borra la nueva).
+function reinstalar(url, hecho, app) {
+  app = app || { id: ID, nombre: NOMBRE };
+  var intentos = 0;
+  function esta() { return contiene(app.id); }
+  function instalar() {
+    intentos++;
+    var fin = function (res) {
+      setTimeout(function () {
+        var ok = !res && esta();
+        post('/key', '[instalar] ' + app.id + ' intento ' + intentos + ' res=' + res + ' en lista=' + esta());
+        if (!ok && intentos === 2) url = (url.indexOf('#') >= 0 ? url.replace('#', 'index.html#') : url + 'index.html').replace('index.htmlindex.html', 'index.html');
+        if (!ok && intentos < 4) { instalar(); return; }
+        refrescarInicio(app.id); comprobar(); hecho(ok);
+      }, 1500);
+    };
+    try {
+      if (Hisense_installApp.length === 7) Hisense_installApp(app.id, app.nombre, ICONO, ICONO, ICONO, url, fin);
+      else Hisense_installApp(app.id, app.nombre, ICONO, ICONO, ICONO, url, 'store', fin);
+    } catch (e) { estado('✘ Error: ' + e.message); }
+  }
+  if (!esta()) { instalar(); return; }
+  var hechoQuitar = false, t0 = new Date().getTime();
+  try { Hisense_uninstallApp(app.id, function () { hechoQuitar = true; }); } catch (e) { estado('✘ Error: ' + e.message); return; }
+  (function esperar() {
+    if ((hechoQuitar && !esta()) || new Date().getTime() - t0 > 8000) {
+      post('/key', '[instalar] ' + app.id + ' quitada (callback=' + hechoQuitar + ', en lista=' + esta() + ')');
+      setTimeout(instalar, 800);
+    } else setTimeout(esperar, 300);
+  })();
+}
+// ---- Versión de pruebas (β)
+var APP_BETA = { id: 'salontv_beta', nombre: 'ElTerrónTV β' }, URL_BETA = BASE + 'beta/';
+$('instalarBeta').onclick = function () {
+  if (typeof window.Hisense_installApp !== 'function') { estado('✘ Esta tele no permite instalar desde aquí.'); return; }
+  if (!webOk) { estado('Espera a que termine la comprobación de conexión con GitHub.'); return; }
+  estado('Instalando la versión de pruebas…');
+  reinstalar(URL_BETA, function (ok) {
+    estado(ok ? '✔ «ElTerrónTV β» instalada. Búscala en el inicio. Dile "ya" a Claude.' : '✘ La tele no la ha añadido. Dile "ya" a Claude.');
+  }, APP_BETA);
+};
+$('quitarBeta').onclick = function () {
+  // OJO: en este firmware, desinstalar un id que no existe BORRA todas las apps instaladas por el usuario.
+  if (!contiene(APP_BETA.id)) { estado('La versión de pruebas no está instalada; no hago nada.'); return; }
+  estado('Quitando la versión de pruebas…');
+  try { Hisense_uninstallApp(APP_BETA.id, function (res) { estado(res ? '✔ Versión de pruebas quitada.' : '✘ No se pudo quitar.'); refrescarInicio(); comprobar(); }); } catch (e) { estado('✘ Error: ' + e.message); }
+};
+function lista() {
+  var r = null;
+  try { Hisense_getInstalledApps(function (err, json) { r = err ? null : json; }); } catch (e) { r = null; }
+  return r;
+}
+function contiene(id) { var l = lista(); return !!(l && l.indexOf('"' + id + '"') >= 0); }
+function instalada() { return contiene(ID); }
+function comprobar() {
+  var l = lista(), ok = instalada();
+  $('lista').innerHTML = (ok ? '✔ «ElTerrónTV» aparece en la lista de apps de la tele.' : 'Aún no aparece en la lista de apps de la tele.') + (contiene('salontv_beta') ? '<br>✔ «ElTerrónTV β» también está instalada.' : '');
+  post('/key', '[instalar] online instalada=' + ok + ' · pruebas instalada=' + contiene(ID_VIEJO));
+}
+comprobar();
+// ¿Acepta la tele el certificado https de GitHub Pages?
+(function () {
+  $('estado').innerHTML = 'Comprobando conexión segura con GitHub…';
+  var x = new XMLHttpRequest(), t0 = new Date().getTime();
+  x.open('GET', BASE + 'README.md?t=' + t0, true);
+  x.timeout = 15000;
+  x.onload = function () { webOk = x.status === 200; estado(webOk ? '✔ La tele conecta bien con GitHub (' + (new Date().getTime() - t0) + ' ms). Ya puedes pulsar Instalar.' : '✘ GitHub respondió ' + x.status); };
+  x.onerror = function () { estado('✘ La tele NO puede conectar con GitHub (¿certificado no reconocido?). Dile "ya" a Claude.'); };
+  x.ontimeout = function () { estado('✘ Tiempo agotado conectando con GitHub. Dile "ya" a Claude.'); };
+  x.send();
+})();
+post('/key', '[instalar] página abierta · installApp=' + typeof window.Hisense_installApp);
+</script>
+</body>
+</html>
