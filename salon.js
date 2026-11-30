@@ -361,6 +361,38 @@
     if (motorUsado === 'vod') errorVod();
   }, false);
 
+  // Fluidez: cada 30 s se anotan los fotogramas mostrados y perdidos del directo.
+  var fluidez = { d: 0, p: 0 };
+  setInterval(function () {
+    if (motorUsado === 'vod' || actual < 0 || video.paused) return;
+    var q = null;
+    try { q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null; } catch (e) {}
+    var dec = q ? q.totalVideoFrames : video.webkitDecodedFrameCount, per = q ? q.droppedVideoFrames : video.webkitDroppedFrameCount;
+    if (dec === undefined) return;
+    var dd = dec - fluidez.d, dp = per - fluidez.p; fluidez.d = dec; fluidez.p = per;
+    if (dd > 0 && dd < 100000) log('fluidez · vía=' + viaActual + ' · ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') + ' · fotogramas/s=' + Math.round(dd / 30) + ' · perdidos=' + Math.max(0, dp));
+  }, 30000);
+
+  // ================================================================ lista de zapeo
+  // ▲▼ viendo la tele recorren la lista desde la que se eligió el canal (favoritos, una categoría o todos).
+  var zapCat = almacen.leer('zapcat', '*todos');
+  function listaZap() {
+    var l = [];
+    for (var i = 0; i < canales.length; i++) {
+      var c = canales[i];
+      if (zapCat === '*todos' || (zapCat === '*fav' && favs[c.k]) || c.cat === zapCat) l.push(i);
+    }
+    if (!l.length) { zapCat = '*todos'; for (var j = 0; j < canales.length; j++) l.push(j); }
+    return l;
+  }
+  function zapear(dir) {
+    var l = listaZap(), pos = -1;
+    for (var i = 0; i < l.length; i++) if (l[i] === actual) { pos = i; break; }
+    if (pos < 0) { pos = dir > 0 ? -1 : 0; }
+    reproducir(l[(pos + dir + l.length) % l.length]);
+  }
+  function nombreZap() { return zapCat === '*todos' ? 'Todos los canales' : (zapCat === '*fav' ? '★ Favoritos' : nombreCategoria(zapCat)); }
+
   // ================================================================ barra de canal
   var tBarra = null;
   function nombreCategoria(id) { for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i].nombre; return ''; }
@@ -371,6 +403,8 @@
     $('barraNum').innerHTML = c.n;
     $('barraLogo').innerHTML = imgHtml(c.logo);
     $('barraNombre').innerHTML = (favs[c.k] ? '<span class="ac">★</span> ' : '') + esc(c.nombre);
+    var lz = listaZap(), pz = 0; for (var z = 0; z < lz.length; z++) if (lz[z] === actual) pz = z + 1;
+    $('barraLista').innerHTML = esc(nombreZap()) + (pz ? ' · ' + pz + ' de ' + lz.length : '');
     $('barraAhora').innerHTML = '<span class="gris">' + esc(nombreCategoria(c.cat)) + '</span>';
     $('barraProg').style.visibility = 'hidden';
     $('barraDespues').innerHTML = '';
@@ -403,6 +437,8 @@
     var mejor = -1;
     for (var i = 0; i < canales.length; i++) { if (canales[i].n === n) { mejor = i; break; } }
     if (mejor < 0) { avisarBreve('No existe el canal ' + n); return; }
+    var enLista = false, lz = listaZap(); for (var z = 0; z < lz.length; z++) if (lz[z] === mejor) enLista = true;
+    if (!enLista) { zapCat = '*todos'; almacen.guardar('zapcat', zapCat); }
     cerrarGuia();
     reproducir(mejor);
   }
@@ -463,8 +499,9 @@
   function abrirGuia() {
     construirCatsVista();
     var catIdx = 1;
-    if (actual >= 0) { for (var i = 2; i < g.catsVista.length; i++) if (g.catsVista[i].id === canales[actual].cat) { catIdx = i; break; } }
-    else { var hayFav = false; for (var k in favs) { hayFav = true; break; } catIdx = hayFav ? 0 : 1; }
+    for (var z = 0; z < g.catsVista.length; z++) if (g.catsVista[z].id === zapCat) catIdx = z;
+    if (actual >= 0 && zapCat !== '*fav' && zapCat !== '*todos' && zapCat !== canales[actual].cat) { for (var i = 2; i < g.catsVista.length; i++) if (g.catsVista[i].id === canales[actual].cat) { catIdx = i; break; } }
+    if (actual < 0 && zapCat === '*todos') { var hayFav = false; for (var k in favs) { hayFav = true; break; } catIdx = hayFav ? 0 : 1; }
     g.cat = catIdx; filtrar();
     g.sel = 0;
     for (var j = 0; j < g.lista.length; j++) if (g.lista[j] === actual) { g.sel = j; break; }
@@ -564,6 +601,7 @@
         pintarGuia();
       } else if (k === 'ok') {
         var idx = g.lista[g.sel];
+        zapCat = g.catsVista[g.cat].id; almacen.guardar('zapcat', zapCat);
         cerrarGuia();
         if (idx !== actual || vivoParado) reproducir(idx); else mostrarBarra();
       }
@@ -1298,7 +1336,7 @@
   window.addEventListener('keydown', function (e) {
     var k = nombreTecla(e);
     if (!k) { log('tecla sin uso · keyCode=' + e.keyCode); return; }
-    if (pantalla !== 'peli' && /^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) return;
+    if (pantalla !== 'peli' && !(pantalla === 'tv' && /^(play|playpausa)$/.test(k)) && /^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) return;
     if (pantalla === 'ajustes') { if (teclaAjustes(k)) e.preventDefault(); return; }
     e.preventDefault();
     if (pantalla === 'peli') { teclaPeli(k); return; }
@@ -1310,10 +1348,16 @@
     // Pantalla de TV
     if (!canales.length) { abrirAjustes(); return; }
     if (k === 'ok' || k === 'izquierda') abrirGuia();
-    else if (k === 'arriba' || k === 'canal+') reproducir(actual < 0 ? 0 : (actual + 1) % canales.length);
-    else if (k === 'abajo' || k === 'canal-') reproducir(actual <= 0 ? canales.length - 1 : actual - 1);
+    else if (k === 'arriba' || k === 'canal+') zapear(1);
+    else if (k === 'abajo' || k === 'canal-') zapear(-1);
     else if (k === 'atras') { if (anterior >= 0) reproducir(anterior); else abrirGuia(); }
     else if (k === 'derecha') mostrarBarra();
+    else if ((k === 'play' || k === 'playpausa') && actual >= 0 && canales[actual].sid && hayHlsJs) {
+      // Probar el canal con el otro reproductor (se recuerda si va bien).
+      var otra = viaActual === 'hls' ? 'ts' : 'hls';
+      reproducir(actual, false, otra);
+      avisarBreve(otra === 'ts' ? 'Reproductor de la tele' : 'Reproductor de la app');
+    }
   }, true);
 
   document.addEventListener('click', function () { try { window.focus(); } catch (e) {} }, false);
@@ -1338,7 +1382,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261130-1730';
+  var VERSION = '20261130-1737';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

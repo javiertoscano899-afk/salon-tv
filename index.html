@@ -27,12 +27,13 @@
   #reloj { float: right; height: 64px; line-height: 64px; font-size: 24px; color: #dfe4ec; }
 
   /* ---------- Barra de canal ---------- */
-  #barra { position: absolute; left: 0; right: 0; bottom: 0; height: 230px; padding: 76px 70px 0;
+  #barra { position: absolute; left: 0; right: 0; bottom: 0; height: 240px; padding: 70px 70px 0;
            background: linear-gradient(to top, rgba(7,9,13,0.97) 45%, rgba(7,9,13,0)); }
   #barraLogo { float: left; width: 150px; height: 100px; margin-right: 24px; background: rgba(255,255,255,0.07); border-radius: 12px; text-align: center; overflow: hidden; }
   #barraLogo img { max-width: 130px; max-height: 84px; margin-top: 8px; }
   #barraNum { float: left; font-size: 50px; font-weight: bold; color: #f5b942; margin-right: 22px; line-height: 100px; }
   #barraTexto { overflow: hidden; }
+  #barraLista { font-size: 17px; color: #f5b942; margin-bottom: 2px; white-space: nowrap; overflow: hidden; }
   #barraNombre { font-size: 32px; font-weight: bold; white-space: nowrap; overflow: hidden; }
   #barraAhora { font-size: 23px; margin-top: 8px; white-space: nowrap; overflow: hidden; }
   #barraProg { height: 6px; margin-top: 10px; width: 620px; background: rgba(255,255,255,0.15); border-radius: 3px; }
@@ -196,7 +197,7 @@
 <div id="barra" class="oculto">
   <div id="barraHora"></div>
   <div id="barraLogo"></div><div id="barraNum"></div>
-  <div id="barraTexto"><div id="barraNombre"></div><div id="barraAhora"></div><div id="barraProg"><div></div></div><div id="barraDespues"></div></div>
+  <div id="barraTexto"><div id="barraLista"></div><div id="barraNombre"></div><div id="barraAhora"></div><div id="barraProg"><div></div></div><div id="barraDespues"></div></div>
 </div>
 
 <div id="guia" class="oculto">
@@ -257,6 +258,6 @@
 </div>
 
 <script src="hls.min.js"></script>
-<script src="salon.js?v=20261130-1730"></script>
+<script src="salon.js?v=20261130-1737"></script>
 </body>
 </html>
