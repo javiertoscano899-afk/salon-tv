@@ -39,7 +39,7 @@
         var ini = parseInt(x[i].start_timestamp, 10) * 1000, fin = parseInt(x[i].stop_timestamp, 10) * 1000;
         if (ini && fin > ini) l.push({ ini: ini, fin: fin, titulo: b64(x[i].title), desc: b64(x[i].description) });
       }
-      l.sort(function (a, b) { return a.ini - b.ini; });
+      l = limpiarEpg(l);
       epgLargo[c.sid] = { t: ahora(), l: l };
       if (pantalla === 'parrilla') pintarParrilla();
       siguienteEpgLargo();

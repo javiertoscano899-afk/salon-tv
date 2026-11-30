@@ -193,6 +193,22 @@
 
   // ================================================================ parrilla en el móvil
   var PXM = 4, epgP = {}, colaP = [], actP = 0, obsP = null, progsM = [];   // 4 px por minuto
+  // (igual que en la tele) La programación del proveedor a veces se pisa (1:00–2:00 y 1:30–2:30 en el mismo canal).
+  // Regla: cada programa dura hasta que empieza el siguiente; el mismo programa repetido seguido se une;
+  // lo que queda con menos de 2 min (duplicados recortados) se descarta.
+  function limpiarEpg(l) {
+    var o = l.filter(function (p) { return p.fin > p.ini; }).sort(function (a, b) { return a.ini - b.ini || b.fin - a.fin; }), r = [];
+    for (var i = 0; i < o.length; i++) {
+      var p = o[i], prev = r[r.length - 1];
+      if (prev && p.ini < prev.fin) {
+        if (String(p.titulo).toLowerCase() === String(prev.titulo).toLowerCase()) { prev.fin = Math.max(prev.fin, p.fin); continue; }
+        prev.fin = p.ini;
+        if (prev.fin - prev.ini < 2 * 60000) r.pop();
+      }
+      r.push({ ini: p.ini, fin: p.fin, titulo: p.titulo, desc: p.desc });
+    }
+    return r;
+  }
   function treinta(t) { return Math.floor(t / 1800000) * 1800000; }
   function pintarParrillaM(lista) {
     var P = $('dParrilla'), t0 = treinta(Date.now()) - 1800000, horas = 14, ancho = horas * 60 * PXM, h = '<div class="gTiempo" style="width:' + (ancho + 78) + 'px">';
@@ -219,7 +235,7 @@
     if (actP >= 4 || !colaP.length || !cuenta) return;
     var fila = colaP.shift(), s = fila.getAttribute('data-s'); actP++;
     api('get_short_epg&stream_id=' + encodeURIComponent(s) + '&limit=40', function (d) {
-      actP--; var l = ((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: b64(x.title), desc: b64(x.description) }; });
+      actP--; var l = limpiarEpg(((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: b64(x.title), desc: b64(x.description) }; }));
       epgP[s] = { t: Date.now(), l: l }; if (document.body.contains(fila)) pintarFilaP(fila, l); sigP();
     }, function () { actP--; sigP(); }, 2);
   }
@@ -381,9 +397,10 @@
   function siguienteEpg() {
     if (activas >= 4 || !colaEpg.length || !cuenta) return;
     var fila = colaEpg.shift(), s = fila.getAttribute('data-s'); activas++;
-    api('get_short_epg&stream_id=' + encodeURIComponent(s) + '&limit=2', function (d) {
-      activas--; var l = (d && d.epg_listings) || [], p = null, ahora = Date.now();
-      for (var i = 0; i < l.length; i++) { var ini = l[i].start_timestamp * 1000, fin = l[i].stop_timestamp * 1000; if (fin > ahora && ini <= ahora + 60000) { p = { ini: ini, fin: fin, titulo: b64(l[i].title) }; break; } }
+    api('get_short_epg&stream_id=' + encodeURIComponent(s) + '&limit=4', function (d) {
+      activas--; var p = null, ahora = Date.now();
+      var l = limpiarEpg(((d && d.epg_listings) || []).map(function (x) { return { ini: x.start_timestamp * 1000, fin: x.stop_timestamp * 1000, titulo: b64(x.title) }; }));
+      for (var i = 0; i < l.length; i++) { if (l[i].fin > ahora && l[i].ini <= ahora + 60000) { p = l[i]; break; } }
       epg[s] = { t: Date.now(), p: p }; if (document.body.contains(fila)) pintarEpg(fila, p); siguienteEpg();
     }, function () { activas--; siguienteEpg(); }, 2);
   }

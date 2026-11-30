@@ -216,9 +216,26 @@
         var ini = parseInt(x[i].start_timestamp, 10) * 1000, fin = parseInt(x[i].stop_timestamp, 10) * 1000;
         if (ini && fin) l.push({ ini: ini, fin: fin, titulo: b64(x[i].title), desc: b64(x[i].description) });
       }
+      l = limpiarEpg(l);
       epgMemo[c.sid] = { t: ahora(), l: l };
       cb(vigentes(l));
     }, function () { cb(null); });
+  }
+  // La programación del proveedor a veces se pisa (1:00–2:00 y 1:30–2:30 en el mismo canal).
+  // Regla: cada programa dura hasta que empieza el siguiente; el mismo programa repetido seguido se une;
+  // lo que queda con menos de 2 min (duplicados recortados) se descarta.
+  function limpiarEpg(l) {
+    var o = l.filter(function (p) { return p.fin > p.ini; }).sort(function (a, b) { return a.ini - b.ini || b.fin - a.fin; }), r = [];
+    for (var i = 0; i < o.length; i++) {
+      var p = o[i], prev = r[r.length - 1];
+      if (prev && p.ini < prev.fin) {
+        if (String(p.titulo).toLowerCase() === String(prev.titulo).toLowerCase()) { prev.fin = Math.max(prev.fin, p.fin); continue; }
+        prev.fin = p.ini;
+        if (prev.fin - prev.ini < 2 * 60000) r.pop();
+      }
+      r.push({ ini: p.ini, fin: p.fin, titulo: p.titulo, desc: p.desc });
+    }
+    return r;
   }
   function vigentes(l) {
     var t = ahora(), r = [];
