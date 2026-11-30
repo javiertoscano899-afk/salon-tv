@@ -86,6 +86,12 @@
       pedirPermisoCuenta();
     } else if (m.t === 'ver' && m.tipo === 'canal' && typeof m.k === 'string') {
       verCanalDesdeMovil(m.k, m.cat);
+    } else if (m.t === 'ver' && m.tipo === 'peli' && m.id) {
+      verPeliDesdeMovil(m);
+    } else if (m.t === 'ver' && m.tipo === 'ep' && m.serie && m.ep) {
+      verEpisodioDesdeMovil(m);
+    } else if (m.t === 'progreso') {
+      enviarProgreso();
     } else if (m.t === 'fav' && typeof m.k === 'string' && buscarClave(m.k) >= 0) {
       if (favs[m.k]) delete favs[m.k]; else favs[m.k] = 1;
       almacen.guardar('favs', favs);
@@ -129,6 +135,49 @@
     ocultarTabs(); pantalla = 'tv';
     log('mando · canal elegido desde el móvil');
     reproducir(idx);
+  }
+
+  // ---- películas y episodios elegidos en el móvil
+  function volverDesde() { return pantalla === 'bib' ? 'bib' : (pantalla === 'serie' ? 'serie' : 'directo'); }
+  function prepararVerDesdeMovil() {
+    mostrar($('ajustes'), false); mostrar($('emparejar'), false);
+    if (pantalla === 'guia') cerrarGuia();
+  }
+  function verPeliDesdeMovil(m) {
+    var it = { nombre: String(m.nombre || 'Película'), tipo: 'peli', id: m.id, ext: String(m.ext || 'mp4'), k: 'm' + m.id, img: urlImg(m.img) };
+    if (!compatible(it)) { avisarBreve('Ese archivo (' + esc(it.ext.toUpperCase()) + ') no lo reproduce esta tele'); return; }
+    var volver = pantalla === 'peli' ? (vod ? vod.volver : 'directo') : volverDesde();
+    if (m.desdeInicio && progreso[it.k]) { delete progreso[it.k]; almacen.guardar('progreso', progreso); }
+    prepararVerDesdeMovil();
+    log('mando · película elegida desde el móvil');
+    verVod([it], 0, { volver: volver });
+  }
+  function verEpisodioDesdeMovil(m) {
+    var volver = pantalla === 'peli' ? (vod ? vod.volver : 'directo') : volverDesde();
+    pedir('get_series_info&series_id=' + encodeURIComponent(m.serie), function (d) {
+      var info = (d && d.info) || {}, eps = normalizarEpisodios(d && d.episodes), nombre = String(m.nombreSerie || info.name || ''), img = urlImg(m.img) || urlImg(info.cover);
+      for (var t in eps) for (var j = 0; j < eps[t].length; j++) if (String(eps[t][j].id) === String(m.ep)) {
+        var lista = eps[t].map(function (ep, x) {
+          var inf = ep.info || {};
+          return { nombre: ep.title || ('Episodio ' + (x + 1)), num: ep.episode_num || (x + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', k: 'e' + ep.id,
+                   serie: nombre, temp: t, sid: m.serie, img: img, cod: ((inf.video || {}).codec_name || '?') + '/' + ((inf.audio || {}).codec_name || '?') };
+        });
+        if (!compatible(lista[j])) { avisarBreve('Ese episodio no lo reproduce esta tele'); return; }
+        if (m.desdeInicio && progreso[lista[j].k]) { delete progreso[lista[j].k]; almacen.guardar('progreso', progreso); }
+        prepararVerDesdeMovil();
+        log('mando · episodio elegido desde el móvil');
+        verVod(lista, j, { volver: volver });
+        return;
+      }
+      avisarBreve('No encuentro ese episodio');
+    }, function () { avisarBreve('No se pudo cargar la serie'); });
+  }
+  // «Seguir viendo»: lo que hay a medias en la tele (viaja cifrado; nunca va al registro)
+  function enviarProgreso() {
+    var l = [];
+    for (var k in progreso) { var p = progreso[k]; l.push({ k: k, t: p.t, d: p.d, ts: p.ts, nombre: p.nombre, tipo: p.tipo, id: p.id, ext: p.ext, serie: p.serie || '', img: p.img || '', sid: p.sid || '' }); }
+    l.sort(function (a, b) { return b.ts - a.ts; });
+    enviarAlMovil({ t: 'progreso', l: l.slice(0, 40) });
   }
 
   // ---- datos de la cuenta para el móvil: doble permiso (en el móvil y aquí, con el mando)
@@ -187,6 +236,7 @@
     var ca = campoActivo(), cs = campoSeleccionado();
     if (ca) s.campo = { id: ca.id, etiqueta: ca.etiqueta, clave: ca.clave, valor: ca.el.value || '' };
     else if (cs) s.campoSel = { id: cs.id, etiqueta: cs.etiqueta };
+    s.prog = 0; for (var pk in progreso) s.prog = Math.max(s.prog, progreso[pk].ts || 0);   // marca de cambio de «Seguir viendo»
     if (pantalla === 'bib') s.menu = bib.modo === 'pelis' ? 'Películas' : 'Series';
     if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
     return s;

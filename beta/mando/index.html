@@ -48,7 +48,7 @@
   .cruz svg { width: 24px; height: 24px; fill: currentColor; }
   .cruz .ar { left: 72px; top: 0; } .cruz .ab { left: 72px; bottom: 0; } .cruz .iz { left: 0; top: 72px; } .cruz .de { right: 0; top: 72px; }
   .cruz .ok { left: 58px; top: 58px; width: 100px; height: 100px; background: linear-gradient(#ffc95c, #f0ab2c); color: #111; font-weight: 800; font-size: 21px; box-shadow: 0 6px 18px rgba(245,185,66,.22); }
-  .rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 18px; }
+  .rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 18px; }
   .b { height: 60px; border-radius: 16px; background: var(--caja); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 15px; font-weight: 700; }
   .b .ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .b b { font-size: 16px; }
@@ -74,6 +74,34 @@
   .tarjeta h3 { color: #fff; font-size: 18px; margin-bottom: 8px; }
   .boton { display: block; width: 100%; height: 50px; border-radius: 14px; background: var(--ac); color: #111; font-weight: 800; font-size: 16px; margin-top: 14px; }
   .boton.sec { background: var(--caja2); color: #fff; }
+
+  /* Portadas */
+  .rejP { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; padding: 0 14px; }
+  .pos { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; background: var(--caja2) center/cover no-repeat; overflow: hidden; }
+  .pos .alt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: 12px; color: var(--gris); }
+  .pos .nota { position: absolute; left: 5px; top: 5px; background: var(--ac); color: #111; font-size: 10.5px; font-weight: 800; border-radius: 5px; padding: 1px 5px; }
+  .pos .mal { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(140,20,20,.9); font-size: 10px; text-align: center; padding: 3px; font-weight: 700; }
+  .pos .pr { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 4px; background: rgba(0,0,0,.6); border-radius: 2px; } .pos .pr i { display: block; height: 100%; background: var(--ac); border-radius: 2px; }
+  .ptit { font-size: 12px; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9d0db; }
+  .psub { font-size: 10.5px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Ficha */
+  #ficha { position: fixed; inset: 0; background: var(--fondo); z-index: 7; overflow-y: auto; display: none; padding-bottom: 40px; }
+  #ficha.si { display: block; }
+  #fFondo { position: absolute; left: 0; right: 0; top: 0; height: 300px; background: center/cover no-repeat; opacity: .45; }
+  #fFondo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(7,9,13,.2), var(--fondo)); }
+  #fCerrar { position: fixed; left: 12px; top: calc(env(safe-area-inset-top) + 10px); width: 42px; height: 42px; border-radius: 50%; background: rgba(20,26,38,.85); font-size: 28px; line-height: 1; z-index: 8; }
+  #fCont { position: relative; padding: calc(env(safe-area-inset-top) + 70px) 18px 0; }
+  .fcab { display: flex; gap: 14px; align-items: flex-end; }
+  .fcab .pos { width: 110px; flex: none; }
+  .fcab h2 { font-size: 21px; line-height: 1.2; }
+  .fmeta { font-size: 12.5px; color: #c0c7d2; margin-top: 6px; line-height: 1.5; }
+  .fmeta .nota { background: var(--ac); color: #111; font-weight: 800; border-radius: 5px; padding: 1px 6px; margin-right: 4px; }
+  .fplot { font-size: 14px; line-height: 1.55; color: #aab2c0; margin-top: 16px; }
+  .ep { display: flex; gap: 12px; align-items: center; padding: 10px; margin: 0 -6px 4px; border-radius: 14px; }
+  .ep .mini { width: 112px; height: 63px; border-radius: 9px; background: var(--caja2) center/cover no-repeat; flex: none; position: relative; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #4a5263; }
+  .ep .mini .pr { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0,0,0,.6); } .ep .mini .pr i { display: block; height: 100%; background: var(--ac); }
+  .ep .t1 { font-size: 14.5px; font-weight: 700; } .ep .t2 { font-size: 12px; color: var(--gris); margin-top: 3px; }
+  .ep:active { background: var(--caja); }
 
   /* Barra flotante (lo que se ve) */
   #mini { position: fixed; left: 10px; right: 10px; bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 8px); height: 62px; background: #1a2130; border-radius: 16px;
@@ -161,8 +189,8 @@
 </section>
 
 <!-- ===================== PELÍCULAS / SERIES / BUSCAR (próximos pasos) ===================== -->
-<section class="vista" id="vPelis"><div class="tarjeta"><h3>Películas</h3>Muy pronto: portadas, «Seguir viendo» y tocar para verla en la tele.</div></section>
-<section class="vista" id="vSeries"><div class="tarjeta"><h3>Series</h3>Muy pronto: fichas, temporadas y episodios desde el móvil.</div></section>
+<section class="vista" id="vPelis"><div class="chips" id="pCats"></div><div id="pLista"></div></section>
+<section class="vista" id="vSeries"><div class="chips" id="sCats"></div><div id="sLista"></div></section>
 <section class="vista" id="vBuscar"><div class="tarjeta"><h3>Buscar</h3>Llegará en la Fase 2: películas, series y canales a la vez, escribiendo o por voz.</div></section>
 
 <!-- Barra flotante con lo que se ve en la tele -->
@@ -192,6 +220,9 @@
   <div class="caja"><input id="texto" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="ver" aria-label="Ver contraseña">👁</button></div>
   <div class="acciones"><button id="cerrarHoja">Cerrar</button><button class="hecho" id="hecho">Hecho ✓</button></div>
 </div>
+
+<!-- Ficha de película / serie -->
+<div id="ficha"><div id="fFondo"></div><button id="fCerrar" aria-label="Volver">‹</button><div id="fCont"></div></div>
 
 <div id="aviso"></div>
 

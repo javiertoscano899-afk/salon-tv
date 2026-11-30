@@ -28,6 +28,8 @@
     var bs = document.querySelectorAll('nav button'); for (var j = 0; j < bs.length; j++) bs[j].className = bs[j].getAttribute('data-v') === v ? 'on' : '';
     guardar(GUARDA.vista, v);
     if (v === 'vDirecto') abrirDirecto();
+    if (v === 'vPelis') abrirBibM('pelis');
+    if (v === 'vSeries') abrirBibM('series');
     pintarMini(); window.scrollTo(0, 0);
   }
   var navs = document.querySelectorAll('nav button');
@@ -68,12 +70,14 @@
   function recibir(msg) {
     if (msg.t === 'estado') recibirEstado(msg);
     else if (msg.t === 'cuenta') recibirCuenta(msg);
+    else if (msg.t === 'progreso') { progresoTele = msg.l || []; if (vistaActual === 'vPelis') pintarBibM('pelis'); if (vistaActual === 'vSeries') pintarBibM('series'); if (fichaAbierta) fichaAbierta(); }
     else if (msg.t === 'cuenta_no') { esperandoCuenta = false; pintarDirecto(); aviso(msg.motivo === 'rechazado' ? 'En la tele se ha elegido «No»' : 'La tele no tiene cuenta configurada'); }
   }
 
   // ================================================================ lo que se ve en la tele
   var est = null, recibido = 0;
-  function recibirEstado(s) { est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado a la tele'); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
+  var progresoTele = [], marcaProg = -1;
+  function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); } est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado a la tele'); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
   function datosAhora() {
     if (!est) return null;
     var r = { sup: '', tit: '', sub: '', img: '', txtImg: '', portada: false, pct: -1 };
@@ -189,6 +193,7 @@
 
   // ---- consultas al servidor IPTV (por categoría y con reintentos: el servidor da permisos CORS a ratos)
   function api(accion, ok, ko, intentos) {
+    if (demo) { setTimeout(function () { ok(datosDemo(accion)); }, 10); return; }
     intentos = intentos || 4;
     var x = new XMLHttpRequest();
     x.open('GET', cuenta.s + '/player_api.php?username=' + encodeURIComponent(cuenta.u) + '&password=' + encodeURIComponent(cuenta.p) + (accion ? '&action=' + accion : ''), true);
@@ -229,6 +234,7 @@
     var L = $('dLista'), C = $('dCats');
     if (!cuenta) {
       C.innerHTML = '';
+      L.innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); return;
       L.innerHTML = '<div class="tarjeta"><h3>Ver la guía en el móvil</h3>Para enseñarte aquí los canales, la programación, las películas y las series, este móvil necesita los datos de tu cuenta IPTV.<br><br>' +
         '• Viajan <b>cifrados</b> desde la tele y solo se guardan <b>en este móvil</b>.<br>• La tele te preguntará si lo permites (responde con el mando).<br>• Puedes borrarlos cuando quieras.' +
         (esperandoCuenta ? '<button class="boton sec" disabled>Esperando a que aceptes en la tele…</button>' : '<button class="boton" id="btPedir">Permitir y pedir a la tele</button>') + '</div>';
@@ -302,6 +308,202 @@
     }, function () { activas--; siguienteEpg(); }, 2);
   }
 
+  function tarjetaCuenta() {
+    return '<div class="tarjeta"><h3>Ver la guía en el móvil</h3>Para enseñarte aquí los canales, la programación, las películas y las series, este móvil necesita los datos de tu cuenta IPTV.<br><br>' +
+      '• Viajan <b>cifrados</b> desde la tele y solo se guardan <b>en este móvil</b>.<br>• La tele te preguntará si lo permites (responde con el mando).<br>• Puedes borrarlos cuando quieras.' +
+      (esperandoCuenta ? '<button class="boton sec" disabled>Esperando a que aceptes en la tele…</button>' : '<button class="boton btPedir">Permitir y pedir a la tele</button>') + '</div>';
+  }
+  function activarTarjetaCuenta() { var b = document.querySelectorAll('.btPedir'); for (var i = 0; i < b.length; i++) b[i].addEventListener('click', function () { pedirCuenta(); vibrar(); pintarBibM('pelis'); pintarBibM('series'); }); }
+
+  // ================================================================ películas y series
+  var COMPATIBLES = { mkv: 1, mp4: 1, m4v: 1, mov: 1, ts: 1, webm: 1 };
+  function compatible(ext) { return !ext || !!COMPATIBLES[String(ext).toLowerCase()]; }
+  function anio(t) { var x = /(\d{4})/.exec(String(t || '')); return x ? x[1] : ''; }
+  var B = { pelis: { cats: null, sel: leer('elterron.pcat', '*seguir'), listas: {}, cargando: false },
+            series: { cats: null, sel: leer('elterron.scat', '*seguir'), listas: {}, cargando: false } };
+  function nodos(modo) { return modo === 'pelis' ? { C: $('pCats'), L: $('pLista') } : { C: $('sCats'), L: $('sLista') }; }
+  function abrirBibM(modo) {
+    var b = B[modo];
+    if (cuenta && !b.cats && !b.cargando) {
+      b.cargando = true;
+      api(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
+        b.cargando = false; b.cats = (lc || []).map(function (c) { return { id: String(c.category_id), nombre: c.category_name }; }); pintarBibM(modo);
+      }, function () { b.cargando = false; aviso('No se pudieron cargar las categorías'); pintarBibM(modo); });
+    }
+    pintarBibM(modo);
+  }
+  function itemsSeguir(modo) {
+    return progresoTele.filter(function (p) { return (modo === 'pelis') === (p.tipo === 'peli'); }).map(function (p) {
+      return { tipo: p.tipo, id: p.id, ext: p.ext, nombre: p.nombre, img: urlImg(p.img), serie: p.serie, sid: p.sid, k: p.k, t: p.t, d: p.d };
+    });
+  }
+  function pintarBibM(modo) {
+    var b = B[modo], n = nodos(modo);
+    if (!cuenta) { n.C.innerHTML = ''; n.L.innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); return; }
+    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }].concat(b.cats || []), h = '';
+    for (var i = 0; i < cs.length; i++) h += '<button class="chip' + (cs[i].id === b.sel ? ' on' : '') + '" data-c="' + esc(cs[i].id) + '">' + esc(cs[i].nombre) + '</button>';
+    n.C.innerHTML = h;
+    var items;
+    if (b.sel === '*seguir') items = itemsSeguir(modo);
+    else if (b.listas[b.sel]) items = b.listas[b.sel];
+    else { n.L.innerHTML = '<div class="vacio">Cargando…</div>'; cargarLista(modo, b.sel); return; }
+    if (!items.length) { n.L.innerHTML = '<div class="vacio">' + (b.sel === '*seguir' ? 'Aquí aparecerá lo que dejes a medias en la tele.' : (b.cats ? 'Categoría vacía' : 'Cargando…')) + '</div>'; return; }
+    var prog = {}; for (var p = 0; p < progresoTele.length; p++) prog[progresoTele[p].k] = progresoTele[p];
+    h = '<div class="rejP">';
+    for (var j = 0; j < items.length; j++) {
+      var it = items[j], pr = prog[it.k], ok = it.tipo === 'serie' || compatible(it.ext);
+      h += '<div class="it" data-i="' + j + '"><div class="pos" data-img="' + esc(it.img) + '"><div class="alt">' + esc(it.serie || it.nombre) + '</div>' +
+           (it.nota ? '<div class="nota">★ ' + it.nota.toFixed(1) + '</div>' : '') +
+           (pr && pr.d ? '<div class="pr"><i style="width:' + Math.round(100 * pr.t / pr.d) + '%"></i></div>' : '') +
+           (ok ? '' : '<div class="mal">No compatible</div>') + '</div>' +
+           '<div class="ptit">' + esc(it.serie || it.nombre) + '</div>' + (it.serie ? '<div class="psub">' + esc(it.nombre) + '</div>' : '') + '</div>';
+    }
+    n.L.innerHTML = h + '</div>';
+    n.L._items = items;
+    imagenesPerezosas(n.L);
+  }
+  function cargarLista(modo, cat) {
+    var b = B[modo];
+    api((modo === 'pelis' ? 'get_vod_streams' : 'get_series') + '&category_id=' + encodeURIComponent(cat), function (l) {
+      b.listas[cat] = (l || []).map(function (x) {
+        return modo === 'pelis'
+          ? { tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', nombre: x.name || '?', img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, k: 'm' + x.stream_id }
+          : { tipo: 'serie', id: x.series_id, nombre: x.name || '?', img: urlImg(x.cover), fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, plot: x.plot || '', genero: x.genre || '', anio: anio(x.releaseDate), k: 's' + x.series_id };
+      });
+      if (b.sel === cat) pintarBibM(modo);
+    }, function () { aviso('No se pudo cargar la categoría'); });
+  }
+  var obsImg = null;
+  function imagenesPerezosas(raiz) {
+    var ps = raiz.querySelectorAll('[data-img]');
+    var poner = function (el) { var u = el.getAttribute('data-img'); if (u) { var im = new Image(); im.onload = function () { el.style.backgroundImage = 'url("' + u.replace(/"/g, '') + '")'; var a = el.querySelector('.alt'); if (a) a.style.display = 'none'; }; im.src = u; } el.removeAttribute('data-img'); };
+    if (!window.IntersectionObserver) { for (var i = 0; i < ps.length; i++) poner(ps[i]); return; }
+    if (!obsImg) obsImg = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { obsImg.unobserve(e.target); poner(e.target); } }); }, { rootMargin: '300px' });
+    for (var j = 0; j < ps.length; j++) obsImg.observe(ps[j]);
+  }
+  ['pelis', 'series'].forEach(function (modo) {
+    var n = nodos(modo);
+    n.C.addEventListener('click', function (e) { var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
+    n.L.addEventListener('click', function (e) { var c = e.target.closest('.it'); if (!c || !n.L._items) return; var it = n.L._items[+c.getAttribute('data-i')]; vibrar();
+      if (it.tipo === 'serie') abrirFichaSerie(it); else if (it.tipo === 'ep') abrirFichaSerie({ id: it.sid, nombre: it.serie, img: it.img }, it.k); else abrirFichaPeli(it); });
+  });
+
+  // ---- fichas
+  var fichaAbierta = null;
+  function cerrarFicha() { $('ficha').className = ''; fichaAbierta = null; }
+  $('fCerrar').addEventListener('click', function () { cerrarFicha(); vibrar(); });
+  function mostrarFicha(fondo, html) { $('fFondo').style.backgroundImage = fondo ? 'url("' + fondo.replace(/"/g, '') + '")' : ''; $('fCont').innerHTML = html; $('ficha').className = 'si'; $('ficha').scrollTop = 0; imagenesPerezosas($('fCont')); }
+  function progresoDe(k) { for (var i = 0; i < progresoTele.length; i++) if (progresoTele[i].k === k) return progresoTele[i]; return null; }
+  function botonesVer(ok, pr) {
+    if (!ok) return '<button class="boton sec" disabled>Esta tele no reproduce este formato</button>';
+    return pr ? '<button class="boton" data-ver="seguir">▶ Continuar en la tele · ' + hhmm(pr.t) + '</button><button class="boton sec" data-ver="inicio">Desde el principio</button>'
+              : '<button class="boton" data-ver="seguir">▶ Ver en la tele</button>';
+  }
+  function abrirFichaPeli(it) {
+    var pintar = function (inf) {
+      inf = inf || {};
+      var pr = progresoDe(it.k), meta = [];
+      if (it.nota) meta.push('<span class="nota">★ ' + it.nota.toFixed(1) + '</span>');
+      if (anio(inf.releasedate)) meta.push(anio(inf.releasedate));
+      var d = /(\d+):(\d+):/.exec(inf.duration || ''); if (d) meta.push((+d[1] ? +d[1] + ' h ' : '') + (+d[2]) + ' min');
+      if (inf.genre) meta.push(esc(inf.genre));
+      if (pr) meta.push('<span class="ac">Vas por ' + hhmm(pr.t) + ' de ' + hhmm(pr.d) + '</span>');
+      mostrarFicha(urlImg(inf.backdrop_path) || it.img,
+        '<div class="fcab"><div class="pos" data-img="' + esc(it.img) + '"><div class="alt"></div></div><div><h2>' + esc(it.nombre) + '</h2><div class="fmeta">' + meta.join(' · ') + '</div></div></div>' +
+        botonesVer(compatible(it.ext), pr) + '<div class="fplot">' + esc(inf.plot || inf.description || '') + '</div>');
+      $('fCont').onclick = function (e) { var b = e.target.closest('[data-ver]'); if (!b) return;
+        enviar({ t: 'ver', tipo: 'peli', id: it.id, ext: it.ext, nombre: it.nombre, img: it.img, desdeInicio: b.getAttribute('data-ver') === 'inicio' });
+        aviso('Poniendo la película en la tele…'); cerrarFicha(); vibrar(); };
+    };
+    fichaAbierta = function () { pintar(it._inf); };
+    pintar(null);
+    if (!it._inf) api('get_vod_info&vod_id=' + encodeURIComponent(it.id), function (d) { it._inf = (d && d.info) || {}; if (fichaAbierta) pintar(it._inf); }, null, 2);
+  }
+  var memoSerie = {};
+  function abrirFichaSerie(it, irA) {
+    var temp = null;
+    var pintar = function () {
+      var d = memoSerie[it.id];
+      var info = d ? d.info : {}, temps = d ? d.temps : [], meta = [];
+      var nota = parseFloat(info.rating) || it.nota; if (nota) meta.push('<span class="nota">★ ' + nota.toFixed(1) + '</span>');
+      var a = anio(info.releaseDate) || it.anio; if (a) meta.push(a);
+      if (temps.length) meta.push(temps.length + (temps.length === 1 ? ' temporada' : ' temporadas'));
+      if (info.genre || it.genero) meta.push(esc(info.genre || it.genero));
+      if (temp === null && temps.length) { temp = 0; for (var x = 0; x < temps.length; x++) for (var y = 0; y < temps[x].eps.length; y++) if (temps[x].eps[y].k === irA || (!irA && progresoDe(temps[x].eps[y].k))) temp = x; }
+      var h = '<div class="fcab"><div class="pos" data-img="' + esc(urlImg(info.cover) || it.img) + '"><div class="alt"></div></div><div><h2>' + esc(it.nombre || info.name) + '</h2><div class="fmeta">' + meta.join(' · ') + '</div></div></div>' +
+              '<div class="fplot">' + esc(info.plot || it.plot || '') + '</div>';
+      if (!d) h += '<div class="vacio">Cargando temporadas…</div>';
+      else {
+        h += '<div class="chips" style="padding:16px 0 10px;margin:0">';
+        for (var i = 0; i < temps.length; i++) h += '<button class="chip' + (i === temp ? ' on' : '') + '" data-t="' + i + '">Temporada ' + esc(temps[i].num) + '</button>';
+        h += '</div>';
+        var eps = temps[temp] ? temps[temp].eps : [];
+        for (var j = 0; j < eps.length; j++) {
+          var e = eps[j], pr = progresoDe(e.k), ok = compatible(e.ext);
+          h += '<div class="ep" data-e="' + j + '"><div class="mini" data-img="' + esc(e.mini) + '">' + esc(e.num) + (pr && pr.d ? '<div class="pr"><i style="width:' + Math.round(100 * pr.t / pr.d) + '%"></i></div>' : '') + '</div>' +
+               '<div style="min-width:0"><div class="t1">' + esc(e.num) + '. ' + esc(e.nombre) + '</div><div class="t2">' + (e.dur || '') + (pr ? ' · <span class="ac">Vas por ' + hhmm(pr.t) + '</span>' : '') + (ok ? '' : ' · <span style="color:#ff8a80">no compatible</span>') + '</div></div></div>';
+        }
+      }
+      mostrarFicha(urlImg(info.backdrop_path) || it.fondo || it.img, h);
+      $('fCont').onclick = function (ev) {
+        var t = ev.target.closest('[data-t]'); if (t) { temp = +t.getAttribute('data-t'); pintar(); vibrar(); return; }
+        var en = ev.target.closest('[data-e]'); if (!en || !d) return;
+        var ep = d.temps[temp].eps[+en.getAttribute('data-e')];
+        if (!compatible(ep.ext)) { aviso('Esta tele no reproduce ese formato'); return; }
+        enviar({ t: 'ver', tipo: 'ep', serie: it.id, ep: ep.id, nombreSerie: it.nombre || info.name, img: urlImg(info.cover) || it.img });
+        aviso('Poniendo el episodio en la tele…'); cerrarFicha(); vibrar();
+      };
+    };
+    fichaAbierta = pintar;
+    pintar();
+    if (!memoSerie[it.id]) api('get_series_info&series_id=' + encodeURIComponent(it.id), function (d) {
+      var eps = normalizarEpisodios(d && d.episodes), nums = [];
+      for (var k in eps) nums.push(k);
+      nums.sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
+      memoSerie[it.id] = { info: (d && d.info) || {}, temps: nums.map(function (n) { return { num: n, eps: eps[n].map(function (e, x) {
+        var inf = e.info || {}, dur = inf.duration_secs || inf.duration;
+        return { id: e.id, num: e.episode_num || (x + 1), nombre: e.title || ('Episodio ' + (x + 1)), ext: e.container_extension || 'mp4', k: 'e' + e.id,
+                 mini: urlImg(inf.movie_image), dur: typeof dur === 'number' ? hhmm(dur) : String(dur || '').replace(/^00:/, '') }; }) }; }) };
+      if (fichaAbierta === pintar) pintar();
+    }, function () { aviso('No se pudo cargar la serie'); }, 3);
+  }
+  // Mismo criterio que la tele para leer las temporadas (el servidor las manda de varias formas).
+  function esLista(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
+  function normalizarEpisodios(e) {
+    var r = {}, k, i;
+    function meter(ep, temp) {
+      if (!ep || typeof ep !== 'object') return;
+      if (esLista(ep)) { for (var j = 0; j < ep.length; j++) meter(ep[j], temp); return; }
+      if (ep.id === undefined && ep.episode_num === undefined) { for (var x in ep) meter(ep[x], temp); return; }
+      var t = String(temp || ep.season || 1); (r[t] = r[t] || []).push(ep);
+    }
+    function grupo(lista, porDefecto) {
+      var cuenta = {}, mejor = '', n = 0;
+      for (var j = 0; j < lista.length; j++) { var s = lista[j] && lista[j].season; if (s !== undefined && s !== null && s !== '') { cuenta[s] = (cuenta[s] || 0) + 1; if (cuenta[s] > n) { n = cuenta[s]; mejor = String(s); } } }
+      return mejor && !r[mejor] ? mejor : porDefecto;
+    }
+    if (esLista(e)) { var hay = false; for (i = 0; i < e.length; i++) if (esLista(e[i])) hay = true;
+      if (hay) { for (i = 0; i < e.length; i++) meter(e[i], esLista(e[i]) ? grupo(e[i], String(i + 1)) : ''); } else for (i = 0; i < e.length; i++) meter(e[i], ''); }
+    else if (e && typeof e === 'object') { for (k in e) meter(e[k], /^\d+$/.test(k) ? k : ''); }
+    for (k in r) r[k].sort(function (a, b) { return (parseInt(a.episode_num, 10) || 0) - (parseInt(b.episode_num, 10) || 0); });
+    return r;
+  }
+
+  // ---- datos inventados para el modo demostración (capturas de diseño)
+  function datosDemo(a) {
+    var tit = ['La última ola', 'Puerto de sombras', 'Atardecer rojo', 'El faro', 'Marea alta', 'Redes', 'Sal y arena', 'El pescador', 'Horizonte', 'Mar de fondo', 'La barca', 'Levante'];
+    var svg = function (t, c1, c2) { return 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs><rect width="200" height="300" fill="url(#g)"/></svg>'); };
+    var col = [['#e63946', '#457b9d'], ['#2a9d8f', '#264653'], ['#f4a261', '#e76f51'], ['#8338ec', '#3a86ff'], ['#06d6a0', '#118ab2'], ['#ffb703', '#fb8500']];
+    if (/^get_vod_categories/.test(a)) return [{ category_id: 1, category_name: 'Estrenos' }, { category_id: 2, category_name: 'Acción' }, { category_id: 3, category_name: 'Comedia' }, { category_id: 4, category_name: 'Drama' }];
+    if (/^get_series_categories/.test(a)) return [{ category_id: 5, category_name: 'Populares' }, { category_id: 6, category_name: 'Drama' }];
+    if (/^get_vod_streams/.test(a)) return tit.map(function (t, i) { return { name: t, stream_id: 500 + i, container_extension: i === 4 ? 'avi' : 'mkv', rating: (6 + i % 4) + '.' + i % 9, stream_icon: svg(t, col[i % 6][0], col[i % 6][1]) }; });
+    if (/^get_series&/.test(a)) return tit.slice(0, 9).map(function (t, i) { return { name: 'Serie ' + t, series_id: 800 + i, cover: svg(t, col[(i + 2) % 6][0], col[(i + 2) % 6][1]), rating: '7.' + i, releaseDate: '2023', genre: 'Drama' }; });
+    if (/^get_vod_info/.test(a)) return { info: { plot: 'Un pescador de El Terrón encuentra algo inesperado en sus redes y su vida cambia para siempre.', genre: 'Drama, Aventura', releasedate: '2024-06-14', duration: '01:48:00' } };
+    if (/^get_series_info/.test(a)) return { info: { name: 'Serie Atardecer rojo', plot: 'Una historia en un pequeño pueblo pesquero junto al mar.', genre: 'Drama', releaseDate: '2023', rating: '8.1' },
+      episodes: { '1': [1, 2, 3, 4, 5].map(function (n) { return { id: '9' + n, episode_num: n, title: 'Capítulo ' + n, container_extension: 'mkv', info: { duration_secs: 2700 } }; }), '2': [{ id: '921', episode_num: 1, title: 'Capítulo 1', container_extension: 'mkv' }] } };
+    return [];
+  }
+
   // ================================================================ arranque
   if (demo) {
     $('sinEmparejar').style.display = 'none';
@@ -316,10 +518,15 @@
       mando: { t: 'estado', pantalla: 'tv', favs: ['x101', 'x104'], vivo: { n: 2, k: 'x101', nombre: 'Deportes FHD', logo: '', lista: '★ Favoritos', prog: { titulo: 'Fútbol: Liga', ini: ahoraMs - 1500000, fin: ahoraMs + 2100000 } } },
       peli: { t: 'estado', pantalla: 'peli', favs: [], peli: { titulo: 'Película de ejemplo', sup: 'Película', img: '', d: 6480, t: 2400, pausa: false } },
       directo: null, sincuenta: null };
-    D.directo = D.mando;
+    D.directo = D.mando; D.pelis = D.mando; D.series = D.mando; D.ficha = D.mando; D.fichaserie = D.mando;
+    progresoTele = [{ k: 'm502', t: 2400, d: 6480, ts: 1, nombre: 'Atardecer rojo', tipo: 'peli', id: 502, ext: 'mkv', img: '' }];
     if (demo[1] === 'sincuenta') { cuenta = null; D.sincuenta = D.mando; }
     catSel = '*todos';
-    setTimeout(function () { recibirEstado(D[demo[1]] || D.mando); if (demo[1] === 'directo' || demo[1] === 'sincuenta') irVista('vDirecto'); }, 50);
+    setTimeout(function () { recibirEstado(D[demo[1]] || D.mando); if (demo[1] === 'directo' || demo[1] === 'sincuenta') irVista('vDirecto');
+      if (demo[1] === 'pelis' || demo[1] === 'ficha') { B.pelis.sel = '1'; irVista('vPelis'); }
+      if (demo[1] === 'series' || demo[1] === 'fichaserie') { B.series.sel = '5'; irVista('vSeries'); }
+      if (demo[1] === 'ficha') setTimeout(function () { abrirFichaPeli({ tipo: 'peli', id: 502, ext: 'mkv', nombre: 'Atardecer rojo', img: datosDemo('get_vod_streams')[2].stream_icon, nota: 7.2, k: 'm502' }); }, 100);
+      if (demo[1] === 'fichaserie') setTimeout(function () { abrirFichaSerie({ id: 802, nombre: 'Serie Atardecer rojo', img: datosDemo('get_series&')[2].cover }); }, 100); }, 50);
     return;
   }
   if (!enlace) { $('sinEmparejar').style.display = 'block'; $('vMando').className = 'vista'; document.querySelector('nav').style.display = 'none'; estado('', 'Sin emparejar'); return; }
