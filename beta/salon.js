@@ -494,7 +494,7 @@
   }
   function irATab(id) {
     log('pestaña · ' + id);
-    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false);
+    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false);
     if (id === 'directo') { reanudarVivo(); abrirGuia(); }
     else if (id === 'pelis' || id === 'series') abrirBib(id);
     else if (id === 'ajustes') abrirAjustes();
@@ -1460,8 +1460,60 @@
       enviarEstado(); pintarEmparejar();
     } else if (m.t === 'tecla' && TECLAS_MOVIL.test(m.k || '')) {
       procesarTecla(m.k);
+    } else if (m.t === 'accion') {
+      accionMovil(m.a);
+    } else if (m.t === 'canal' && /^\d{1,4}$/.test(m.v || '')) {
+      // Número de canal entero en un solo mensaje (si fueran sueltos podrían llegar desordenados).
+      if (pantalla === 'peli') salirVod();
+      if (pantalla !== 'tv' && pantalla !== 'guia') irATab('directo');
+      for (var i = 0; i < m.v.length; i++) procesarTecla('d' + m.v.charAt(i));
+    }
+    vigilarEstado();
+  }
+  // Órdenes que solo existen en el móvil (botones que el mando físico no tiene).
+  function accionMovil(a) {
+    log('mando · acción ' + a);
+    if (a === 'guia' || a === 'inicio') {
+      if (pantalla === 'peli') salirVod();
+      if (pantalla !== 'guia') irATab('directo');
+      if (a === 'inicio' && pantalla === 'guia') { tabs.foco = true; pintarTabs(); pintarGuia(); }
+    } else if (a === 'ajustes') {
+      if (pantalla === 'peli') salirVod();
+      irATab('ajustes');
+    } else if ((a === 'audio' || a === 'subs') && pantalla === 'peli') {
+      mostrarCtl(); abrirMenu(a);
+    } else if (a === 'anterior' && pantalla === 'tv' && anterior >= 0) {
+      reproducir(anterior);
+    } else if (a === 'via' && pantalla === 'tv') {
+      procesarTecla('play');
     }
   }
+
+  // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
+  function construirEstado() {
+    var s = { t: 'estado', pantalla: pantalla };
+    if ((pantalla === 'tv' || pantalla === 'guia') && actual >= 0 && canales[actual] && !vivoParado) {
+      var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
+      s.vivo = { n: c.n, nombre: c.nombre, logo: c.logo || '', lista: nombreZap() };
+      if (ep) s.vivo.prog = { titulo: ep[0].titulo, ini: ep[0].ini, fin: ep[0].fin };
+    }
+    if (pantalla === 'peli' && vod) {
+      var it = vod.it, d = video.duration > 0 && video.duration !== Infinity ? Math.floor(video.duration) : 0;
+      s.peli = { titulo: it.nombre, sup: it.tipo === 'ep' ? (it.serie + (it.temp ? ' · T' + it.temp + ' · E' + it.num : '')) : 'Película',
+                 img: it.img || '', d: d, t: Math.floor(video.currentTime || 0), pausa: !!video.paused, ep: it.tipo === 'ep' };
+    }
+    if (pantalla === 'bib') s.menu = bib.modo === 'pelis' ? 'Películas' : 'Series';
+    if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
+    return s;
+  }
+  var ultimoEstado = '', ultimoEnvio = 0;
+  // Se comprueba cada segundo mientras el móvil esté activo; solo se envía si algo cambia (o cada 10 s en una película, por el tiempo).
+  function vigilarEstado() {
+    if (!kEnlace || ahora() - movilVisto > 120000) return;
+    var s = construirEstado(), firma = JSON.stringify(s).replace(/"t":\d+,/, '');
+    if (firma !== ultimoEstado || (s.peli && ahora() - ultimoEnvio > 10000)) { ultimoEstado = firma; ultimoEnvio = ahora(); enviarAlMovil(s); }
+  }
+  setInterval(vigilarEstado, 1000);
   function enviarAlMovil(obj) {
     if (!kEnlace || !servidoresAbiertos()) return;
     obj.n = aHex(azar(8));
@@ -1469,7 +1521,7 @@
       for (var i = 0; i < conexiones.length; i++) if (conexiones[i] && conexiones[i].abierta) conexiones[i].m.publicar(tema('t'), c);
     });
   }
-  function enviarEstado() { enviarAlMovil({ t: 'estado', pantalla: pantalla }); }
+  function enviarEstado() { var s = construirEstado(); ultimoEstado = JSON.stringify(s).replace(/"t":\d+,/, ''); ultimoEnvio = ahora(); enviarAlMovil(s); }
 
   // ---- pantalla «Emparejar móvil»
   var emp = { sel: 0, confirmar: false };
@@ -1668,7 +1720,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261130-2238';
+  var VERSION = '20261130-2244';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

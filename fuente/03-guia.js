@@ -31,7 +31,7 @@
   }
   function irATab(id) {
     log('pestaña · ' + id);
-    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false);
+    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false);
     if (id === 'directo') { reanudarVivo(); abrirGuia(); }
     else if (id === 'pelis' || id === 'series') abrirBib(id);
     else if (id === 'ajustes') abrirAjustes();
