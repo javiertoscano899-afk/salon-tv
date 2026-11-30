@@ -148,6 +148,12 @@
   // ================================================================ lista de zapeo
   // ▲▼ viendo la tele recorren la lista desde la que se eligió el canal (favoritos, una categoría o todos).
   var zapCat = almacen.leer('zapcat', '*todos');
+  // Canales de una lista: '*todos', '*fav' o el id de una categoría.
+  function listaDe(id) {
+    var l = [];
+    for (var i = 0; i < canales.length; i++) { var c = canales[i]; if (id === '*todos' || (id === '*fav' && favs[c.k]) || c.cat === id) l.push(i); }
+    return l;
+  }
   function listaZap() {
     var l = [];
     for (var i = 0; i < canales.length; i++) {

@@ -448,6 +448,12 @@
   // ================================================================ lista de zapeo
   // ▲▼ viendo la tele recorren la lista desde la que se eligió el canal (favoritos, una categoría o todos).
   var zapCat = almacen.leer('zapcat', '*todos');
+  // Canales de una lista: '*todos', '*fav' o el id de una categoría.
+  function listaDe(id) {
+    var l = [];
+    for (var i = 0; i < canales.length; i++) { var c = canales[i]; if (id === '*todos' || (id === '*fav' && favs[c.k]) || c.cat === id) l.push(i); }
+    return l;
+  }
   function listaZap() {
     var l = [];
     for (var i = 0; i < canales.length; i++) {
@@ -687,8 +693,8 @@
   // ================================================================ parrilla
   // Filas: canales de la lista que se está viendo (favoritos, categoría o todos). Columnas: 2 h 30 min visibles.
   // Solo se pide la programación de las filas que se ven (3 a la vez) y se guarda 30 min.
-  var MIN = 60000, VENTANA = 150 * MIN, PX_MIN = 920 / 150, X0 = 300, FILAS_P = 7, ALTO_FILA = 58;
-  var par = { lista: [], fila: 0, ini: 0, t0: 0, selT: 0, cola: [], activas: 0 };
+  var MIN = 60000, VENTANA = 150 * MIN, PX_MIN = 920 / 150, X0 = 300, FILAS_P = 6, ALTO_FILA = 58;
+  var par = { lista: [], fila: 0, ini: 0, t0: 0, selT: 0, cola: [], activas: 0, zona: 'rejilla', cats: [], ci: 0 };
   var epgLargo = {};                                 // sid -> { t, l: [{ini, fin, titulo, desc}] }
   var avisos = almacen.leer('avisos', {});           // clave sid:ini -> { k, ini, fin, titulo, n, nombre }
   function treinta(t) { return Math.floor(t / (30 * MIN)) * 30 * MIN; }
@@ -696,7 +702,12 @@
     pantalla = 'parrilla';
     mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('buscar'), false);
     mostrar($('parrilla'), true); mostrarTabs('parrilla');
-    par.lista = listaZap();
+    // Listas para elegir arriba: favoritos, todos y las categorías. Se empieza en la que se estaba viendo.
+    par.cats = [{ id: '*fav', nombre: '★ Favoritos' }, { id: '*todos', nombre: 'Todos' }].concat(cats);
+    par.ci = 1; for (var q = 0; q < par.cats.length; q++) if (par.cats[q].id === zapCat) par.ci = q;
+    par.zona = 'rejilla';
+    par.lista = listaDe(par.cats[par.ci].id);
+    if (!par.lista.length) { par.ci = 1; par.lista = listaDe('*todos'); }
     par.fila = 0; for (var i = 0; i < par.lista.length; i++) if (par.lista[i] === actual) { par.fila = i; break; }
     par.ini = Math.max(0, par.fila - 2);
     par.t0 = treinta(ahora()) - (ahora() - treinta(ahora()) < 15 * MIN ? 30 * MIN : 0);
@@ -769,7 +780,20 @@
     var n = ahora();
     if (n >= t0 && n < t1) h += '<div id="pAhora" style="left:' + (X0 + (n - t0) / MIN * PX_MIN) + 'px"></div>';
     $('pRejilla').innerHTML = h;
+    pintarListasParrilla();
     pintarFichaParrilla();
+  }
+  function pintarListasParrilla() {
+    var h = '', ini = Math.max(0, Math.min(par.ci - 2, par.cats.length - 7));
+    for (var i = ini; i < Math.min(par.cats.length, ini + 8); i++) h += '<div class="chip' + (i === par.ci ? ' sel act' : '') + '">' + esc(par.cats[i].nombre) + '</div>';
+    $('pListas').innerHTML = h;
+    $('pListas').className = par.zona === 'listas' && !tabs.foco ? 'foco' : '';
+  }
+  function cambiarListaParrilla(d) {
+    var n = par.cats.length, i = par.ci;
+    for (var x = 0; x < n; x++) { i = (i + d + n) % n; if (listaDe(par.cats[i].id).length) break; }   // salta las listas vacías
+    par.ci = i; par.lista = listaDe(par.cats[i].id); par.fila = 0; par.ini = 0;
+    log('parrilla · lista cambiada · canales=' + par.lista.length);
   }
   function pintarFichaParrilla() {
     var c = canales[par.lista[par.fila]];
@@ -792,8 +816,15 @@
   function teclaParrilla(k) {
     if (tabs.foco) { if (teclaTabs(k) === 'bajar') pintarParrilla(); return; }
     var n = par.lista.length;
-    if (k === 'atras') { cerrarParrilla(); return; }
-    if (k === 'arriba') { if (par.fila === 0) { tabs.foco = true; pintarTabs(); } else par.fila--; }
+    if (k === 'atras') { if (par.zona === 'listas') { par.zona = 'rejilla'; pintarParrilla(); } else cerrarParrilla(); return; }
+    if (par.zona === 'listas') {
+      if (k === 'izquierda') cambiarListaParrilla(-1);
+      else if (k === 'derecha') cambiarListaParrilla(1);
+      else if (k === 'arriba') { tabs.foco = true; pintarTabs(); }
+      else if (k === 'abajo' || k === 'ok') par.zona = 'rejilla';
+      pintarParrilla(); return;
+    }
+    if (k === 'arriba') { if (par.fila === 0) par.zona = 'listas'; else par.fila--; }
     else if (k === 'abajo') { if (par.fila < n - 1) par.fila++; }
     else if (k === 'canal+') par.fila = Math.max(0, par.fila - FILAS_P);
     else if (k === 'canal-') par.fila = Math.min(n - 1, par.fila + FILAS_P);
@@ -803,6 +834,7 @@
       var c = canales[par.lista[par.fila]]; if (!c) return;
       var s = programaEn(c, par.selT), t = ahora();
       if (!s || (s.p.ini <= t && t < s.p.fin) || s.p.fin <= t) {      // en emisión (o sin datos): verlo
+        zapCat = par.cats[par.ci].id; almacen.guardar('zapcat', zapCat);   // ▲▼ zapearán por esta lista
         mostrar($('parrilla'), false); ocultarTabs(); pantalla = 'tv';
         log('parrilla · canal elegido'); reproducir(par.lista[par.fila]);
         return;
@@ -2385,7 +2417,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0035';
+  var VERSION = '20261201-0042';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

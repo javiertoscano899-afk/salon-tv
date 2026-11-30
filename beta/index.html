@@ -192,9 +192,10 @@
   .pfDesc { font-size: 17px; color: #aab2c0; margin-top: 6px; line-height: 22px; max-height: 22px; overflow: hidden; }
   .pfEstado { font-size: 16px; color: #8f98a8; margin-top: 6px; }
   .pfYa { color: #111; background: #7ee0a1; border-radius: 4px; padding: 1px 6px; font-weight: bold; font-size: 14px; }
-  #pRegla { position: absolute; left: 0; top: 196px; width: 1280px; height: 30px; }
+  #pListas { position: absolute; left: 40px; top: 196px; width: 1200px; height: 40px; white-space: nowrap; overflow: hidden; }
+  #pRegla { position: absolute; left: 0; top: 244px; width: 1280px; height: 30px; }
   .pHora { position: absolute; top: 0; font-size: 16px; color: #8f98a8; border-left: 2px solid #2a3242; padding-left: 6px; height: 26px; line-height: 26px; }
-  #pRejilla { position: absolute; left: 0; top: 230px; width: 1280px; height: 406px; overflow: hidden; }
+  #pRejilla { position: absolute; left: 0; top: 278px; width: 1280px; height: 348px; overflow: hidden; }
   .pCanal { position: absolute; left: 40px; width: 252px; height: 54px; border-radius: 10px; background: #10151f; padding: 5px 8px; overflow: hidden; }
   .pCanal.sel { background: #1d2433; }
   .pCanal.sonando .pNom { color: #7ee0a1; }
@@ -206,7 +207,7 @@
   .pProg.pasado { color: #5f6878; }
   .pProg.vacio { color: #5f6878; background: #0f131b; }
   .pProg.sel { background: #f5b942; color: #111; font-weight: bold; }
-  #pAhora { position: absolute; top: 0; width: 2px; height: 406px; background: #ff5d5d; }
+  #pAhora { position: absolute; top: 0; width: 2px; height: 348px; background: #ff5d5d; }
   #avisoProg { position: absolute; right: 60px; top: 80px; width: 460px; padding: 22px 26px; border-radius: 18px; background: rgba(13,16,23,0.97); border: 2px solid #f5b942; z-index: 25; }
   .apSup { font-size: 18px; color: #f5b942; font-weight: bold; } .apTit { font-size: 27px; font-weight: bold; margin-top: 6px; } .apCan { font-size: 18px; color: #aab2c0; margin-top: 6px; }
   .apAyuda { font-size: 17px; color: #8f98a8; margin-top: 14px; } .apAyuda b { color: #dfe4ec; }
@@ -307,9 +308,10 @@
 
 <div id="parrilla" class="oculto">
   <div id="pFicha"></div>
+  <div id="pListas"></div>
   <div id="pRegla"></div>
   <div id="pRejilla"></div>
-  <div class="ayuda"><b>◀ ▶</b> moverse por las horas · <b>▲▼</b> canales · <b>OK</b> ver (en emisión) o avisarme (más tarde) · <b>CH+ CH−</b> página · <b>ATRÁS</b> salir</div>
+  <div class="ayuda"><b>◀ ▶</b> horas · <b>▲▼</b> canales · <b>▲</b> arriba: cambiar de lista · <b>OK</b> ver (en emisión) o avisarme (más tarde) · <b>CH+ CH−</b> página · <b>ATRÁS</b> salir</div>
 </div>
 <div id="avisoProg" class="oculto"></div>
 
@@ -370,6 +372,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261201-0035"></script>
+<script src="salon.js?v=20261201-0042"></script>
 </body>
 </html>
