@@ -926,7 +926,7 @@
     var i = 0; for (var j = 0; j < ORDENES.length; j++) if (ORDENES[j].id === bib.orden) i = j;
     bib.orden = ORDENES[(i + 1) % ORDENES.length].id;
     ordenGuardado[bib.modo] = bib.orden; almacen.guardar('orden', ordenGuardado);
-    bib.cats[1].nombre = '⇅ ' + nombreOrden();
+    for (var q = 0; q < bib.cats.length; q++) if (bib.cats[q].id === '*orden') bib.cats[q].nombre = '⇅ ' + nombreOrden();
     bib.items = ordenar(bib.base || []); bib.sel = 0; bib.fIni = 0;
     bib.estado = bib.items.length ? '' : (bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más en esta categoría' : 'Categoría vacía');
     log('biblioteca orden · ' + bib.orden);
@@ -948,10 +948,10 @@
     pedir(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
       if (t !== bib.pedido) return;
       bib.orden = ordenGuardado[modo] || 'recientes';
-      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
+      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: modo === 'pelis' ? 'Todas' : 'Todas' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
       for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: limpiarNombre(lc[i].category_name) });
       log('biblioteca ' + modo + ' · categorías=' + (lc || []).length);
-      bib.ci = listaSeguir().length ? 0 : Math.min(2, bib.cats.length - 1);
+      bib.ci = listaSeguir().length ? 0 : 1;                       // sin nada a medias: «Todas»
       cargarItems();
     }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
   }
@@ -979,7 +979,26 @@
     if (cat && cat.id === '*orden') { pintarBib(); return; }      // sobre «⇅» se sigue viendo la categoría anterior
     bib.items = []; bib.base = []; bib.sel = 0; bib.fIni = 0;
     if (!cat) { pintarBib(); return; }
-    if (cat.id === '*seguir') { bib.items = listaSeguir(); bib.estado = bib.items.length ? '' : 'Aquí aparecerá lo que dejes a medias.'; pintarBib(); return; }
+    if (cat.id === '*seguir') { bib.base = listaSeguir(); bib.items = bib.base.slice(); bib.estado = bib.items.length ? '' : 'Aquí aparecerá lo que dejes a medias.'; pintarBib(); return; }
+    if (cat.id === '*todas') {
+      // Todo el catálogo: sale del índice del buscador (se descarga por categorías y se guarda 24 h).
+      bib.estado = 'Preparando el catálogo completo…'; pintarBib();
+      var tt = ++bib.pedido, tipo = bib.modo === 'pelis' ? 'peli' : 'serie';
+      var mirar = setInterval(function () { if (tt !== bib.pedido) { clearInterval(mirar); return; } if (indiceCarga && !bib.items.length) { bib.estado = 'Preparando el catálogo completo… ' + indiceCarga.hechas + ' de ' + (indiceCarga.total || '…'); pintarBib(); } }, 1000);
+      prepararIndice(function () {
+        clearInterval(mirar);
+        if (tt !== bib.pedido) return;
+        bib.base = (indice || []).filter(function (x) { return x.tipo === tipo; }).map(function (x) {
+          return tipo === 'peli' ? { nombre: x.nombre, tipo: 'peli', id: x.id, ext: x.ext, k: x.k, img: x.img, nota: x.nota, fecha: x.fecha, anio: x.anio }
+                                 : { nombre: x.nombre, tipo: 'serie', id: x.id, k: x.k, img: x.img, nota: x.nota, fecha: x.fecha, anio: x.anio };
+        });
+        bib.items = ordenar(bib.base);
+        bib.estado = bib.items.length ? '' : (bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más' : 'No se pudo cargar el catálogo');
+        log('biblioteca todas · ' + tipo + ' · ' + bib.base.length);
+        pintarBib();
+      });
+      return;
+    }
     bib.estado = 'Cargando…'; pintarBib();
     var t = ++bib.pedido;
     // Pequeña espera: si se pasa rápido por las categorías no se piden todas.
@@ -1321,9 +1340,9 @@
     var at = video.audioTracks;
     if (!vod.idiomaHecho && at && at.length > 0) {
       vod.idiomaHecho = true;
-      if (at.length > 1) for (var i = 0; i < at.length; i++) if (/^(es|spa)/i.test(at[i].language || '') || /espa/i.test(at[i].label || '')) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === i); break; }
       log('película lista · ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') + ' · pistas audio=' + at.length + ' · ' + (ahora() - tPedido) + ' ms');
     }
+    ponerEspanol();
     // Registro técnico de las pistas que la tele deja ver a la página (para saber si se pueden controlar los subtítulos).
     if (!vod.pistasLog && video.readyState >= 1 && d > 0) {
       vod.pistasLog = true;
@@ -1335,12 +1354,36 @@
     }
     if (visible($('ctl'))) pintarCtl();
   }
+  // Audio en español por defecto. La tele anuncia las pistas poco a poco (a veces primero solo el inglés):
+  // se sigue mirando mientras se reproduce hasta encontrar una en español, salvo que se haya elegido otra en el menú.
+  // Preferencia: castellano (España) > español sin especificar > latino.
+  function puntuacionEspanol(tr) {
+    var l = String(tr.language || '').toLowerCase(), e = String(tr.label || '').toLowerCase();
+    if (/latin|latam|lat\b|mexic|419/.test(l + ' ' + e)) return /^(es|spa|esp)/.test(l) || /espa|spanish/.test(e) ? 1 : 0;
+    if (/castell|es-es|spain|españa|cas\b/.test(l + ' ' + e) || l === 'cas') return 3;
+    if (/^(es|spa|esp)\b/.test(l) || /espa[nñ]ol|spanish|^es\b/.test(e)) return 2;
+    return 0;
+  }
+  function ponerEspanol() {
+    if (!vod || vod.audioElegido || vod.audioEs) return;
+    var at = video.audioTracks; if (!at || !at.length) return;
+    var mejor = -1, p = 0;
+    for (var i = 0; i < at.length; i++) { var q = puntuacionEspanol(at[i]); if (q > p) { p = q; mejor = i; } }
+    if (mejor < 0) return;
+    vod.audioEs = true;
+    if (!at[mejor].enabled) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === mejor); log('audio en español puesto · pista ' + (mejor + 1) + '/' + at.length); }
+  }
+  if (video.audioTracks && video.audioTracks.addEventListener) video.audioTracks.addEventListener('addtrack', function () { setTimeout(ponerEspanol, 0); }, false);
+
   // Subtítulos desactivados por defecto: se apagan todas las pistas (también las que la tele añada después)
   // hasta que se elija una en el menú «Subtítulos».
   function apagarSubs() {
     if (!vod || vod.subsElegidos) return;
     var tt = video.textTracks, n = 0;
-    if (tt) for (var i = 0; i < tt.length; i++) if (tt[i].mode !== 'disabled') { tt[i].mode = 'disabled'; n++; }
+    if (tt) for (var i = 0; i < tt.length; i++) if (tt[i].mode !== 'disabled') {
+      try { tt[i].mode = 'hidden'; } catch (e) {}       // paso intermedio: algunos reproductores solo reaccionan al cambio
+      tt[i].mode = 'disabled'; n++;
+    }
     if (n && !vod.subsApagados) { vod.subsApagados = true; log('subtítulos apagados por defecto · pistas=' + tt.length); }
   }
   if (video.textTracks && video.textTracks.addEventListener) video.textTracks.addEventListener('addtrack', function () { setTimeout(apagarSubs, 0); }, false);
@@ -1352,7 +1395,7 @@
   video.addEventListener('timeupdate', function () {
     if (!vod) return;
     if (visible($('ctl'))) pintarCtl();
-    apagarSubs();
+    apagarSubs(); ponerEspanol();
     if (ahora() - tGuardar > 10000) { tGuardar = ahora(); guardarProgreso(); }
   }, false);
   video.addEventListener('pause', function () { if (vod) { guardarProgreso(); mostrarCtl(); } }, false);
@@ -1525,6 +1568,7 @@
     var m = ctl.menu, op = m.ops[m.sel];
     if (m.tipo === 'audio') {
       var at = video.audioTracks;
+      vod.audioElegido = true;   // a partir de aquí manda lo que se elija
       if (at && op) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === op.i); avisarBreve('Audio: ' + esc(op.nombre)); }
     } else {
       var tt = video.textTracks;
@@ -1631,10 +1675,26 @@
   // El servidor no tiene buscador ni deja pedirlo todo de golpe: se descargan las listas por categoría (3 a la vez),
   // se guarda un índice compacto en la tele y se renueva cada 24 h. Los canales salen de la lista que ya tiene la app.
   var indice = null, indiceT = 0, indiceCarga = null;   // indiceCarga: { hechas, total } mientras se prepara
-  function entradaPeli(x) { var n = limpiarNombre(x[1]); return { tipo: 'peli', id: x[0], nombre: n, nn: normalizar(n), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; }
-  function entradaSerie(x) { var n = limpiarNombre(x[1]); return { tipo: 'serie', id: x[0], nombre: n, nn: normalizar(n), nota: x[2], img: x[3], k: 's' + x[0] }; }
-  function usarIndice(c) {
-    indice = c.p.map(entradaPeli).concat(c.s.map(entradaSerie)); indiceT = c.t;
+  // Índice guardado ya preparado (v4) → al abrir Buscar o «Todas» no hay que recalcular nada.
+  //   películas: [id, nombre limpio, ext, nota, img, normalizado, fecha de alta, año]
+  //   series:    [id, nombre limpio, nota, img, normalizado, última actualización, año]
+  function entradaPeli(x) { return { tipo: 'peli', id: x[0], nombre: x[1], nn: x[5], ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0], fecha: x[6] || 0, anio: x[7] || '' }; }
+  function entradaSerie(x) { return { tipo: 'serie', id: x[0], nombre: x[1], nn: x[4], nota: x[2], img: x[3], k: 's' + x[0], fecha: x[5] || 0, anio: x[6] || '' }; }
+  function usarIndice(c) { indice = c.p.map(entradaPeli).concat(c.s.map(entradaSerie)); indiceT = c.t; }
+  // Preparar (limpiar nombres + normalizar) a trozos de 400 para no bloquear la tele (con 10.000 títulos tardaba ~10 s de golpe).
+  function prepararATrozos(c, fin) {
+    var listas = [c.p, c.s], li = 0, i = 0;
+    (function trozo() {
+      var t0 = ahora();
+      while (li < 2 && ahora() - t0 < 40) {
+        var l = listas[li];
+        if (i >= l.length) { li++; i = 0; continue; }
+        var x = l[i], n = limpiarNombre(x[1]);
+        x[1] = n; if (li === 0) x[5] = normalizar(n); else x[4] = normalizar(n);
+        i++;
+      }
+      if (li < 2) setTimeout(trozo, 0); else { c.v = 4; fin(c); }
+    })();
   }
   function indiceCanales() {
     var l = [];
@@ -1643,7 +1703,16 @@
   }
   function prepararIndice(listo) {
     if (cfg.fuente !== 'xtream') { indice = []; listo(); return; }
-    if (!indice) { var c = almacen.leer('indice', null); if (c && c.p && c.s) usarIndice(c); }
+    if (!indice) {
+      var c = almacen.leer('indice', null);
+      if (c && c.p && c.s && c.v === 4) usarIndice(c);
+      else if (c && c.p && c.s && c.v === 3) { usarIndice(c); indiceT = 0; }   // sin fechas ni años: sirve para buscar, pero se renueva ya
+      else if (c && c.p && c.s && !indiceCarga) {                       // índice antiguo: se prepara a trozos y se vuelve a guardar
+        indiceCarga = { hechas: 0, total: 0 };
+        prepararATrozos(c, function (c3) { usarIndice(c3); indiceT = 0; indiceCarga = null; log('buscar · índice antiguo preparado'); prepararIndice(listo); });
+        return;
+      }
+    }
     if (indice && ahora() - indiceT < 24 * 3600000) { listo(); return; }
     var habia = !!indice;
     if (habia) listo();                      // se busca con el índice viejo mientras se renueva
@@ -1663,8 +1732,8 @@
             for (var i = 0; i < (l || []).length; i++) {
               var x = l[i], k = pelis ? 'm' + x.stream_id : 's' + x.series_id;
               if (vistos[k]) continue; vistos[k] = 1;
-              if (pelis) p.push([x.stream_id, limpiarNombre(x.name) || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
-              else s.push([x.series_id, limpiarNombre(x.name) || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]);
+              if (pelis) p.push([x.stream_id, x.name || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon), '', parseInt(x.added, 10) || 0, anioNombre(x.name)]);
+              else s.push([x.series_id, x.name || '?', parseFloat(x.rating) || 0, urlImg(x.cover), '', parseInt(x.last_modified, 10) || 0, anio(x.releaseDate) || anioNombre(x.name)]);
             }
             hecha();
           }, hecha);
@@ -1673,11 +1742,12 @@
           indiceCarga.hechas++;
           if (pantalla === 'buscar') pintarBuscar();
           if (--pend > 0) { una(); return; }
-          var c = { t: ahora(), p: p, s: s };
-          var guardado = almacen.guardar('indice', c);
-          usarIndice(c); indiceCarga = null;
-          log('buscar · índice listo · películas=' + p.length + ' · series=' + s.length + ' · guardado=' + guardado);
-          if (!habia) listo(); else if (pantalla === 'buscar') buscarAhora();
+          prepararATrozos({ t: ahora(), p: p, s: s }, function (c) {
+            var guardado = almacen.guardar('indice', c);
+            usarIndice(c); indiceCarga = null;
+            log('buscar · índice listo · películas=' + p.length + ' · series=' + s.length + ' · guardado=' + guardado);
+            if (!habia) listo(); else if (pantalla === 'buscar') buscarAhora();
+          });
         }
         if (!tareas.length) hecha(); else for (var n = 0; n < 3; n++) una();
       }, function () { indiceCarga = null; if (!habia) { indice = []; listo(); } });
@@ -2417,7 +2487,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0042';
+  var VERSION = '20261201-0053';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

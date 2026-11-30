@@ -64,9 +64,9 @@
     var at = video.audioTracks;
     if (!vod.idiomaHecho && at && at.length > 0) {
       vod.idiomaHecho = true;
-      if (at.length > 1) for (var i = 0; i < at.length; i++) if (/^(es|spa)/i.test(at[i].language || '') || /espa/i.test(at[i].label || '')) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === i); break; }
       log('película lista · ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') + ' · pistas audio=' + at.length + ' · ' + (ahora() - tPedido) + ' ms');
     }
+    ponerEspanol();
     // Registro técnico de las pistas que la tele deja ver a la página (para saber si se pueden controlar los subtítulos).
     if (!vod.pistasLog && video.readyState >= 1 && d > 0) {
       vod.pistasLog = true;
@@ -78,12 +78,36 @@
     }
     if (visible($('ctl'))) pintarCtl();
   }
+  // Audio en español por defecto. La tele anuncia las pistas poco a poco (a veces primero solo el inglés):
+  // se sigue mirando mientras se reproduce hasta encontrar una en español, salvo que se haya elegido otra en el menú.
+  // Preferencia: castellano (España) > español sin especificar > latino.
+  function puntuacionEspanol(tr) {
+    var l = String(tr.language || '').toLowerCase(), e = String(tr.label || '').toLowerCase();
+    if (/latin|latam|lat\b|mexic|419/.test(l + ' ' + e)) return /^(es|spa|esp)/.test(l) || /espa|spanish/.test(e) ? 1 : 0;
+    if (/castell|es-es|spain|españa|cas\b/.test(l + ' ' + e) || l === 'cas') return 3;
+    if (/^(es|spa|esp)\b/.test(l) || /espa[nñ]ol|spanish|^es\b/.test(e)) return 2;
+    return 0;
+  }
+  function ponerEspanol() {
+    if (!vod || vod.audioElegido || vod.audioEs) return;
+    var at = video.audioTracks; if (!at || !at.length) return;
+    var mejor = -1, p = 0;
+    for (var i = 0; i < at.length; i++) { var q = puntuacionEspanol(at[i]); if (q > p) { p = q; mejor = i; } }
+    if (mejor < 0) return;
+    vod.audioEs = true;
+    if (!at[mejor].enabled) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === mejor); log('audio en español puesto · pista ' + (mejor + 1) + '/' + at.length); }
+  }
+  if (video.audioTracks && video.audioTracks.addEventListener) video.audioTracks.addEventListener('addtrack', function () { setTimeout(ponerEspanol, 0); }, false);
+
   // Subtítulos desactivados por defecto: se apagan todas las pistas (también las que la tele añada después)
   // hasta que se elija una en el menú «Subtítulos».
   function apagarSubs() {
     if (!vod || vod.subsElegidos) return;
     var tt = video.textTracks, n = 0;
-    if (tt) for (var i = 0; i < tt.length; i++) if (tt[i].mode !== 'disabled') { tt[i].mode = 'disabled'; n++; }
+    if (tt) for (var i = 0; i < tt.length; i++) if (tt[i].mode !== 'disabled') {
+      try { tt[i].mode = 'hidden'; } catch (e) {}       // paso intermedio: algunos reproductores solo reaccionan al cambio
+      tt[i].mode = 'disabled'; n++;
+    }
     if (n && !vod.subsApagados) { vod.subsApagados = true; log('subtítulos apagados por defecto · pistas=' + tt.length); }
   }
   if (video.textTracks && video.textTracks.addEventListener) video.textTracks.addEventListener('addtrack', function () { setTimeout(apagarSubs, 0); }, false);
@@ -95,7 +119,7 @@
   video.addEventListener('timeupdate', function () {
     if (!vod) return;
     if (visible($('ctl'))) pintarCtl();
-    apagarSubs();
+    apagarSubs(); ponerEspanol();
     if (ahora() - tGuardar > 10000) { tGuardar = ahora(); guardarProgreso(); }
   }, false);
   video.addEventListener('pause', function () { if (vod) { guardarProgreso(); mostrarCtl(); } }, false);
@@ -268,6 +292,7 @@
     var m = ctl.menu, op = m.ops[m.sel];
     if (m.tipo === 'audio') {
       var at = video.audioTracks;
+      vod.audioElegido = true;   // a partir de aquí manda lo que se elija
       if (at && op) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === op.i); avisarBreve('Audio: ' + esc(op.nombre)); }
     } else {
       var tt = video.textTracks;

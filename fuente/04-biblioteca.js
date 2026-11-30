@@ -38,7 +38,7 @@
     var i = 0; for (var j = 0; j < ORDENES.length; j++) if (ORDENES[j].id === bib.orden) i = j;
     bib.orden = ORDENES[(i + 1) % ORDENES.length].id;
     ordenGuardado[bib.modo] = bib.orden; almacen.guardar('orden', ordenGuardado);
-    bib.cats[1].nombre = '⇅ ' + nombreOrden();
+    for (var q = 0; q < bib.cats.length; q++) if (bib.cats[q].id === '*orden') bib.cats[q].nombre = '⇅ ' + nombreOrden();
     bib.items = ordenar(bib.base || []); bib.sel = 0; bib.fIni = 0;
     bib.estado = bib.items.length ? '' : (bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más en esta categoría' : 'Categoría vacía');
     log('biblioteca orden · ' + bib.orden);
@@ -60,10 +60,10 @@
     pedir(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
       if (t !== bib.pedido) return;
       bib.orden = ordenGuardado[modo] || 'recientes';
-      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
+      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: modo === 'pelis' ? 'Todas' : 'Todas' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
       for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: limpiarNombre(lc[i].category_name) });
       log('biblioteca ' + modo + ' · categorías=' + (lc || []).length);
-      bib.ci = listaSeguir().length ? 0 : Math.min(2, bib.cats.length - 1);
+      bib.ci = listaSeguir().length ? 0 : 1;                       // sin nada a medias: «Todas»
       cargarItems();
     }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
   }
@@ -91,7 +91,26 @@
     if (cat && cat.id === '*orden') { pintarBib(); return; }      // sobre «⇅» se sigue viendo la categoría anterior
     bib.items = []; bib.base = []; bib.sel = 0; bib.fIni = 0;
     if (!cat) { pintarBib(); return; }
-    if (cat.id === '*seguir') { bib.items = listaSeguir(); bib.estado = bib.items.length ? '' : 'Aquí aparecerá lo que dejes a medias.'; pintarBib(); return; }
+    if (cat.id === '*seguir') { bib.base = listaSeguir(); bib.items = bib.base.slice(); bib.estado = bib.items.length ? '' : 'Aquí aparecerá lo que dejes a medias.'; pintarBib(); return; }
+    if (cat.id === '*todas') {
+      // Todo el catálogo: sale del índice del buscador (se descarga por categorías y se guarda 24 h).
+      bib.estado = 'Preparando el catálogo completo…'; pintarBib();
+      var tt = ++bib.pedido, tipo = bib.modo === 'pelis' ? 'peli' : 'serie';
+      var mirar = setInterval(function () { if (tt !== bib.pedido) { clearInterval(mirar); return; } if (indiceCarga && !bib.items.length) { bib.estado = 'Preparando el catálogo completo… ' + indiceCarga.hechas + ' de ' + (indiceCarga.total || '…'); pintarBib(); } }, 1000);
+      prepararIndice(function () {
+        clearInterval(mirar);
+        if (tt !== bib.pedido) return;
+        bib.base = (indice || []).filter(function (x) { return x.tipo === tipo; }).map(function (x) {
+          return tipo === 'peli' ? { nombre: x.nombre, tipo: 'peli', id: x.id, ext: x.ext, k: x.k, img: x.img, nota: x.nota, fecha: x.fecha, anio: x.anio }
+                                 : { nombre: x.nombre, tipo: 'serie', id: x.id, k: x.k, img: x.img, nota: x.nota, fecha: x.fecha, anio: x.anio };
+        });
+        bib.items = ordenar(bib.base);
+        bib.estado = bib.items.length ? '' : (bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más' : 'No se pudo cargar el catálogo');
+        log('biblioteca todas · ' + tipo + ' · ' + bib.base.length);
+        pintarBib();
+      });
+      return;
+    }
     bib.estado = 'Cargando…'; pintarBib();
     var t = ++bib.pedido;
     // Pequeña espera: si se pasa rápido por las categorías no se piden todas.
