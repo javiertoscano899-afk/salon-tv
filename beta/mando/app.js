@@ -77,7 +77,7 @@
   // ================================================================ lo que se ve en la tele
   var est = null, recibido = 0;
   var progresoTele = [], marcaProg = -1;
-  function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); } est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado a la tele'); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
+  function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); } est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado'); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
   function datosAhora() {
     if (!est) return null;
     var r = { sup: '', tit: '', sub: '', img: '', txtImg: '', portada: false, pct: -1 };
@@ -319,8 +319,38 @@
   var COMPATIBLES = { mkv: 1, mp4: 1, m4v: 1, mov: 1, ts: 1, webm: 1 };
   function compatible(ext) { return !ext || !!COMPATIBLES[String(ext).toLowerCase()]; }
   function anio(t) { var x = /(\d{4})/.exec(String(t || '')); return x ? x[1] : ''; }
-  var B = { pelis: { cats: null, sel: leer('elterron.pcat', '*seguir'), listas: {}, cargando: false },
-            series: { cats: null, sel: leer('elterron.scat', '*seguir'), listas: {}, cargando: false } };
+  var B = { pelis: { cats: null, sel: leer('elterron.pcat', '*seguir'), listas: {}, cargando: false, orden: leer('elterron.orden.pelis', 'recientes'), min7: leer('elterron.min7.pelis', false) },
+            series: { cats: null, sel: leer('elterron.scat', '*seguir'), listas: {}, cargando: false, orden: leer('elterron.orden.series', 'recientes'), min7: leer('elterron.min7.series', false) } };
+  var ORDENES = [{ id: 'recientes', pelis: 'Recién añadidas', series: 'Actualizadas recientemente' }, { id: 'valoradas', pelis: 'Mejor valoradas', series: 'Mejor valoradas' },
+                 { id: 'anio', pelis: 'Por año', series: 'Por año' }, { id: 'az', pelis: 'A–Z', series: 'A–Z' }];
+  function nombreOrden(modo) { var b = B[modo]; for (var i = 0; i < ORDENES.length; i++) if (ORDENES[i].id === b.orden) return ORDENES[i][modo] + (b.min7 ? ' · ★7+' : ''); return ''; }
+  function anioNombre(t) { var x = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return x ? x[1] : ''; }
+  // Mismo criterio que la tele: orden estable y lo que no tiene dato, al final.
+  function ordenarM(l, modo) {
+    var b = B[modo], r = l.map(function (x, i) { x._i = i; return x; });
+    if (b.min7) r = r.filter(function (x) { return x.nota >= 7; });
+    r.sort(function (a, c) {
+      var d = 0;
+      if (b.orden === 'recientes') d = (c.fecha || 0) - (a.fecha || 0);
+      else if (b.orden === 'valoradas') d = (c.nota || 0) - (a.nota || 0);
+      else if (b.orden === 'anio') d = (parseInt(c.anio, 10) || 0) - (parseInt(a.anio, 10) || 0);
+      else if (b.orden === 'az') d = String(a.nombre).localeCompare(String(c.nombre), 'es', { sensitivity: 'base' });
+      return d || a._i - c._i;
+    });
+    return r;
+  }
+  var ordenModo = null;
+  function abrirOrden(modo) {
+    ordenModo = modo; var b = B[modo], h = '';
+    for (var i = 0; i < ORDENES.length; i++) h += '<button class="op' + (ORDENES[i].id === b.orden ? ' on' : '') + '" data-o="' + ORDENES[i].id + '">' + ORDENES[i][modo] + '</button>';
+    $('ordenOps').innerHTML = h; $('orden7').checked = !!b.min7; $('ordenCapa').className = 'capa si';
+  }
+  $('ordenOps').addEventListener('click', function (e) { var o = e.target.closest('[data-o]'); if (!o) return; B[ordenModo].orden = o.getAttribute('data-o'); abrirOrden(ordenModo); vibrar(); });
+  $('orden7').addEventListener('change', function () { B[ordenModo].min7 = this.checked; vibrar(); });
+  $('ordenListo').addEventListener('click', function () {
+    var b = B[ordenModo]; guardar('elterron.orden.' + ordenModo, b.orden); guardar('elterron.min7.' + ordenModo, b.min7);
+    $('ordenCapa').className = 'capa'; pintarBibM(ordenModo); window.scrollTo(0, 0);
+  });
   function nodos(modo) { return modo === 'pelis' ? { C: $('pCats'), L: $('pLista') } : { C: $('sCats'), L: $('sLista') }; }
   function abrirBibM(modo) {
     var b = B[modo];
@@ -340,14 +370,14 @@
   function pintarBibM(modo) {
     var b = B[modo], n = nodos(modo);
     if (!cuenta) { n.C.innerHTML = ''; n.L.innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); return; }
-    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }].concat(b.cats || []), h = '';
+    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }].concat(b.cats || []), h = '<button class="chip orden" data-orden="1">⇅ ' + esc(nombreOrden(modo)) + '</button>';
     for (var i = 0; i < cs.length; i++) h += '<button class="chip' + (cs[i].id === b.sel ? ' on' : '') + '" data-c="' + esc(cs[i].id) + '">' + esc(cs[i].nombre) + '</button>';
     n.C.innerHTML = h;
     var items;
     if (b.sel === '*seguir') items = itemsSeguir(modo);
-    else if (b.listas[b.sel]) items = b.listas[b.sel];
+    else if (b.listas[b.sel]) items = ordenarM(b.listas[b.sel], modo);
     else { n.L.innerHTML = '<div class="vacio">Cargando…</div>'; cargarLista(modo, b.sel); return; }
-    if (!items.length) { n.L.innerHTML = '<div class="vacio">' + (b.sel === '*seguir' ? 'Aquí aparecerá lo que dejes a medias en la tele.' : (b.cats ? 'Categoría vacía' : 'Cargando…')) + '</div>'; return; }
+    if (!items.length) { n.L.innerHTML = '<div class="vacio">' + (b.sel === '*seguir' ? 'Aquí aparecerá lo que dejes a medias en la tele.' : (b.min7 && b.listas[b.sel] && b.listas[b.sel].length ? 'Ninguna con ★ 7 o más en esta categoría.' : (b.cats ? 'Categoría vacía' : 'Cargando…'))) + '</div>'; n.L._items = []; return; }
     var prog = {}; for (var p = 0; p < progresoTele.length; p++) prog[progresoTele[p].k] = progresoTele[p];
     h = '<div class="rejP">';
     for (var j = 0; j < items.length; j++) {
@@ -367,8 +397,9 @@
     api((modo === 'pelis' ? 'get_vod_streams' : 'get_series') + '&category_id=' + encodeURIComponent(cat), function (l) {
       b.listas[cat] = (l || []).map(function (x) {
         return modo === 'pelis'
-          ? { tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', nombre: x.name || '?', img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, k: 'm' + x.stream_id }
-          : { tipo: 'serie', id: x.series_id, nombre: x.name || '?', img: urlImg(x.cover), fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, plot: x.plot || '', genero: x.genre || '', anio: anio(x.releaseDate), k: 's' + x.series_id };
+          ? { tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', nombre: x.name || '?', img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, k: 'm' + x.stream_id,
+              fecha: parseInt(x.added, 10) || 0, anio: anioNombre(x.name) }
+          : { tipo: 'serie', id: x.series_id, nombre: x.name || '?', img: urlImg(x.cover), fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, plot: x.plot || '', genero: x.genre || '', anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0, k: 's' + x.series_id };
       });
       if (b.sel === cat) pintarBibM(modo);
     }, function () { aviso('No se pudo cargar la categoría'); });
@@ -383,7 +414,7 @@
   }
   ['pelis', 'series'].forEach(function (modo) {
     var n = nodos(modo);
-    n.C.addEventListener('click', function (e) { var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
+    n.C.addEventListener('click', function (e) { if (e.target.closest('[data-orden]')) { abrirOrden(modo); vibrar(); return; } var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
     n.L.addEventListener('click', function (e) { var c = e.target.closest('.it'); if (!c || !n.L._items) return; var it = n.L._items[+c.getAttribute('data-i')]; vibrar();
       if (it.tipo === 'serie') abrirFichaSerie(it); else if (it.tipo === 'ep') abrirFichaSerie({ id: it.sid, nombre: it.serie, img: it.img }, it.k); else abrirFichaPeli(it); });
   });
@@ -518,12 +549,13 @@
       mando: { t: 'estado', pantalla: 'tv', favs: ['x101', 'x104'], vivo: { n: 2, k: 'x101', nombre: 'Deportes FHD', logo: '', lista: '★ Favoritos', prog: { titulo: 'Fútbol: Liga', ini: ahoraMs - 1500000, fin: ahoraMs + 2100000 } } },
       peli: { t: 'estado', pantalla: 'peli', favs: [], peli: { titulo: 'Película de ejemplo', sup: 'Película', img: '', d: 6480, t: 2400, pausa: false } },
       directo: null, sincuenta: null };
-    D.directo = D.mando; D.pelis = D.mando; D.series = D.mando; D.ficha = D.mando; D.fichaserie = D.mando;
+    D.directo = D.mando; D.pelis = D.mando; D.series = D.mando; D.ficha = D.mando; D.fichaserie = D.mando; D.orden = D.mando;
     progresoTele = [{ k: 'm502', t: 2400, d: 6480, ts: 1, nombre: 'Atardecer rojo', tipo: 'peli', id: 502, ext: 'mkv', img: '' }];
     if (demo[1] === 'sincuenta') { cuenta = null; D.sincuenta = D.mando; }
     catSel = '*todos';
     setTimeout(function () { recibirEstado(D[demo[1]] || D.mando); if (demo[1] === 'directo' || demo[1] === 'sincuenta') irVista('vDirecto');
-      if (demo[1] === 'pelis' || demo[1] === 'ficha') { B.pelis.sel = '1'; irVista('vPelis'); }
+      if (demo[1] === 'pelis' || demo[1] === 'ficha' || demo[1] === 'orden') { B.pelis.sel = '1'; irVista('vPelis'); }
+      if (demo[1] === 'orden') setTimeout(function () { abrirOrden('pelis'); }, 100);
       if (demo[1] === 'series' || demo[1] === 'fichaserie') { B.series.sel = '5'; irVista('vSeries'); }
       if (demo[1] === 'ficha') setTimeout(function () { abrirFichaPeli({ tipo: 'peli', id: 502, ext: 'mkv', nombre: 'Atardecer rojo', img: datosDemo('get_vod_streams')[2].stream_icon, nota: 7.2, k: 'm502' }); }, 100);
       if (demo[1] === 'fichaserie') setTimeout(function () { abrirFichaSerie({ id: 802, nombre: 'Serie Atardecer rojo', img: datosDemo('get_series&')[2].cover }); }, 100); }, 50);

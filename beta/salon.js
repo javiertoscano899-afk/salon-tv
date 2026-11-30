@@ -643,6 +643,37 @@
   function anio(t) { var m = /(\d{4})/.exec(String(t || '')); return m ? m[1] : ''; }
   function nota(n) { return n ? '<span class="nota">★ ' + n.toFixed(1) + '</span>' : ''; }
 
+  // ---- ordenar y filtrar (cada OK sobre «⇅» pasa al siguiente)
+  var ORDENES = [{ id: 'recientes', pelis: 'Recién añadidas', series: 'Actualizadas' }, { id: 'valoradas', pelis: 'Mejor valoradas', series: 'Mejor valoradas' },
+                 { id: 'valoradas7', pelis: '★ 7 o más', series: '★ 7 o más' }, { id: 'anio', pelis: 'Por año', series: 'Por año' }, { id: 'az', pelis: 'A–Z', series: 'A–Z' }];
+  var ordenGuardado = almacen.leer('orden', {});
+  function anioNombre(t) { var m = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return m ? m[1] : ''; }
+  function nombreOrden() { for (var i = 0; i < ORDENES.length; i++) if (ORDENES[i].id === bib.orden) return ORDENES[i][bib.modo]; return ORDENES[0][bib.modo]; }
+  // Orden estable; lo que no tiene dato (nota, año) va siempre al final.
+  function ordenar(l) {
+    var o = bib.orden, r = l.map(function (x, i) { x._i = i; return x; });
+    if (o === 'valoradas7') r = r.filter(function (x) { return x.nota >= 7; });
+    r.sort(function (a, b) {
+      var d = 0;
+      if (o === 'recientes') d = (b.fecha || 0) - (a.fecha || 0);
+      else if (o === 'valoradas' || o === 'valoradas7') d = (b.nota || 0) - (a.nota || 0);
+      else if (o === 'anio') d = (parseInt(b.anio, 10) || 0) - (parseInt(a.anio, 10) || 0);
+      else if (o === 'az') d = String(a.nombre).localeCompare(String(b.nombre), 'es', { sensitivity: 'base' });
+      return d || a._i - b._i;
+    });
+    return r;
+  }
+  function cambiarOrden() {
+    var i = 0; for (var j = 0; j < ORDENES.length; j++) if (ORDENES[j].id === bib.orden) i = j;
+    bib.orden = ORDENES[(i + 1) % ORDENES.length].id;
+    ordenGuardado[bib.modo] = bib.orden; almacen.guardar('orden', ordenGuardado);
+    bib.cats[1].nombre = '⇅ ' + nombreOrden();
+    bib.items = ordenar(bib.base || []); bib.sel = 0; bib.fIni = 0;
+    bib.estado = bib.items.length ? '' : (bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más en esta categoría' : 'Categoría vacía');
+    log('biblioteca orden · ' + bib.orden);
+    pintarBib();
+  }
+
   function abrirBib(modo) {
     if (cfg.fuente !== 'xtream') { avisarBreve('Solo con tus datos (no con los canales de prueba)'); return; }
     // Liberar la conexión del directo: la cuenta admite 2 a la vez y la tele va justa de memoria.
@@ -657,10 +688,11 @@
     var t = ++bib.pedido;
     pedir(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
       if (t !== bib.pedido) return;
-      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }];
+      bib.orden = ordenGuardado[modo] || 'recientes';
+      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
       for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: lc[i].category_name });
       log('biblioteca ' + modo + ' · categorías=' + (lc || []).length);
-      bib.ci = listaSeguir().length ? 0 : Math.min(1, bib.cats.length - 1);
+      bib.ci = listaSeguir().length ? 0 : Math.min(2, bib.cats.length - 1);
       cargarItems();
     }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
   }
@@ -685,7 +717,8 @@
   function cargarItems() {
     clearTimeout(tCat);
     var cat = bib.cats[bib.ci];
-    bib.items = []; bib.sel = 0; bib.fIni = 0;
+    if (cat && cat.id === '*orden') { pintarBib(); return; }      // sobre «⇅» se sigue viendo la categoría anterior
+    bib.items = []; bib.base = []; bib.sel = 0; bib.fIni = 0;
     if (!cat) { pintarBib(); return; }
     if (cat.id === '*seguir') { bib.items = listaSeguir(); bib.estado = bib.items.length ? '' : 'Aquí aparecerá lo que dejes a medias.'; pintarBib(); return; }
     bib.estado = 'Cargando…'; pintarBib();
@@ -700,13 +733,15 @@
           var x = l[i];
           if (bib.modo === 'pelis') {
             r.push({ nombre: x.name || '?', tipo: 'peli', id: x.stream_id, ext: x.container_extension || 'mp4', k: 'm' + x.stream_id,
-                     img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0 });
+                     img: urlImg(x.stream_icon), nota: parseFloat(x.rating) || 0, fecha: parseInt(x.added, 10) || 0, anio: anioNombre(x.name) });
           } else {
             r.push({ nombre: x.name || '?', tipo: 'serie', id: x.series_id, k: 's' + x.series_id, img: urlImg(x.cover),
-                     fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, anio: anio(x.releaseDate), genero: x.genre || '', plot: x.plot || '' });
+                     fondo: urlImg(x.backdrop_path), nota: parseFloat(x.rating) || 0, anio: anio(x.releaseDate) || anioNombre(x.name), fecha: parseInt(x.last_modified, 10) || 0,
+                     genero: x.genre || '', plot: x.plot || '' });
           }
         }
-        bib.items = r; bib.estado = r.length ? '' : 'Categoría vacía';
+        bib.base = r; bib.items = ordenar(r);
+        bib.estado = bib.items.length ? '' : (r.length && bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más en esta categoría' : 'Categoría vacía');
         log('biblioteca lista · elementos=' + r.length);
         pintarBib();
       }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
@@ -799,6 +834,7 @@
       if (k === 'izquierda' && bib.ci > 0) { bib.ci--; cargarItems(); }
       else if (k === 'derecha' && bib.ci < bib.cats.length - 1) { bib.ci++; cargarItems(); }
       else if (k === 'arriba') { tabs.foco = true; pintarTabs(); pintarBib(); }
+      else if (k === 'ok' && bib.cats[bib.ci] && bib.cats[bib.ci].id === '*orden') cambiarOrden();
       else if ((k === 'abajo' || k === 'ok') && n) { bib.zona = 'grid'; pintarBib(); }
       return;
     }
@@ -1847,7 +1883,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261130-2331';
+  var VERSION = '20261130-2338';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
