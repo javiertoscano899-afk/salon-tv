@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>ElTerrónTV</title>
+<style>
+  /* Motor Chrome 53 / Opera 40 de la tele, 1280x720. Sin desenfoques ni sombras grandes: la tele es lenta. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: transparent;
+               color: #eef1f6; font-family: Arial, Helvetica, sans-serif; cursor: none; }
+  /* El vídeo de la tele se pinta DEBAJO de la página: el fondo debe ser transparente mientras se reproduce. */
+  #fondo { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; }
+  #video { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: transparent; }
+  .oculto { display: none !important; }
+  .ac { color: #f5b942; }
+  .gris { color: #8f98a8; }
+
+  /* ---------- Pestañas (comunes a guía y biblioteca) ---------- */
+  #tabs { position: absolute; left: 0; top: 0; width: 1280px; height: 70px; padding: 6px 60px 0; z-index: 5;
+          background: linear-gradient(to bottom, rgba(7,9,13,0.95), rgba(7,9,13,0)); }
+  #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 34px; letter-spacing: 1px; }
+  #logoApp span { color: #f5b942; }
+  #logoApp .beta { font-size: 13px; color: #111; background: #7ee0a1; padding: 2px 7px; border-radius: 6px; vertical-align: middle; letter-spacing: 0; }
+  .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 20px; margin-right: 8px; font-size: 21px;
+         color: #aab2c0; border-radius: 20px; border: 2px solid transparent; }
+  .tab.act { color: #fff; font-weight: bold; border-color: rgba(245,185,66,0.7); }
+  #tabs.foco .tab.sel { background: #f5b942; color: #111; border-color: #f5b942; }
+  #reloj { float: right; height: 64px; line-height: 64px; font-size: 24px; color: #dfe4ec; }
+
+  /* ---------- Barra de canal ---------- */
+  #barra { position: absolute; left: 0; right: 0; bottom: 0; height: 240px; padding: 70px 70px 0;
+           background: linear-gradient(to top, rgba(7,9,13,0.97) 45%, rgba(7,9,13,0)); }
+  #barraLogo { float: left; width: 150px; height: 100px; margin-right: 24px; background: rgba(255,255,255,0.07); border-radius: 12px; text-align: center; overflow: hidden; }
+  #barraLogo img { max-width: 130px; max-height: 84px; margin-top: 8px; }
+  #barraNum { float: left; font-size: 50px; font-weight: bold; color: #f5b942; margin-right: 22px; line-height: 100px; }
+  #barraTexto { overflow: hidden; }
+  #barraLista { font-size: 17px; color: #f5b942; margin-bottom: 2px; white-space: nowrap; overflow: hidden; }
+  #barraNombre { font-size: 32px; font-weight: bold; white-space: nowrap; overflow: hidden; }
+  #barraAhora { font-size: 23px; margin-top: 8px; white-space: nowrap; overflow: hidden; }
+  #barraProg { height: 6px; margin-top: 10px; width: 620px; background: rgba(255,255,255,0.15); border-radius: 3px; }
+  #barraProg div { height: 6px; background: #f5b942; border-radius: 3px; }
+  #barraDespues { font-size: 19px; margin-top: 8px; color: #8f98a8; white-space: nowrap; overflow: hidden; }
+  #barraHora { position: absolute; right: 70px; top: 86px; font-size: 30px; color: #dfe4ec; }
+
+  #numero { position: absolute; right: 50px; top: 40px; min-width: 160px; padding: 10px 26px; text-align: center; z-index: 20;
+            font-size: 72px; font-weight: bold; color: #f5b942; background: rgba(7,9,13,0.92); border-radius: 14px; border: 2px solid rgba(245,185,66,0.5); }
+  #aviso { position: absolute; left: 340px; top: 290px; width: 600px; padding: 28px 32px; text-align: center; z-index: 20;
+           font-size: 27px; background: rgba(13,16,23,0.96); border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); }
+
+  /* ---------- Guía en directo ---------- */
+  #guia { position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
+          background: linear-gradient(to right, rgba(7,9,13,0.98) 0, rgba(7,9,13,0.97) 800px, rgba(7,9,13,0.4) 880px, rgba(7,9,13,0) 980px); }
+  #cats { position: absolute; left: 30px; top: 80px; width: 240px; }
+  #chans { position: absolute; left: 282px; top: 80px; width: 520px; }
+  .fila { height: 46px; line-height: 46px; padding: 0 16px; font-size: 20px; white-space: nowrap; overflow: hidden;
+          border-radius: 10px; color: #c9d0db; margin-bottom: 2px; }
+  .fila.sel { background: rgba(255,255,255,0.08); color: #fff; }
+  .col.activa .fila.sel { background: #f5b942; color: #111; font-weight: bold; }
+  .ch { height: 58px; padding: 6px 12px; border-radius: 10px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; }
+  .ch .lg { float: left; width: 66px; height: 46px; margin-right: 12px; text-align: center; background: rgba(255,255,255,0.06); border-radius: 8px; overflow: hidden; }
+  .ch .lg img { max-width: 60px; max-height: 40px; margin-top: 3px; }
+  .ch .n { float: left; width: 50px; font-size: 19px; line-height: 46px; color: #8f98a8; }
+  .ch .t1 { font-size: 21px; line-height: 26px; overflow: hidden; color: #e6eaf0; }
+  .ch .t2 { font-size: 16px; line-height: 20px; color: #8f98a8; overflow: hidden; }
+  .ch .f { color: #f5b942; }
+  .ch.sonando .t1 { color: #7ee0a1; }
+  .ch.sel { background: rgba(255,255,255,0.08); }
+  .col.activa .ch.sel { background: #f5b942; }
+  .col.activa .ch.sel .t1, .col.activa .ch.sel .n, .col.activa .ch.sel .t2, .col.activa .ch.sel .f { color: #111; }
+  .col.activa .ch.sel .lg { background: rgba(255,255,255,0.92); }
+  #scroll { position: absolute; left: 810px; top: 86px; width: 4px; height: 590px; background: rgba(255,255,255,0.07); border-radius: 2px; }
+  #scrollPos { position: absolute; left: 0; width: 4px; background: rgba(245,185,66,0.7); border-radius: 2px; }
+  #gDet { position: absolute; left: 840px; bottom: 64px; width: 400px; padding: 20px 22px; border-radius: 16px;
+          background: rgba(7,9,13,0.88); border: 1px solid rgba(255,255,255,0.08); }
+  #gDetLogo { height: 60px; margin-bottom: 10px; }
+  #gDetLogo img { max-height: 60px; max-width: 160px; }
+  #gDetNombre { font-size: 25px; font-weight: bold; white-space: nowrap; overflow: hidden; }
+  #gDetAhora { font-size: 20px; margin-top: 10px; line-height: 26px; max-height: 52px; overflow: hidden; }
+  #gDetProg { height: 5px; margin: 10px 0 6px; background: rgba(255,255,255,0.15); border-radius: 3px; }
+  #gDetProg div { height: 5px; background: #f5b942; border-radius: 3px; }
+  #gDetDesc { font-size: 16px; color: #aab2c0; line-height: 21px; max-height: 63px; overflow: hidden; margin-top: 6px; }
+  #gDetDespues { font-size: 17px; color: #8f98a8; margin-top: 10px; white-space: nowrap; overflow: hidden; }
+  .ayuda { position: absolute; left: 60px; bottom: 26px; font-size: 17px; color: #7c8596; }
+  .ayuda b { color: #dfe4ec; }
+
+  /* ---------- Biblioteca (películas / series) ---------- */
+  #bib { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; overflow: hidden; }
+  #heroImg { position: absolute; right: 0; top: 0; width: 900px; height: 340px; object-fit: cover; visibility: hidden; opacity: 0.85; }
+  #heroVelo { position: absolute; left: 0; top: 0; width: 1280px; height: 342px;
+              background: linear-gradient(to right, #07090d 380px, rgba(7,9,13,0.75) 560px, rgba(7,9,13,0.05) 900px); }
+  #heroVelo2 { position: absolute; left: 0; top: 222px; width: 1280px; height: 120px; background: linear-gradient(to top, #07090d, rgba(7,9,13,0)); }
+  #heroTxt { position: absolute; left: 60px; top: 84px; width: 680px; }
+  #heroTitulo { font-size: 38px; font-weight: bold; line-height: 44px; max-height: 88px; overflow: hidden; }
+  #heroMeta { font-size: 19px; color: #c0c7d2; margin-top: 10px; white-space: nowrap; overflow: hidden; }
+  .nota { color: #111; background: #f5b942; padding: 1px 8px; border-radius: 5px; font-weight: bold; margin-right: 10px; }
+  #heroPlot { font-size: 18px; line-height: 25px; color: #aab2c0; margin-top: 12px; max-height: 100px; overflow: hidden; }
+  #chips { position: absolute; left: 60px; top: 332px; width: 1040px; height: 40px; white-space: nowrap; overflow: hidden; }
+  .chip { display: inline-block; height: 36px; line-height: 32px; padding: 0 16px; margin-right: 8px; font-size: 18px; color: #aab2c0;
+          border-radius: 18px; border: 2px solid rgba(255,255,255,0.12); }
+  .chip.act { color: #fff; border-color: rgba(245,185,66,0.8); }
+  .foco .chip.sel { background: #f5b942; color: #111; border-color: #f5b942; font-weight: bold; }
+  #bibCuenta { position: absolute; right: 64px; top: 340px; font-size: 18px; color: #7c8596; }
+  #grid { position: absolute; left: 54px; top: 382px; width: 1180px; height: 312px; }
+  .card { position: absolute; width: 118px; height: 150px; border-radius: 10px; overflow: hidden; background: #151a24; border: 3px solid transparent; }
+  .card .nm { position: absolute; left: 6px; right: 6px; top: 10px; font-size: 14px; color: #8f98a8; line-height: 18px; max-height: 108px; overflow: hidden; white-space: normal; }
+  .card img { position: absolute; left: 0; top: 0; width: 112px; height: 144px; object-fit: cover; }
+  .card .pb { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 4px; background: rgba(0,0,0,0.6); border-radius: 2px; }
+  .card .pb div { height: 4px; background: #f5b942; border-radius: 2px; }
+  .card .bad { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px; font-size: 12px; text-align: center; background: rgba(120,20,20,0.9); color: #fff; }
+  .card.nocomp img { opacity: 0.35; }
+  #grid.foco .card.sel { border-color: #f5b942; -webkit-transform: scale(1.1); transform: scale(1.1); z-index: 2; }
+  #bibVacio { position: absolute; left: 60px; top: 420px; font-size: 22px; color: #8f98a8; }
+
+  /* ---------- Ficha de serie ---------- */
+  #serie { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; overflow: hidden; }
+  #sFondo { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; object-fit: cover; visibility: hidden; opacity: 0.32; }
+  #sVelo { position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
+           background: linear-gradient(to right, rgba(7,9,13,0.95) 0, rgba(7,9,13,0.55) 70%, rgba(7,9,13,0.3) 100%); }
+  #sPoster { position: absolute; left: 60px; top: 40px; width: 150px; height: 225px; border-radius: 12px; object-fit: cover; visibility: hidden; }
+  #sTxt { position: absolute; left: 240px; top: 46px; width: 980px; }
+  #sTitulo { font-size: 36px; font-weight: bold; white-space: nowrap; overflow: hidden; }
+  #sMeta { font-size: 19px; color: #c0c7d2; margin-top: 10px; white-space: nowrap; overflow: hidden; }
+  #sPlot { font-size: 18px; line-height: 25px; color: #aab2c0; margin-top: 12px; max-height: 125px; overflow: hidden; }
+  #temps { position: absolute; left: 60px; top: 286px; width: 1160px; height: 40px; white-space: nowrap; overflow: hidden; }
+  #eps { position: absolute; left: 50px; top: 334px; width: 1180px; }
+  .ep { height: 112px; padding: 10px; margin-bottom: 4px; border-radius: 12px; border: 3px solid transparent; overflow: hidden; }
+  .ep .mini { position: relative; float: left; width: 160px; height: 86px; margin-right: 18px; border-radius: 8px; overflow: hidden; background: #151a24; }
+  .ep .mini img { position: absolute; left: 0; top: 0; width: 160px; height: 86px; object-fit: cover; }
+  .ep .mini .num { position: absolute; left: 0; top: 0; width: 160px; line-height: 86px; text-align: center; font-size: 30px; color: #4a5263; font-weight: bold; }
+  .ep .mini .pb { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(0,0,0,0.6); }
+  .ep .mini .pb div { height: 5px; background: #f5b942; }
+  .ep .t1 { font-size: 22px; font-weight: bold; margin-top: 10px; white-space: nowrap; overflow: hidden; }
+  .ep .t2 { font-size: 17px; color: #8f98a8; margin-top: 10px; }
+  .ep.sel { background: rgba(255,255,255,0.06); }
+  #eps.foco .ep.sel { border-color: #f5b942; background: rgba(245,185,66,0.12); }
+
+  /* ---------- Reproductor de películas ---------- */
+  /* La tele recorta los bordes (overscan): todo lo importante queda dentro de un margen de seguridad. */
+  #ctlArriba { position: absolute; left: 0; top: 0; width: 1280px; height: 150px; padding: 34px 70px 0;
+               background: linear-gradient(to bottom, rgba(7,9,13,0.92), rgba(7,9,13,0)); }
+  #ctlSup { font-size: 20px; color: #f5b942; white-space: nowrap; overflow: hidden; height: 24px; width: 980px; }
+  #ctlNombre { font-size: 32px; font-weight: bold; white-space: nowrap; overflow: hidden; margin-top: 4px; width: 980px; }
+  #ctlReloj { position: absolute; right: 70px; top: 36px; font-size: 28px; color: #dfe4ec; }
+  #ctlAbajo { position: absolute; left: 0; top: 470px; width: 1280px; height: 250px; padding: 70px 70px 0;
+              background: linear-gradient(to top, rgba(7,9,13,0.96) 55%, rgba(7,9,13,0)); }
+  #ctlTiempos { height: 30px; font-size: 22px; color: #eef1f6; }
+  #ctlFin { float: right; color: #aab2c0; }
+  #ctlBarra { position: relative; height: 8px; margin: 10px 0 0; background: rgba(255,255,255,0.2); border-radius: 4px; }
+  #ctlBarra.foco { height: 12px; margin-top: 8px; }
+  #ctlBuffer { position: absolute; left: 0; top: 0; height: 100%; background: rgba(255,255,255,0.25); border-radius: 4px; }
+  #ctlHecho { position: absolute; left: 0; top: 0; height: 100%; background: #f5b942; border-radius: 4px; }
+  #ctlPunto { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: #fff; border-radius: 11px; }
+  #ctlBarra.foco #ctlPunto { width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 14px; background: #f5b942; border: 3px solid #fff; }
+  #ctlSalto { position: absolute; top: -52px; margin-left: -50px; width: 100px; text-align: center; font-size: 21px; font-weight: bold;
+              background: #f5b942; color: #111; border-radius: 8px; padding: 4px 0; }
+  #ctlBotones { margin-top: 26px; height: 52px; white-space: nowrap; }
+  .bt { display: inline-block; height: 50px; line-height: 46px; padding: 0 20px; margin-right: 10px; font-size: 20px; color: #dfe4ec;
+        border-radius: 25px; border: 2px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); vertical-align: top; }
+  .bt.grande { font-weight: bold; min-width: 150px; text-align: center; }
+  .bt.der { float: right; margin-right: 0; margin-left: 10px; }
+  .bt.no { opacity: 0.35; }
+  .bt.sel { background: #f5b942; border-color: #f5b942; color: #111; font-weight: bold; }
+  .bt small { color: #aab2c0; font-size: 17px; }
+  .bt.sel small { color: #3a2c00; }
+  #ctlAyuda { position: absolute; left: 70px; bottom: 30px; font-size: 16px; color: #7c8596; }
+  #ctlAyuda b { color: #c9d0db; }
+  #ctlPausa { position: absolute; left: 590px; top: 300px; width: 100px; height: 100px; border-radius: 50px; background: rgba(7,9,13,0.7); }
+  #ctlPausa:before, #ctlPausa:after { content: ''; position: absolute; top: 30px; width: 12px; height: 40px; background: #fff; border-radius: 3px; }
+  #ctlPausa:before { left: 34px; } #ctlPausa:after { left: 54px; }
+  /* Menú de audio / subtítulos */
+  #menuPista { position: absolute; right: 70px; bottom: 160px; width: 420px; padding: 18px; border-radius: 16px; z-index: 6;
+               background: rgba(13,16,23,0.97); border: 1px solid rgba(255,255,255,0.12); }
+  #menuPista h3 { margin: 0 0 10px 8px; font-size: 22px; color: #f5b942; }
+  .op { height: 48px; line-height: 48px; padding: 0 16px; font-size: 21px; border-radius: 10px; white-space: nowrap; overflow: hidden; }
+  .op.act:before { content: '✓ '; color: #7ee0a1; font-weight: bold; }
+  .op.sel { background: #f5b942; color: #111; font-weight: bold; }
+  .op.sel.act:before { color: #111; }
+  #menuNota { font-size: 16px; color: #8f98a8; margin: 10px 8px 0; line-height: 21px; }
+
+  /* ---------- Ajustes ---------- */
+  #ajustes { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 90px 120px; }
+  #ajustes h1 { margin: 0 0 8px; font-size: 38px; }
+  #ajustes p { margin: 0 0 26px; font-size: 20px; color: #8f98a8; }
+  .aj { height: 62px; margin-bottom: 10px; padding: 0 22px; border-radius: 12px; border: 3px solid transparent;
+        background: #121722; font-size: 23px; line-height: 56px; }
+  .aj.sel { border-color: #f5b942; background: #1d1f22; }
+  .aj label { display: inline-block; width: 220px; color: #8f98a8; }
+  .aj input { width: 760px; height: 42px; font-size: 22px; padding: 0 12px; border: 0; border-radius: 8px;
+              background: #07090d; color: #eef1f6; vertical-align: middle; }
+  .aj.boton { text-align: center; font-weight: bold; }
+  #ajEstado { font-size: 22px; color: #f5b942; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="fondo"></div>
+<video id="video" autoplay></video>
+
+<div id="barra" class="oculto">
+  <div id="barraHora"></div>
+  <div id="barraLogo"></div><div id="barraNum"></div>
+  <div id="barraTexto"><div id="barraLista"></div><div id="barraNombre"></div><div id="barraAhora"></div><div id="barraProg"><div></div></div><div id="barraDespues"></div></div>
+</div>
+
+<div id="guia" class="oculto">
+  <div id="cats" class="col"></div>
+  <div id="chans" class="col"></div>
+  <div id="scroll"><div id="scrollPos"></div></div>
+  <div id="gDet"><div id="gDetLogo"></div><div id="gDetNombre"></div><div id="gDetAhora"></div><div id="gDetProg"><div></div></div><div id="gDetDesc"></div><div id="gDetDespues"></div></div>
+  <div class="ayuda"><b>OK</b> ver · <b>▶</b> favorito ★ · <b>CH+ CH−</b> página · números: ir al canal · <b>▲</b> arriba del todo: menú · <b>ATRÁS</b> cerrar</div>
+</div>
+
+<div id="bib" class="oculto">
+  <img id="heroImg" alt="">
+  <div id="heroVelo"></div><div id="heroVelo2"></div>
+  <div id="heroTxt"><div id="heroTitulo"></div><div id="heroMeta"></div><div id="heroPlot"></div></div>
+  <div id="chips"></div>
+  <div id="bibCuenta"></div>
+  <div id="grid"></div>
+  <div id="bibVacio" class="oculto"></div>
+</div>
+
+<div id="serie" class="oculto">
+  <img id="sFondo" alt="">
+  <div id="sVelo"></div>
+  <img id="sPoster" alt="">
+  <div id="sTxt"><div id="sTitulo"></div><div id="sMeta"></div><div id="sPlot"></div></div>
+  <div id="temps"></div>
+  <div id="eps"></div>
+  <div class="ayuda"><b>OK</b> ver episodio · <b>▲</b> temporadas · <b>CH+ CH−</b> página · <b>ATRÁS</b> volver</div>
+</div>
+
+<div id="tabs" class="oculto"></div>
+
+<div id="ctl" class="oculto">
+  <div id="ctlArriba"><div id="ctlSup"></div><div id="ctlNombre"></div><div id="ctlReloj"></div></div>
+  <div id="ctlAbajo">
+    <div id="ctlTiempos"><span id="ctlFin"></span><span id="ctlTiempo"></span></div>
+    <div id="ctlBarra"><div id="ctlBuffer"></div><div id="ctlHecho"></div><div id="ctlPunto"></div><div id="ctlSalto" class="oculto"></div></div>
+    <div id="ctlBotones"></div>
+  </div>
+  <div id="ctlAyuda"></div>
+</div>
+<div id="ctlPausa" class="oculto"></div>
+<div id="menuPista" class="oculto"></div>
+
+<div id="numero" class="oculto"></div>
+<div id="aviso" class="oculto"></div>
+
+<div id="ajustes" class="oculto">
+  <h1>Ajustes</h1>
+  <p>Tus datos se guardan solo en esta tele. <b>OK</b> en un campo para escribir · <b>▲▼</b> moverse · <b>ATRÁS</b> salir.</p>
+  <div class="aj" data-campo="servidor"><label>Servidor</label><input id="inServidor" type="text" autocomplete="off" placeholder="https://..."></div>
+  <div class="aj" data-campo="usuario"><label>Usuario</label><input id="inUsuario" type="text" autocomplete="off"></div>
+  <div class="aj" data-campo="clave"><label>Contraseña</label><input id="inClave" type="password" autocomplete="off"></div>
+  <div class="aj boton" data-accion="guardar">Guardar y cargar mis canales</div>
+  <div class="aj boton" data-accion="demo">Usar canales públicos de prueba</div>
+  <div class="aj boton" data-accion="volver">Volver</div>
+  <div id="ajEstado"></div>
+</div>
+
+<script src="hls.min.js"></script>
+<script src="salon.js?v=20261130-2207"></script>
+</body>
+</html>
