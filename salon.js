@@ -17,8 +17,13 @@
 
   // Los registros técnicos solo se envían cuando la app se sirve desde el Mac de casa (pruebas).
   var REGISTRAR = /^(192\.168\.|10\.|127\.)/.test(location.hostname);
+  // Versión online: el registro técnico va al Mac de casa como petición de imagen (si el Mac está apagado, no pasa nada).
+  var MAC = 'http://192.168.0.201:8080';
   function log(t) {
-    if (!REGISTRAR) return;
+    if (!REGISTRAR) {
+      try { var im = new Image(); im.src = MAC + '/k.gif?m=' + encodeURIComponent('[salon] ' + t) + '&r=' + Math.random(); } catch (e) {}
+      return;
+    }
     try {
       var x = new XMLHttpRequest();
       x.open('POST', '/key', true);
@@ -547,15 +552,15 @@
     var t = ++bib.pedido;
     pedir('get_series_info&series_id=' + encodeURIComponent(it.id), function (d) {
       if (t !== bib.pedido) return;
-      var eps = (d && d.episodes) || {}, temps = [];
-      if (Object.prototype.toString.call(eps) === '[object Array]') eps = { '1': eps };
+      var eps = normalizarEpisodios(d && d.episodes), temps = [];
       for (var s in eps) temps.push(s);
       temps.sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
       for (var i = 0; i < temps.length; i++) {
         var lista = [], e = eps[temps[i]] || [];
         for (var j = 0; j < e.length; j++) {
           var ep = e[j] || {}, dur = ep.info && (ep.info.duration_secs || ep.info.duration);
-          lista.push({ nombre: (ep.episode_num ? ep.episode_num + '. ' : '') + (ep.title || ('Episodio ' + (j + 1))), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4',
+          var vi = (ep.info && ep.info.video) || {}, au = (ep.info && ep.info.audio) || {};
+          lista.push({ nombre: (ep.episode_num ? ep.episode_num + '. ' : '') + (ep.title || ('Episodio ' + (j + 1))), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?'),
                        k: 'e' + ep.id, extra: typeof dur === 'number' ? hhmm(dur) : (dur || ''), serie: it.nombre });
         }
         bib.izq.push({ id: temps[i], nombre: 'Temporada ' + temps[i] + ' (' + lista.length + ')', eps: lista });
@@ -566,6 +571,24 @@
       for (var a = 0; a < bib.izq.length; a++) for (var b = 0; b < bib.izq[a].eps.length; b++) if (progreso[bib.izq[a].eps[b].k]) { bib.si = a; bib.sd = b; }
       var sd = bib.sd; cargarDer(); bib.sd = Math.min(sd, Math.max(0, bib.der.length - 1)); bib.col = bib.der.length ? 1 : 0; pintarBib();
     }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
+  }
+  // El servidor envía los episodios de varias formas según la serie:
+  //   {"1":[ep,...],"2":[...]}  ·  [[ep,...],[ep,...]] (lista de temporadas)  ·  [ep,ep,...] (lista plana)
+  // Se normaliza a {temporada: [episodios]} usando el campo "season" de cada episodio cuando existe.
+  function esLista(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
+  function normalizarEpisodios(e) {
+    var r = {}, sueltos = [], k, i;
+    function meter(ep, temp) {
+      if (!ep || typeof ep !== 'object') return;
+      if (esLista(ep)) { for (var j = 0; j < ep.length; j++) meter(ep[j], temp); return; }
+      if (ep.id === undefined && ep.episode_num === undefined) { for (var x in ep) meter(ep[x], temp); return; }
+      var t = String(ep.season || temp || 1);
+      (r[t] = r[t] || []).push(ep);
+    }
+    if (esLista(e)) { for (i = 0; i < e.length; i++) meter(e[i], esLista(e[i]) ? String(i + 1) : ''); }
+    else if (e && typeof e === 'object') { for (k in e) meter(e[k], /^\d+$/.test(k) ? k : ''); }
+    for (k in r) r[k].sort(function (a, b) { return (parseInt(a.episode_num, 10) || 0) - (parseInt(b.episode_num, 10) || 0); });
+    return r;
   }
   function salirDeSerie() {
     var v = bib.volver; bib.volver = null; bib.modo = 'series'; bib.serie = null;
@@ -638,7 +661,7 @@
     mostrar($('fondo'), true);
     avisar('Cargando…');
     $('ctlNombre').innerHTML = (it.serie ? esc(it.serie) + ' · ' : '') + esc(it.nombre);
-    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · reanudar=' + (vod.reanudar > 0));
+    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · id numérico=' + /^\d+$/.test(String(it.id)) + ' · reanudar=' + (vod.reanudar > 0));
     video.src = rutaVod(it.tipo, it.id, it.ext);
     try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     mostrarCtl();
@@ -686,7 +709,7 @@
   function errorVod() {
     if (!vod) return;
     var c = video.error ? video.error.code : '?';
-    log('error de película · código=' + c + ' · formato=' + vod.it.ext);
+    log('error de película · código=' + c + ' · formato=' + vod.it.ext + ' · tipo=' + vod.it.tipo + ' · códecs=' + (vod.it.cod || '?') + ' · red=' + video.networkState + ' · listo=' + video.readyState + ' · ' + (ahora() - tPedido) + ' ms' + (video.error && video.error.message ? ' · ' + String(video.error.message).slice(0, 80) : ''));
     if (vod.errores++ < 1 && c !== 4) {
       var t = video.currentTime || 0, it = vod.it;
       avisar('Reconectando…');
