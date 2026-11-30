@@ -1,4 +1,4 @@
-/* Salón TV · app propia para la tele Hisense VIDAA del salón.
+/* ElTerrónTV (antes «Salón TV») · app propia para la tele Hisense VIDAA del salón.
  * ES5 puro (motor Chrome 53 / Opera 40). Resolución fija 1280x720.
  * Teclas dentro de la app instalada: flechas 37-40, OK 13, ATRÁS 8, números 48-57.
  *
@@ -448,7 +448,7 @@
   var tabs = { act: 0, sel: 0, foco: false };
   function tabsDisponibles() { return cfg.fuente === 'xtream' ? TABS : [TABS[0], TABS[3]]; }
   function pintarTabs() {
-    var t = tabsDisponibles(), h = '<div id="logoApp">Salón<span>TV</span></div>';
+    var t = tabsDisponibles(), h = '<div id="logoApp">ElTerrón<span>TV</span></div>';
     for (var i = 0; i < t.length; i++) h += '<div class="tab' + (i === tabs.act ? ' act' : '') + (i === tabs.sel ? ' sel' : '') + '">' + t[i].nombre + '</div>';
     h += '<div id="reloj">' + horaDe(ahora()) + '</div>';
     $('tabs').innerHTML = h;
@@ -953,11 +953,20 @@
     return lab || nom || (l ? l.toUpperCase() : 'Pista ' + (i + 1));
   }
   function pistasAudio() { var r = [], at = video.audioTracks; if (at) for (var i = 0; i < at.length; i++) r.push({ i: i, nombre: nombrePista(at[i], i), act: !!at[i].enabled }); return r; }
+  // La tele va añadiendo las mismas pistas de subtítulos varias veces: se agrupan por tipo+idioma+nombre.
   function pistasSubs() {
-    var r = [], tt = video.textTracks;
-    if (tt) for (var i = 0; i < tt.length; i++) if (!tt[i].kind || /subtitles|captions|forced/.test(tt[i].kind)) r.push({ i: i, nombre: nombrePista(tt[i], i), act: tt[i].mode === 'showing' });
+    var r = [], vistos = {}, tt = video.textTracks;
+    if (tt) for (var i = 0; i < tt.length; i++) {
+      var t = tt[i];
+      if (t.kind && !/subtitles|captions|forced/.test(t.kind)) continue;
+      var clave = (t.kind || '') + '|' + String(t.language || '').toLowerCase() + '|' + String(t.label || '').toLowerCase();
+      if (vistos[clave] !== undefined) { var g = r[vistos[clave]]; g.copias.push(i); if (t.mode === 'showing') g.act = true; continue; }
+      vistos[clave] = r.length;
+      r.push({ i: i, copias: [i], nombre: nombrePista(t, i), act: t.mode === 'showing' });
+    }
     return r;
   }
+
 
   function verVod(lista, i, op) {
     var it = lista[i];
@@ -1182,6 +1191,7 @@
       if (at && op) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === op.i); avisarBreve('Audio: ' + esc(op.nombre)); }
     } else {
       var tt = video.textTracks;
+      // Solo una copia visible (la primera del idioma elegido); el resto, apagadas.
       if (tt) for (var k = 0; k < tt.length; k++) tt[k].mode = (k === op.i ? 'showing' : 'disabled');
       avisarBreve(op.i < 0 ? 'Subtítulos desactivados' : 'Subtítulos: ' + esc(op.nombre));
     }
@@ -1382,7 +1392,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261130-1737';
+  var VERSION = '20261130-2116';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
