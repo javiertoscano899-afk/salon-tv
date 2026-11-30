@@ -91,6 +91,17 @@
       verPeliDesdeMovil(m);
     } else if (m.t === 'ver' && m.tipo === 'ep' && m.serie && m.ep) {
       verEpisodioDesdeMovil(m);
+    } else if (m.t === 'avisar' && typeof m.k === 'string' && m.ini) {
+      // Aviso puesto (o quitado) desde la parrilla del móvil: lo guarda la tele, que es quien avisa.
+      var c = canales[buscarClave(m.k)];
+      if (c) {
+        var clave = c.sid + ':' + m.ini;
+        if (avisos[clave]) delete avisos[clave];
+        else avisos[clave] = { k: c.k, ini: +m.ini, fin: +m.fin, titulo: String(m.titulo || ''), n: c.n, nombre: c.nombre };
+        almacen.guardar('avisos', avisos);
+        log('mando · aviso cambiado desde el móvil · avisos=' + Object.keys(avisos).length);
+        if (pantalla === 'parrilla') pintarParrilla();
+      }
     } else if (m.t === 'progreso') {
       enviarProgreso();
     } else if (m.t === 'fav' && typeof m.k === 'string' && buscarClave(m.k) >= 0) {
@@ -237,6 +248,7 @@
                  img: it.img || '', d: d, t: Math.floor(video.currentTime || 0), pausa: !!video.paused, ep: it.tipo === 'ep' };
     }
     var fl = []; for (var fk in favs) fl.push(fk); s.favs = fl;
+    var av = []; for (var ak in avisos) av.push(avisos[ak].k + ':' + avisos[ak].ini); s.avisos = av;   // para marcar 🔔 en la parrilla del móvil
     var ca = campoActivo(), cs = campoSeleccionado();
     if (ca) s.campo = { id: ca.id, etiqueta: ca.etiqueta, clave: ca.clave, valor: ca.el.value || '' };
     else if (cs) s.campoSel = { id: cs.id, etiqueta: cs.etiqueta };
