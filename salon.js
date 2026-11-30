@@ -693,7 +693,7 @@
       setTimeout(function () { if (!vod) return; vod.reanudar = t; video.src = rutaVod(it.tipo, it.id, it.ext); try { video.play(); } catch (e) {} }, 2000);
       return;
     }
-    avisar('Esta película no se puede reproducir en esta tele.');
+    avisar(c === 4 ? 'Este archivo no se puede abrir.<br><span style="font-size:22px;color:#9aa0a6">Suele ser un archivo dañado o vacío en el servidor. Prueba otro.</span>' : 'Se ha cortado la conexión con el servidor.<br><span style="font-size:22px;color:#9aa0a6">Vuelve a abrirlo: seguirá desde donde ibas.</span>');
     setTimeout(function () { if (pantalla === 'peli') salirVod(); }, 2500);
   }
 
