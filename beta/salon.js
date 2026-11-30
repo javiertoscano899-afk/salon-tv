@@ -1,4 +1,5 @@
 /* ElTerrónTV (antes «Salón TV») · app propia para la tele Hisense VIDAA del salón.
+ * ⚠ ARCHIVO GENERADO: no editar aquí. Se edita en app/fuente/*.js y se monta con herramientas/construir.sh.
  * ES5 puro (motor Chrome 53 / Opera 40). Resolución fija 1280x720.
  * Teclas dentro de la app instalada: flechas 37-40, OK 13, ATRÁS 8, números 48-57.
  *
@@ -8,6 +9,7 @@
 (function () {
   'use strict';
 
+  // ─── pieza 01-base.js: utilidades, memoria, registro, servidor, guía de programación, reloj. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ utilidades
   function $(id) { return document.getElementById(id); }
   function mostrar(el, si) { el.className = el.className.replace(/\s*oculto/g, '') + (si ? '' : ' oculto'); }
@@ -244,6 +246,7 @@
   }
   setInterval(pintarReloj, 20000);
 
+  // ─── pieza 02-directo.js: reproducción en directo (dos vías), zapeo, barra de canal, número tecleado. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ reproducción en directo
   var video = $('video'), hls = null, motorUsado = '', tPedido = 0, reintentos = 0, temporizadorReintento = null;
   var hayHlsJs = !!(window.Hls && window.Hls.isSupported && window.Hls.isSupported());
@@ -458,6 +461,7 @@
     reproducir(mejor);
   }
 
+  // ─── pieza 03-guia.js: pestañas y guía de canales. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ pestañas
   var TABS = [{ id: 'directo', nombre: 'En directo' }, { id: 'pelis', nombre: 'Películas' }, { id: 'series', nombre: 'Series' }, { id: 'ajustes', nombre: 'Ajustes' }];
   var tabs = { act: 0, sel: 0, foco: false };
@@ -623,6 +627,7 @@
     }
   }
 
+  // ─── pieza 04-biblioteca.js: películas, series y ficha de serie. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ películas y series: biblioteca
   // La tele reproduce MKV y MP4 con su propio reproductor (probado); AVI no.
   var COMPATIBLES = { mkv: 1, mp4: 1, m4v: 1, mov: 1, ts: 1, webm: 1 };
@@ -955,6 +960,7 @@
     pintarSerie();
   }
 
+  // ─── pieza 05-reproductor.js: reproductor de películas/episodios, audio y subtítulos. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ reproductor de películas y episodios
   var vod = null, tCtl = null, tSalto = null, saltoA = null, tGuardar = 0;
   var ctl = { foco: 'botones', bi: 0, menu: null, racha: 0, tRacha: 0 };
@@ -1258,6 +1264,7 @@
     else if (k === 'ok' && bs[ctl.bi] && !bs[ctl.bi].no) accionBoton(bs[ctl.bi].id);
   }
 
+  // ─── pieza 06-inicio.js: ajustes, teclado, datos por enlace, actualización y arranque. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ ajustes
   var aj = { sel: 0, filas: [], editando: null };
   function abrirAjustes() {
@@ -1408,7 +1415,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261130-2207';
+  var VERSION = '20261130-2222';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

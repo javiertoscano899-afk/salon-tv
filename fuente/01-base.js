@@ -1,0 +1,237 @@
+  // ─── pieza 01-base.js: utilidades, memoria, registro, servidor, guía de programación, reloj. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
+  // ================================================================ utilidades
+  function $(id) { return document.getElementById(id); }
+  function mostrar(el, si) { el.className = el.className.replace(/\s*oculto/g, '') + (si ? '' : ' oculto'); }
+  function visible(el) { return el.className.indexOf('oculto') < 0; }
+  function ahora() { return new Date().getTime(); }
+  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+  function horaDe(ms) { var d = new Date(ms); return dos(d.getHours()) + ':' + dos(d.getMinutes()); }
+  function hhmm(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return (h ? h + ':' + dos(m) : m) + ':' + dos(x);
+  }
+  function esLista(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
+  function primera(x) { return esLista(x) ? (x[0] || '') : (x || ''); }
+  function b64(t) { if (!t) return ''; try { return decodeURIComponent(escape(atob(t))); } catch (e) { return String(t); } }
+  // Solo direcciones de imagen razonables (http/https/data:image).
+  function urlImg(u) { u = String(primera(u) || ''); return /^(https?:\/\/|data:image\/)/i.test(u) ? u : ''; }
+  // <img> que se oculta si falla: debajo queda el texto de reserva.
+  function imgHtml(u, extra) {
+    u = urlImg(u);
+    return u ? '<img src="' + esc(u) + '"' + (extra || '') + ' onerror="this.style.visibility=\'hidden\'">' : '';
+  }
+  // Imagen fija de la página (fondos): se muestra solo cuando ha cargado.
+  function ponerImg(el, u) {
+    u = urlImg(u);
+    if (el.getAttribute && el.getAttribute('data-u') === u) return;
+    if (el.setAttribute) el.setAttribute('data-u', u);
+    el.style.visibility = 'hidden';
+    el.onload = function () { el.style.visibility = 'visible'; };
+    el.onerror = function () { el.style.visibility = 'hidden'; };
+    if (u) el.src = u; else if (el.removeAttribute) el.removeAttribute('src');
+  }
+
+  // Los registros técnicos van al Mac de casa (si está apagado, no pasa nada).
+  var REGISTRAR = /^(192\.168\.|10\.|127\.)/.test(location.hostname);
+  var MAC = 'http://192.168.0.201:8080';
+  function log(t) {
+    try {
+      if (REGISTRAR) {
+        var x = new XMLHttpRequest();
+        x.open('POST', '/key', true);
+        x.setRequestHeader('Content-Type', 'text/plain');
+        x.send('[salon' + (BETA ? ' β' : '') + '] ' + t);
+      } else {
+        // Desde https la tele no deja hacer XHR a http, pero sí cargar imágenes.
+        var im = new Image(); im.src = MAC + '/k.gif?m=' + encodeURIComponent('[salon' + (BETA ? ' β' : '') + '] ' + t) + '&r=' + Math.random();
+      }
+    } catch (e) {}
+  }
+
+  // Versión de pruebas (β): vive en …/beta/ y comparte la memoria de la tele con la versión buena.
+  // Para no estropear la buena: la cuenta (cfg) solo se lee; favoritos y progreso se comparten;
+  // el resto lo guarda aparte (empieza copiando lo de la buena).
+  var BETA = /\/beta\//.test(location.pathname) || /[#&]beta\b/.test(location.hash);
+  var COMPARTIDOS = { cfg: 1, favs: 1, progreso: 1 };
+  function claveAlmacen(k) { return BETA && !COMPARTIDOS[k] ? 'salonb.' + k : 'salon.' + k; }
+  var almacen = {
+    leer: function (k, def) {
+      try {
+        var v = localStorage.getItem(claveAlmacen(k));
+        if (v === null && BETA && !COMPARTIDOS[k]) v = localStorage.getItem('salon.' + k);
+        return v === null ? def : JSON.parse(v);
+      } catch (e) { return def; }
+    },
+    guardar: function (k, v) {
+      if (BETA && k === 'cfg') return false;   // la β nunca cambia la cuenta guardada
+      try { localStorage.setItem(claveAlmacen(k), JSON.stringify(v)); return true; } catch (e) { return false; }
+    },
+    borrar: function (k) { if (BETA && COMPARTIDOS[k]) return; try { localStorage.removeItem(claveAlmacen(k)); } catch (e) {} }
+  };
+
+  // ================================================================ canales públicos de prueba
+  var DEMO = [
+    ['La 1', 'RTVE', 'https://rtvelivestream.rtve.es/rtvesec/la1/la1_main_dvr.m3u8'],
+    ['Teledeporte', 'RTVE', 'https://rtvelivestream.rtve.es/rtvesec/tdp/tdp_main.m3u8'],
+    ['Clan', 'RTVE', 'https://lge-lgla2.otteravision.com/lge/lgcla/lgcla.m3u8'],
+    ['TV3', 'Autonómicas', 'https://directes3-tv-cat.3catdirectes.cat/live-content/tv3-hls/master.m3u8'],
+    ['Canal Sur Andalucía', 'Autonómicas', 'https://dfk2a268yviz9.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-ddiii1m6jt6of/CanalSurAndaluciaES.m3u8'],
+    ['Canal Sur 2', 'Autonómicas', 'https://cdnlive.codev8.net/rtvalive/smil:channel22.smil/playlist.m3u8'],
+    ['Trece', 'Nacionales', 'https://play.cdn.enetres.net/091DB7AFBD77442B9BA2F141DCC182F5021/live.smil/playlist.m3u8'],
+    ['France 24 Español', 'Noticias', 'https://live.france24.com/hls/live/2037220-b/F24_ES_HI_HLS/master_5000.m3u8'],
+    ['Prueba técnica (Big Buck Bunny)', 'Pruebas', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8']
+  ];
+
+  // ================================================================ estado
+  var cfg = almacen.leer('cfg', { fuente: 'demo', servidor: '', usuario: '', clave: '', motor: 'auto' });
+  var favs = almacen.leer('favs', {});           // clave de canal -> 1
+  var canales = [];                               // {n, nombre, cat, url, k, logo, sid}
+  var cats = [];                                  // {id, nombre}
+  var actual = -1, anterior = -1;                 // índices en canales
+  var pantalla = 'tv';                            // tv | guia | bib | serie | peli | ajustes
+  var vivoParado = false;                         // el directo se paró al entrar en películas/series
+
+  // ================================================================ servidor (Xtream)
+  function cargarDemo() {
+    canales = []; var vistas = {}; cats = [];
+    for (var i = 0; i < DEMO.length; i++) {
+      var c = DEMO[i];
+      if (!vistas[c[1]]) { vistas[c[1]] = 1; cats.push({ id: c[1], nombre: c[1] }); }
+      canales.push({ n: i + 1, nombre: c[0], cat: c[1], url: c[2], k: 'd' + i, logo: '', sid: '' });
+    }
+    log('lista de prueba cargada · canales=' + canales.length);
+  }
+
+  // Desde una página https la tele bloquea peticiones http: si la app va por https, el servidor también.
+  function base() {
+    var b = cfg.servidor.replace(/^\s+|\s+$/g, '').replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(b)) b = 'https://' + b;
+    if (location.protocol === 'https:') b = b.replace(/^http:\/\//i, 'https://');
+    return b;
+  }
+  function api(accion, ok, ko) {
+    var url = base() + '/player_api.php?username=' + encodeURIComponent(cfg.usuario) + '&password=' + encodeURIComponent(cfg.clave) +
+              (accion ? '&action=' + accion : '');
+    var x = new XMLHttpRequest(), t0 = ahora();
+    x.open('GET', url, true);
+    x.timeout = 60000;
+    x.onload = function () {
+      if (x.status !== 200) { ko('HTTP ' + x.status); return; }
+      var d; try { d = JSON.parse(x.responseText); } catch (e) { ko('respuesta no válida'); return; }
+      log('api ' + (accion.split('&')[0] || 'login') + ' ok · ' + Math.round(x.responseText.length / 1024) + ' KB · ' + (ahora() - t0) + ' ms');
+      ok(d);
+    };
+    x.onerror = function () { ko('sin conexión con el servidor (red o CORS)'); };
+    x.ontimeout = function () { ko('el servidor tarda demasiado'); };
+    x.send();
+  }
+  // El servidor a veces responde con el permiso CORS de otra web: reintentar suele bastar.
+  function apiR(accion, ok, ko, intentos) {
+    intentos = intentos || 4;
+    api(accion, ok, function (m) {
+      if (intentos <= 1) { ko(m); return; }
+      log('api ' + (accion.split('&')[0] || 'login') + ' reintento · ' + m);
+      setTimeout(function () { apiR(accion, ok, ko, intentos - 1); }, 800);
+    });
+  }
+  var memo = {};                                   // respuestas ya descargadas en esta sesión
+  function pedir(accion, ok, ko) {
+    if (memo[accion]) { ok(memo[accion]); return; }
+    apiR(accion, function (d) { memo[accion] = d; ok(d); }, ko || function () {});
+  }
+
+  function urlVivo(sid) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + sid + '.m3u8'; }
+
+  function cargarXtream(listo, fallo) {
+    apiR('', function (d) {
+      if (!d || !d.user_info || String(d.user_info.auth) !== '1') { fallo('usuario o contraseña no válidos'); return; }
+      log('login ok · estado=' + (d.user_info.status || '?') + ' · conexiones=' + (d.user_info.active_cons || '?') + '/' + (d.user_info.max_connections || '?'));
+      apiR('get_live_categories', function (lc) {
+        // La lista completa llega con un permiso CORS caducado: se pide categoría a categoría (4 a la vez).
+        streamsPorCategoria(lc || [], function (ls) {
+          cats = [];
+          for (var i = 0; i < (lc || []).length; i++) cats.push({ id: String(lc[i].category_id), nombre: lc[i].category_name });
+          canales = [];
+          for (var j = 0; j < (ls || []).length; j++) {
+            var s = ls[j];
+            canales.push({ n: parseInt(s.num, 10) || (j + 1), nombre: s.name || ('Canal ' + (j + 1)), cat: String(s.category_id),
+                           url: urlVivo(s.stream_id), k: 'x' + s.stream_id, sid: String(s.stream_id), logo: urlImg(s.stream_icon) });
+          }
+          canales.sort(function (a, c) { return a.n - c.n; });
+          // Copia compacta para arrancar al instante la próxima vez.
+          var compacta = { v: 2, cats: cats, ch: [] };
+          for (var m = 0; m < canales.length; m++) compacta.ch.push([canales[m].n, canales[m].nombre, canales[m].cat, canales[m].sid, canales[m].logo]);
+          var guardada = almacen.guardar('cache', compacta);
+          log('lista propia cargada · canales=' + canales.length + ' · categorías=' + cats.length + ' · copia local=' + guardada);
+          listo();
+        }, fallo);
+      }, fallo);
+    }, fallo);
+  }
+
+  function streamsPorCategoria(lc, ok, ko) {
+    var todos = [], vistos = {}, sig = 0, pendientes = lc.length, malas = 0, terminado = false;
+    if (!pendientes) { apiR('get_live_streams', ok, ko); return; }
+    function una() {
+      if (sig >= lc.length) return;
+      var id = lc[sig++].category_id;
+      apiR('get_live_streams&category_id=' + encodeURIComponent(id), function (ls) {
+        for (var i = 0; i < (ls || []).length; i++) { var k = ls[i].stream_id; if (!vistos[k]) { vistos[k] = 1; todos.push(ls[i]); } }
+        hecha();
+      }, function () { malas++; hecha(); });
+    }
+    function hecha() {
+      pendientes--;
+      if (pendientes > 0) { una(); return; }
+      if (terminado) return; terminado = true;
+      log('canales por categoría · categorías fallidas=' + malas + '/' + lc.length);
+      if (!todos.length) ko('no se pudo descargar la lista de canales'); else ok(todos);
+    }
+    for (var n = 0; n < 4; n++) una();
+  }
+
+  function cargarCache() {
+    var c = almacen.leer('cache', null);
+    if (!c || !c.ch) return false;
+    cats = c.cats || []; canales = [];
+    for (var i = 0; i < c.ch.length; i++) {
+      var x = c.ch[i];
+      canales.push({ n: x[0], nombre: x[1], cat: x[2], url: urlVivo(x[3]), k: 'x' + x[3], sid: String(x[3]), logo: x[4] || '' });
+    }
+    log('lista desde copia local · canales=' + canales.length + ' · con logos=' + (c.v === 2));
+    return canales.length > 0;
+  }
+
+  // ================================================================ guía de programación (EPG)
+  var epgMemo = {};                                // sid -> {t, l:[{ini, fin, titulo, desc}]}
+  function epg(c, cb) {
+    if (!c || !c.sid || cfg.fuente !== 'xtream') { cb(null); return; }
+    var m = epgMemo[c.sid];
+    if (m && ahora() - m.t < 10 * 60000) { cb(vigentes(m.l)); return; }
+    api('get_short_epg&stream_id=' + encodeURIComponent(c.sid) + '&limit=4', function (d) {
+      var l = [], x = (d && d.epg_listings) || [];
+      for (var i = 0; i < x.length; i++) {
+        var ini = parseInt(x[i].start_timestamp, 10) * 1000, fin = parseInt(x[i].stop_timestamp, 10) * 1000;
+        if (ini && fin) l.push({ ini: ini, fin: fin, titulo: b64(x[i].title), desc: b64(x[i].description) });
+      }
+      epgMemo[c.sid] = { t: ahora(), l: l };
+      cb(vigentes(l));
+    }, function () { cb(null); });
+  }
+  function vigentes(l) {
+    var t = ahora(), r = [];
+    for (var i = 0; i < (l || []).length; i++) if (l[i].fin > t) r.push(l[i]);
+    return r.length ? r : null;
+  }
+  function pct(p) { var t = ahora(); return Math.max(0, Math.min(100, 100 * (t - p.ini) / Math.max(1, p.fin - p.ini))); }
+
+  // ================================================================ reloj
+  function pintarReloj() {
+    var h = horaDe(ahora());
+    var r = $('reloj'); if (r) r.innerHTML = h;
+    $('barraHora').innerHTML = h;
+  }
+  setInterval(pintarReloj, 20000);
+

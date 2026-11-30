@@ -1,0 +1,214 @@
+  // ─── pieza 06-inicio.js: ajustes, teclado, datos por enlace, actualización y arranque. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
+  // ================================================================ ajustes
+  var aj = { sel: 0, filas: [], editando: null };
+  function abrirAjustes() {
+    pantalla = 'ajustes';
+    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); ocultarTabs();
+    mostrar($('ajustes'), true);
+    $('inServidor').value = cfg.servidor; $('inUsuario').value = cfg.usuario; $('inClave').value = cfg.clave;
+    aj.filas = $('ajustes').querySelectorAll('.aj');
+    aj.sel = 0;
+    $('ajEstado').innerHTML = (cfg.fuente === 'xtream' ? 'Ahora mismo: tus canales.' : 'Ahora mismo: canales públicos de prueba.') + ' <span class="gris">· versión ' + VERSION + (BETA ? ' β' : '') + '</span>' +
+      (BETA ? '<br><span class="gris">Versión de pruebas: aquí no se guardan cambios de la cuenta (hazlos en la app normal).</span>' : '');
+    pintarAjustes();
+    log('ajustes abiertos');
+  }
+  function pintarAjustes() {
+    for (var i = 0; i < aj.filas.length; i++) aj.filas[i].className = aj.filas[i].className.replace(/\s*sel/g, '') + (i === aj.sel ? ' sel' : '');
+  }
+  function cerrarAjustes() {
+    if (aj.editando) { try { aj.editando.blur(); } catch (e) {} aj.editando = null; }
+    mostrar($('ajustes'), false);
+    pantalla = 'tv';
+    if (canales.length) { reanudarVivo(); abrirGuia(); }
+  }
+  function leerCampos() {
+    var s = $('inServidor').value.replace(/^\s+|\s+$/g, '');
+    if (s && !/^https?:\/\//i.test(s)) s = 'https://' + s;
+    cfg.servidor = s.replace(/\/+$/, '');
+    cfg.usuario = $('inUsuario').value.replace(/^\s+|\s+$/g, '');
+    cfg.clave = $('inClave').value.replace(/^\s+|\s+$/g, '');
+  }
+  function accionAjustes(a) {
+    if (a === 'volver') { cerrarAjustes(); return; }
+    if (a === 'demo') {
+      cfg.fuente = 'demo'; almacen.guardar('cfg', cfg);
+      cargarDemo(); parar(); actual = -1; anterior = -1; vivoParado = false;
+      $('ajEstado').innerHTML = '✔ Canales de prueba cargados.';
+      setTimeout(function () { cerrarAjustes(); }, 600);
+      return;
+    }
+    if (a === 'guardar') {
+      leerCampos();
+      if (!cfg.servidor || !cfg.usuario || !cfg.clave) { $('ajEstado').innerHTML = 'Rellena servidor, usuario y contraseña.'; return; }
+      $('ajEstado').innerHTML = 'Conectando con tu servidor…';
+      log('probando datos propios (no se registran)');
+      cargarXtream(function () {
+        cfg.fuente = 'xtream'; almacen.guardar('cfg', cfg);
+        parar(); actual = -1; anterior = -1; vivoParado = false;
+        $('ajEstado').innerHTML = '✔ ' + canales.length + ' canales cargados.';
+        setTimeout(function () { cerrarAjustes(); }, 800);
+      }, function (motivo) {
+        log('fallo al cargar datos propios · ' + motivo);
+        $('ajEstado').innerHTML = '✘ ' + esc(motivo) + '. Revisa los datos.';
+      });
+    }
+  }
+  function teclaAjustes(k) {
+    var fila = aj.filas[aj.sel];
+    if (aj.editando) {
+      if (k === 'ok' || k === 'arriba' || k === 'abajo' || k === 'atras') {
+        try { aj.editando.blur(); } catch (e) {}
+        aj.editando = null;
+        if (k === 'abajo' || k === 'ok') { aj.sel = Math.min(aj.filas.length - 1, aj.sel + 1); }
+        if (k === 'arriba') { aj.sel = Math.max(0, aj.sel - 1); }
+        pintarAjustes();
+        return true;
+      }
+      return false; // flechas izquierda/derecha y letras van al campo
+    }
+    if (k === 'arriba') { aj.sel = Math.max(0, aj.sel - 1); pintarAjustes(); }
+    else if (k === 'abajo') { aj.sel = Math.min(aj.filas.length - 1, aj.sel + 1); pintarAjustes(); }
+    else if (k === 'atras') { cerrarAjustes(); }
+    else if (k === 'ok') {
+      var input = fila.querySelector('input');
+      if (input) { aj.editando = input; input.focus(); try { if (window.Hisense_enableVKB) Hisense_enableVKB(); } catch (e) {} }
+      else accionAjustes(fila.getAttribute('data-accion'));
+    }
+    return true;
+  }
+
+  // ================================================================ teclado
+  function nombreTecla(e) {
+    var c = e.keyCode;
+    if (c === 38) return 'arriba';
+    if (c === 40) return 'abajo';
+    if (c === 37) return 'izquierda';
+    if (c === 39) return 'derecha';
+    if (c === 13) return 'ok';
+    if (c === 8 || c === 27 || c === 461 || c === 10009) return 'atras';
+    if (c >= 48 && c <= 57) return 'd' + (c - 48);
+    if (c >= 96 && c <= 105) return 'd' + (c - 96);
+    if (c === 33 || c === 427) return 'canal+';
+    if (c === 34 || c === 428) return 'canal-';
+    if (c === 415 || c === 250) return 'play';
+    if (c === 19) return 'pausa';
+    if (c === 413 || c === 178) return 'stop';
+    if (c === 417 || c === 228) return 'ff';
+    if (c === 412 || c === 227) return 'rew';
+    if (c === 10252 || c === 179) return 'playpausa';
+    return '';
+  }
+
+  window.addEventListener('keydown', function (e) {
+    var k = nombreTecla(e);
+    if (!k) { log('tecla sin uso · keyCode=' + e.keyCode); return; }
+    if (pantalla !== 'peli' && !(pantalla === 'tv' && /^(play|playpausa)$/.test(k)) && /^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) return;
+    if (pantalla === 'ajustes') { if (teclaAjustes(k)) e.preventDefault(); return; }
+    e.preventDefault();
+    if (pantalla === 'peli') { teclaPeli(k); return; }
+    var esNumero = /^d\d$/.test(k);
+    if (pantalla === 'bib') { if (!esNumero) teclaBib(k); return; }
+    if (pantalla === 'serie') { if (!esNumero) teclaSerie(k); return; }
+    if (esNumero) { digito(k.charAt(1)); return; }
+    if (pantalla === 'guia') { teclaGuia(k); return; }
+    // Pantalla de TV
+    if (!canales.length) { abrirAjustes(); return; }
+    if (k === 'ok' || k === 'izquierda') abrirGuia();
+    else if (k === 'arriba' || k === 'canal+') zapear(1);
+    else if (k === 'abajo' || k === 'canal-') zapear(-1);
+    else if (k === 'atras') { if (anterior >= 0) reproducir(anterior); else abrirGuia(); }
+    else if (k === 'derecha') mostrarBarra();
+    else if ((k === 'play' || k === 'playpausa') && actual >= 0 && canales[actual].sid && hayHlsJs) {
+      // Probar el canal con el otro reproductor (se recuerda si va bien).
+      var otra = viaActual === 'hls' ? 'ts' : 'hls';
+      reproducir(actual, false, otra);
+      avisarBreve(otra === 'ts' ? 'Reproductor de la tele' : 'Reproductor de la app');
+    }
+  }, true);
+
+  document.addEventListener('click', function () { try { window.focus(); } catch (e) {} }, false);
+
+  // ================================================================ datos recibidos desde el Mac
+  // El instalador puede abrir la app con #c=<base64 de {"s","u","p"}> para no teclear con el mando.
+  function leerDatosDeEnlace() {
+    var m = /[#&]c=([A-Za-z0-9+\/=_-]+)/.exec(location.hash || '');
+    if (!m) return;
+    try {
+      var d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+      if (d && d.s && d.u && d.p) {
+        var cambia = d.s !== cfg.servidor || d.u !== cfg.usuario || d.p !== cfg.clave;
+        cfg.servidor = d.s; cfg.usuario = d.u; cfg.clave = d.p; cfg.fuente = 'xtream';
+        almacen.guardar('cfg', cfg);
+        if (cambia) { almacen.borrar('cache'); almacen.borrar('ultimo'); }
+        log('datos recibidos por enlace · nuevos=' + cambia);
+      }
+    } catch (e) { log('enlace con datos no válido'); }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  }
+
+  // ================================================================ actualización automática
+  // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
+  var VERSION = '__VERSION__';
+  function comprobarVersion() {
+    if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', 'version.txt?t=' + ahora(), true);
+      x.onload = function () {
+        var v = String(x.responseText || '').replace(/\s+/g, '');
+        if (x.status !== 200 || !v || v === VERSION || pantalla === 'peli') return;
+        var ultima = almacen.leer('recarga', 0);
+        if (ahora() - ultima < 5 * 60000) return;   // evita recargar en bucle si la tele aún da la versión vieja
+        almacen.guardar('recarga', ahora());
+        log('versión nueva ' + v + ' (tenía ' + VERSION + ') · recargando');
+        location.replace(location.pathname + '?v=' + encodeURIComponent(v));
+      };
+      x.send();
+    } catch (e) {}
+  }
+  setInterval(comprobarVersion, 10 * 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) comprobarVersion(); }, false);
+
+  // ================================================================ arranque
+  function arrancar() {
+    leerDatosDeEnlace();
+    pintarReloj();
+    log('versión ' + VERSION);
+    setTimeout(comprobarVersion, 3000);
+    var ok = false;
+    if (cfg.fuente === 'xtream' && cfg.servidor) {
+      ok = cargarCache();
+      var antiguos = canales;
+      // Refrescamos la lista en segundo plano sin interrumpir lo que se ve.
+      cargarXtream(function () {
+        // La lista nueva puede traer otro orden: recolocamos el canal actual y el anterior por su clave.
+        actual = buscarClave(actual >= 0 && antiguos[actual] ? antiguos[actual].k : null);
+        anterior = buscarClave(anterior >= 0 && antiguos[anterior] ? antiguos[anterior].k : null);
+        log('lista refrescada');
+        if (pantalla === 'guia') {
+          var cat = g.catsVista[g.cat] && g.catsVista[g.cat].id;
+          construirCatsVista();
+          for (var i = 0; i < g.catsVista.length; i++) if (g.catsVista[i].id === cat) g.cat = i;
+          filtrar(); g.sel = Math.min(g.sel, Math.max(0, g.lista.length - 1)); pintarGuia();
+        }
+        if (!ok) { avisar(''); empezar(); }
+      }, function (m) {
+        log('no se pudo refrescar · ' + m);
+        if (!ok) { avisar(''); abrirAjustes(); $('ajEstado').innerHTML = '✘ ' + esc(m) + '.'; }
+      });
+      if (!ok) { avisar('Cargando tus canales…'); return; }
+    } else {
+      cargarDemo(); ok = true;
+    }
+    empezar();
+  }
+  function buscarClave(k) { if (k === null) return -1; for (var i = 0; i < canales.length; i++) if (canales[i].k === k) return i; return -1; }
+  function empezar() {
+    var ultimo = almacen.leer('ultimo', null), idx = -1;
+    for (var i = 0; i < canales.length; i++) if (canales[i].k === ultimo) { idx = i; break; }
+    if (idx >= 0) reproducir(idx); else abrirGuia();
+  }
+
+  arrancar();
+})();

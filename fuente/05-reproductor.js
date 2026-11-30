@@ -1,0 +1,304 @@
+  // ─── pieza 05-reproductor.js: reproductor de películas/episodios, audio y subtítulos. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
+  // ================================================================ reproductor de películas y episodios
+  var vod = null, tCtl = null, tSalto = null, saltoA = null, tGuardar = 0;
+  var ctl = { foco: 'botones', bi: 0, menu: null, racha: 0, tRacha: 0 };
+  var IDIOMAS = { spa: 'Español', es: 'Español', esp: 'Español', 'es-es': 'Español', lat: 'Español (Latino)', 'es-419': 'Español (Latino)', 'es-mx': 'Español (Latino)',
+                  eng: 'Inglés', en: 'Inglés', fre: 'Francés', fra: 'Francés', fr: 'Francés', ger: 'Alemán', deu: 'Alemán', de: 'Alemán', ita: 'Italiano', it: 'Italiano',
+                  por: 'Portugués', pt: 'Portugués', cat: 'Català', ca: 'Català', jpn: 'Japonés', ja: 'Japonés', kor: 'Coreano', ko: 'Coreano', und: 'Sin idioma' };
+  function nombrePista(tr, i) {
+    var l = String(tr.language || '').toLowerCase(), nom = IDIOMAS[l] || IDIOMAS[l.split('-')[0]] || '';
+    var lab = String(tr.label || '');
+    if (lab && nom && lab.toLowerCase().indexOf(nom.toLowerCase().slice(0, 4)) < 0) return nom + ' · ' + lab;
+    return lab || nom || (l ? l.toUpperCase() : 'Pista ' + (i + 1));
+  }
+  function pistasAudio() { var r = [], at = video.audioTracks; if (at) for (var i = 0; i < at.length; i++) r.push({ i: i, nombre: nombrePista(at[i], i), act: !!at[i].enabled }); return r; }
+  // La tele va añadiendo las mismas pistas de subtítulos varias veces: se agrupan por tipo+idioma+nombre.
+  function pistasSubs() {
+    var r = [], vistos = {}, tt = video.textTracks;
+    if (tt) for (var i = 0; i < tt.length; i++) {
+      var t = tt[i];
+      if (t.kind && !/subtitles|captions|forced/.test(t.kind)) continue;
+      var clave = (t.kind || '') + '|' + String(t.language || '').toLowerCase() + '|' + String(t.label || '').toLowerCase();
+      if (vistos[clave] !== undefined) { var g = r[vistos[clave]]; g.copias.push(i); if (t.mode === 'showing') g.act = true; continue; }
+      vistos[clave] = r.length;
+      r.push({ i: i, copias: [i], nombre: nombrePista(t, i), act: t.mode === 'showing' });
+    }
+    return r;
+  }
+
+
+  function verVod(lista, i, op) {
+    var it = lista[i];
+    if (vod) guardarProgreso();
+    var volver = (op && op.volver) || (vod && vod.volver) || 'bib';
+    vod = null; motorUsado = ''; clearTimeout(tSalto); saltoA = null;
+    parar();
+    if (actual >= 0 && !vivoParado) vivoParado = true;
+    vod = { lista: lista, i: i, it: it, reanudar: progreso[it.k] ? progreso[it.k].t : 0, errores: 0, volver: volver };
+    motorUsado = 'vod'; tPedido = ahora();
+    pantalla = 'peli';
+    mostrar($('bib'), false); mostrar($('serie'), false); ocultarTabs(); cerrarMenu();
+    mostrar($('fondo'), true);
+    avisar('Cargando…');
+    $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
+    $('ctlNombre').innerHTML = esc(it.nombre);
+    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · reanudar=' + (vod.reanudar > 0));
+    video.src = rutaVod(it.tipo, it.id, it.ext);
+    try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    ctl.foco = 'botones'; ctl.bi = -1;
+    mostrarCtl();
+  }
+  // Con algunos archivos (audio E-AC3) la tele tarda en conocer la duración y las pistas:
+  // reanudar y elegir idioma cuando ya se sepan, no en el primer aviso.
+  function prepararVod() {
+    if (!vod) return;
+    var d = video.duration;
+    if (!vod.reanudado && d > 0 && d !== Infinity) {
+      vod.reanudado = true;
+      if (vod.reanudar > 30 && vod.reanudar < d - 60) {
+        try { video.currentTime = vod.reanudar; } catch (e) {}
+        avisarBreve('Continuando desde ' + hhmm(vod.reanudar));
+      }
+      vod.reanudar = 0;
+    }
+    var at = video.audioTracks;
+    if (!vod.idiomaHecho && at && at.length > 0) {
+      vod.idiomaHecho = true;
+      if (at.length > 1) for (var i = 0; i < at.length; i++) if (/^(es|spa)/i.test(at[i].language || '') || /espa/i.test(at[i].label || '')) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === i); break; }
+      log('película lista · ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') + ' · pistas audio=' + at.length + ' · ' + (ahora() - tPedido) + ' ms');
+    }
+    // Registro técnico de las pistas que la tele deja ver a la página (para saber si se pueden controlar los subtítulos).
+    if (!vod.pistasLog && video.readyState >= 1 && d > 0) {
+      vod.pistasLog = true;
+      var tt = video.textTracks, desc = [];
+      if (tt) for (var t = 0; t < tt.length; t++) desc.push((tt[t].kind || '?') + ':' + (tt[t].language || '?') + ':' + tt[t].mode);
+      var au = []; if (at) for (var a = 0; a < at.length; a++) au.push((at[a].language || '?') + (at[a].enabled ? '*' : ''));
+      var props = []; for (var pp in video) if (/subt|caption|track/i.test(pp)) props.push(pp);
+      log('pistas · audio=[' + au.join(',') + '] · texto=' + (tt ? tt.length : 'no') + ' [' + desc.join(',') + '] · propiedades=' + props.join(','));
+    }
+    if (visible($('ctl'))) pintarCtl();
+  }
+  video.addEventListener('loadedmetadata', prepararVod, false);
+  video.addEventListener('durationchange', prepararVod, false);
+  video.addEventListener('playing', prepararVod, false);
+  video.addEventListener('timeupdate', function () {
+    if (!vod) return;
+    if (visible($('ctl'))) pintarCtl();
+    if (ahora() - tGuardar > 10000) { tGuardar = ahora(); guardarProgreso(); }
+  }, false);
+  video.addEventListener('pause', function () { if (vod) { guardarProgreso(); mostrarCtl(); } }, false);
+  video.addEventListener('play', function () { if (vod) mostrarCtl(); }, false);
+  video.addEventListener('ended', function () {
+    if (!vod) return;
+    delete progreso[vod.it.k]; almacen.guardar('progreso', progreso);
+    var sig = vod.lista[vod.i + 1];
+    log('película terminada · siguiente=' + !!(sig && vod.it.tipo === 'ep'));
+    if (sig && vod.it.tipo === 'ep' && compatible(sig)) { avisarBreve('Siguiente episodio…'); verVod(vod.lista, vod.i + 1); }
+    else salirVod();
+  }, false);
+
+  function guardarProgreso() {
+    if (!vod || !vod.reanudado || !(video.currentTime > 0) || !(video.duration > 0) || video.duration === Infinity) return;
+    var it = vod.it, t = video.currentTime, d = video.duration;
+    if (t > d - 90) delete progreso[it.k];
+    else if (t >= 30) progreso[it.k] = { t: Math.floor(t), d: Math.floor(d), ts: ahora(), nombre: it.nombre, tipo: it.tipo, id: it.id, ext: it.ext,
+                                         serie: it.serie || '', img: it.img || '', sid: it.sid || '' };
+    var ks = []; for (var k in progreso) ks.push(k);
+    if (ks.length > 40) { ks.sort(function (a, b) { return progreso[a].ts - progreso[b].ts; }); for (var i = 0; i < ks.length - 40; i++) delete progreso[ks[i]]; }
+    almacen.guardar('progreso', progreso);
+  }
+
+  function errorVod() {
+    if (!vod) return;
+    var c = video.error ? video.error.code : '?';
+    log('error de película · código=' + c + ' · formato=' + vod.it.ext + ' · tipo=' + vod.it.tipo + ' · códecs=' + (vod.it.cod || '?') + ' · red=' + video.networkState + ' · listo=' + video.readyState + ' · ' + (ahora() - tPedido) + ' ms');
+    if (vod.errores++ < 1 && c !== 4) {
+      var t = video.currentTime || 0, it = vod.it;
+      avisar('Reconectando…');
+      setTimeout(function () { if (!vod) return; vod.reanudar = t; vod.reanudado = false; video.src = rutaVod(it.tipo, it.id, it.ext); try { video.play(); } catch (e) {} }, 2000);
+      return;
+    }
+    avisar(c === 4 ? 'Este archivo no se puede abrir.<br><span class="gris" style="font-size:21px">Suele ser un archivo dañado o vacío en el servidor. Prueba otro.</span>' : 'Se ha cortado la conexión con el servidor.<br><span class="gris" style="font-size:21px">Vuelve a abrirlo: seguirá desde donde ibas.</span>');
+    setTimeout(function () { if (pantalla === 'peli') salirVod(); }, 3000);
+  }
+
+  function salirVod() {
+    guardarProgreso();
+    var volver = vod ? vod.volver : 'bib';
+    vod = null; motorUsado = ''; clearTimeout(tSalto); saltoA = null;
+    parar(); avisar(''); cerrarMenu();
+    mostrar($('ctl'), false); mostrar($('ctlPausa'), false);
+    if (volver === 'serie') { pantalla = 'serie'; mostrar($('serie'), true); pintarSerie(); return; }
+    pantalla = 'bib';
+    mostrar($('bib'), true); mostrarTabs(bib.modo);
+    if (bib.cats[bib.ci] && bib.cats[bib.ci].id === '*seguir') bib.items = listaSeguir();
+    bib.sel = Math.min(bib.sel, Math.max(0, bib.items.length - 1));
+    pintarBib();
+  }
+
+  // ---- controles en pantalla
+  function botones() {
+    var b = [], ep = vod && vod.it.tipo === 'ep', l = vod ? vod.lista : [], i = vod ? vod.i : 0;
+    var au = pistasAudio(), su = pistasSubs(), auAct = '', suAct = 'No';
+    for (var a = 0; a < au.length; a++) if (au[a].act) auAct = au[a].nombre;
+    for (var c = 0; c < su.length; c++) if (su[c].act) suAct = su[c].nombre;
+    if (ep && l.length > 1) b.push({ id: 'ant', html: '◀◀ Anterior', no: i <= 0 });
+    b.push({ id: 'r30', html: '« 30 s' });
+    b.push({ id: 'play', html: video.paused ? '▶ Seguir' : 'II&nbsp; Pausa', grande: true });
+    b.push({ id: 'f30', html: '30 s »' });
+    if (ep && l.length > 1) b.push({ id: 'sig', html: 'Siguiente ▶▶', no: i >= l.length - 1 });
+    b.push({ id: 'audio', html: 'Audio <small>' + esc(auAct || (au.length ? '' : '—')) + '</small>', der: true });
+    b.push({ id: 'subs', html: 'Subtítulos <small>' + esc(su.length ? suAct : '—') + '</small>', der: true });
+    return b;
+  }
+  function mostrarCtl() {
+    if (!vod) return;
+    mostrar($('ctl'), true);
+    pintarCtl();
+    programarOcultar();
+  }
+  function programarOcultar() {
+    clearTimeout(tCtl);
+    tCtl = setTimeout(function () { if (vod && !video.paused && saltoA === null && !ctl.menu) { mostrar($('ctl'), false); } }, 6000);
+  }
+  function pintarCtl() {
+    var d = video.duration > 0 && video.duration !== Infinity ? video.duration : 0;
+    var t = saltoA !== null ? saltoA : (video.currentTime || 0);
+    var p = d ? Math.min(100, 100 * t / d) : 0;
+    $('ctlReloj').innerHTML = horaDe(ahora());
+    $('ctlHecho').style.width = p + '%';
+    $('ctlPunto').style.left = p + '%';
+    var buf = 0;
+    try { var br = video.buffered; for (var r = 0; r < br.length; r++) if (br.start(r) <= video.currentTime + 1 && br.end(r) >= video.currentTime) buf = br.end(r); } catch (e) {}
+    $('ctlBuffer').style.width = d ? Math.min(100, 100 * buf / d) + '%' : '0';
+    $('ctlTiempo').innerHTML = '<b>' + hhmm(t) + '</b>' + (d ? ' <span class="gris">/ ' + hhmm(d) + '</span>' : '');
+    $('ctlFin').innerHTML = d ? 'Quedan ' + hhmm(d - t) + ' · termina a las ' + horaDe(ahora() + (d - t) * 1000) : '';
+    var sa = $('ctlSalto');
+    if (saltoA !== null) { var dif = Math.round(saltoA - (video.currentTime || 0)); sa.innerHTML = (dif >= 0 ? '+' : '−') + hhmm(Math.abs(dif)); sa.style.left = p + '%'; mostrar(sa, true); }
+    else mostrar(sa, false);
+    var bs = botones(), hi = '', hd = '';
+    if (ctl.bi < 0 || ctl.bi >= bs.length) { ctl.bi = 0; for (var q = 0; q < bs.length; q++) if (bs[q].id === 'play') ctl.bi = q; }
+    for (var i = 0; i < bs.length; i++) {
+      var h = '<div class="bt' + (bs[i].grande ? ' grande' : '') + (bs[i].der ? ' der' : '') + (bs[i].no ? ' no' : '') +
+              (ctl.foco === 'botones' && i === ctl.bi && !ctl.menu ? ' sel' : '') + '">' + bs[i].html + '</div>';
+      if (bs[i].der) hd = h + hd; else hi += h;   // los de la derecha flotan: el último va primero
+    }
+    $('ctlBotones').innerHTML = hd + hi;
+    $('ctlBarra').className = ctl.foco === 'barra' && !ctl.menu ? 'foco' : '';
+    $('ctlAyuda').innerHTML = ctl.foco === 'barra' ? '<b>◀ ▶</b> avanzar / retroceder (mantén pulsado para ir más rápido) · <b>OK</b> pausa · <b>▼</b> botones · <b>ATRÁS</b> ocultar'
+                                                    : '<b>◀ ▶</b> elegir · <b>OK</b> pulsar · <b>▲</b> barra de tiempo · <b>ATRÁS</b> ocultar · con los controles ocultos, <b>ATRÁS</b> sale';
+    mostrar($('ctlPausa'), !!(video.paused && video.currentTime > 0 && !ctl.menu));
+  }
+  function saltar(seg) {
+    var d = video.duration > 0 && video.duration !== Infinity ? video.duration : 0;
+    if (saltoA === null) saltoA = video.currentTime || 0;
+    saltoA = Math.max(0, d ? Math.min(d - 5, saltoA + seg) : saltoA + seg);
+    mostrarCtl();
+    clearTimeout(tSalto);
+    tSalto = setTimeout(function () {
+      var dest = saltoA; saltoA = null;
+      try { video.currentTime = dest; } catch (e) {}
+      log('salto en película');
+      mostrarCtl();
+    }, 800);
+  }
+  // Pulsaciones seguidas (o mantener pulsado) aceleran el salto: 10 s → 30 s → 1 min → 3 min.
+  function saltoRacha(dir) {
+    var t = ahora();
+    ctl.racha = t - ctl.tRacha < 700 ? ctl.racha + 1 : 0;
+    ctl.tRacha = t;
+    var paso = ctl.racha < 4 ? 10 : ctl.racha < 9 ? 30 : ctl.racha < 16 ? 60 : 180;
+    saltar(dir * paso);
+  }
+  function accionBoton(id) {
+    if (id === 'play') { if (video.paused) { try { video.play(); } catch (e) {} } else video.pause(); }
+    else if (id === 'r30') saltar(-30);
+    else if (id === 'f30') saltar(30);
+    else if (id === 'ant' && vod.i > 0) verVod(vod.lista, vod.i - 1);
+    else if (id === 'sig' && vod.i < vod.lista.length - 1) verVod(vod.lista, vod.i + 1);
+    else if (id === 'audio') abrirMenu('audio');
+    else if (id === 'subs') abrirMenu('subs');
+    pintarCtl();
+  }
+
+  // ---- menú de audio / subtítulos
+  function abrirMenu(tipo) {
+    var ops = tipo === 'audio' ? pistasAudio() : pistasSubs(), nota = '';
+    if (tipo === 'subs') {
+      var ninguno = true; for (var i = 0; i < ops.length; i++) if (ops[i].act) ninguno = false;
+      ops.unshift({ i: -1, nombre: 'Desactivados', act: ninguno });
+      if (ops.length === 1) nota = 'Esta tele no informa de pistas de subtítulos en este archivo. Si ves subtítulos, los está poniendo la propia tele y no se pueden quitar desde aquí.';
+    } else if (!ops.length) nota = 'La tele aún no informa de los idiomas de este archivo. Prueba dentro de unos segundos.';
+    else if (ops.length === 1) nota = 'Este archivo solo tiene un idioma.';
+    var sel = 0; for (var j = 0; j < ops.length; j++) if (ops[j].act) sel = j;
+    ctl.menu = { tipo: tipo, ops: ops, sel: sel, nota: nota };
+    log('menú ' + tipo + ' · opciones=' + ops.length);
+    pintarMenu(); pintarCtl();
+    mostrar($('menuPista'), true);
+  }
+  function pintarMenu() {
+    var m = ctl.menu, h = '<h3>' + (m.tipo === 'audio' ? 'Audio' : 'Subtítulos') + '</h3>';
+    for (var i = 0; i < m.ops.length; i++) h += '<div class="op' + (i === m.sel ? ' sel' : '') + (m.ops[i].act ? ' act' : '') + '">' + esc(m.ops[i].nombre) + '</div>';
+    if (m.nota) h += '<div id="menuNota">' + esc(m.nota) + '</div>';
+    $('menuPista').innerHTML = h;
+  }
+  function cerrarMenu() { ctl.menu = null; mostrar($('menuPista'), false); }
+  function elegirPista() {
+    var m = ctl.menu, op = m.ops[m.sel];
+    if (m.tipo === 'audio') {
+      var at = video.audioTracks;
+      if (at && op) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === op.i); avisarBreve('Audio: ' + esc(op.nombre)); }
+    } else {
+      var tt = video.textTracks;
+      // Solo una copia visible (la primera del idioma elegido); el resto, apagadas.
+      if (tt) for (var k = 0; k < tt.length; k++) tt[k].mode = (k === op.i ? 'showing' : 'disabled');
+      avisarBreve(op.i < 0 ? 'Subtítulos desactivados' : 'Subtítulos: ' + esc(op.nombre));
+    }
+    log('pista elegida · ' + m.tipo + ' · ' + (op ? op.i : '?'));
+    cerrarMenu(); pintarCtl(); programarOcultar();
+  }
+
+  function teclaPeli(k) {
+    // Botones multimedia del mando: funcionan siempre, con o sin controles a la vista.
+    if (k === 'play' || k === 'pausa' || k === 'playpausa') {
+      if (k === 'play' || (k === 'playpausa' && video.paused)) { try { video.play(); } catch (e) {} } else video.pause();
+      mostrarCtl(); return;
+    }
+    if (k === 'stop') { salirVod(); return; }
+    if (k === 'ff' || k === 'rew') { ctl.foco = 'barra'; saltoRacha(k === 'rew' ? -1 : 1); return; }
+    if (ctl.menu) {
+      var m = ctl.menu;
+      if (k === 'arriba') m.sel = Math.max(0, m.sel - 1);
+      else if (k === 'abajo') m.sel = Math.min(m.ops.length - 1, m.sel + 1);
+      else if (k === 'ok') { elegirPista(); return; }
+      else if (k === 'atras' || k === 'izquierda') { cerrarMenu(); pintarCtl(); return; }
+      pintarMenu(); return;
+    }
+    var vis = visible($('ctl'));
+    if (!vis) {
+      // Controles ocultos: atajos directos.
+      if (k === 'atras') { salirVod(); return; }
+      if (k === 'izquierda' || k === 'derecha') { ctl.foco = 'barra'; saltoRacha(k === 'izquierda' ? -1 : 1); return; }
+      if (k === 'd0') { mostrarCtl(); abrirMenu('audio'); return; }
+      if (k === 'canal-' && vod.it.tipo === 'ep') { accionBoton('sig'); return; }
+      if (k === 'canal+' && vod.it.tipo === 'ep') { accionBoton('ant'); return; }
+      ctl.foco = 'botones'; ctl.bi = -1;
+      mostrarCtl();
+      return;
+    }
+    programarOcultar();
+    if (k === 'atras') { cerrarMenu(); mostrar($('ctl'), false); mostrar($('ctlPausa'), !!(video.paused && video.currentTime > 0)); return; }
+    if (k === 'd0') { abrirMenu('audio'); return; }
+    if (ctl.foco === 'barra') {
+      if (k === 'izquierda' || k === 'derecha') saltoRacha(k === 'izquierda' ? -1 : 1);
+      else if (k === 'ok') accionBoton('play');
+      else if (k === 'abajo') { ctl.foco = 'botones'; pintarCtl(); }
+      return;
+    }
+    var bs = botones();
+    if (k === 'izquierda') { ctl.bi = Math.max(0, ctl.bi - 1); pintarCtl(); }
+    else if (k === 'derecha') { ctl.bi = Math.min(bs.length - 1, ctl.bi + 1); pintarCtl(); }
+    else if (k === 'arriba') { ctl.foco = 'barra'; pintarCtl(); }
+    else if (k === 'ok' && bs[ctl.bi] && !bs[ctl.bi].no) accionBoton(bs[ctl.bi].id);
+  }
+
