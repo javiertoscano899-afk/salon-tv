@@ -174,7 +174,7 @@
         var lista = eps[t].map(function (ep, x) {
           var inf = ep.info || {};
           return { nombre: limpiarNombre(ep.title) || ('Episodio ' + (x + 1)), num: ep.episode_num || (x + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', k: 'e' + ep.id,
-                   serie: nombre, temp: t, sid: m.serie, img: img, cod: ((inf.video || {}).codec_name || '?') + '/' + ((inf.audio || {}).codec_name || '?') };
+                   serie: nombre, temp: t, sid: m.serie, img: img, cod: ((inf.video || {}).codec_name || '?') + '/' + ((inf.audio || {}).codec_name || '?'), kbps: parseInt(inf.bitrate, 10) || 0 };
         });
         if (!compatible(lista[j])) { avisarBreve('Ese episodio no lo reproduce esta tele'); return; }
         if (m.desdeInicio && progreso[lista[j].k]) { delete progreso[lista[j].k]; almacen.guardar('progreso', progreso); }

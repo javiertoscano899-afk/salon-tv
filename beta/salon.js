@@ -1425,7 +1425,7 @@
           lista.push({ nombre: limpiarNombre(ep.title) || ('Episodio ' + (j + 1)), num: ep.episode_num || (j + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4',
                        k: 'e' + ep.id, dur: typeof dur === 'number' ? hhmm(dur) : String(dur || '').replace(/^00:/, ''), mini: urlImg(info.movie_image),
                        serie: se.info.nombre, temp: nums[i], sid: se.info.id, img: se.info.img,
-                       cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?') });
+                       cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?'), kbps: parseInt(info.bitrate, 10) || 0, segs: typeof dur === 'number' ? dur : 0 });
         }
         se.temps.push({ num: nums[i], eps: lista });
       }
@@ -1549,7 +1549,13 @@
     avisar('Cargando…');
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
     $('ctlNombre').innerHTML = esc(it.nombre);
-    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · reanudar=' + (vod.reanudar > 0));
+    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0));
+    // Películas: el peso y los códecs vienen en su ficha (get_vod_info); se piden solo para el registro técnico.
+    if (it.tipo === 'peli' && !it.kbps) {
+      var m = infoMemo[it.k];
+      var apuntar = function (inf) { var v = inf.video || {}, a = inf.audio || {}; log('película · códecs=' + (v.codec_name || '?') + '/' + (a.codec_name || '?') + ' · peso=' + (parseInt(inf.bitrate, 10) ? (parseInt(inf.bitrate, 10) / 1000).toFixed(1) + ' Mbps' : '?')); };
+      if (m) apuntar(m); else api('get_vod_info&vod_id=' + encodeURIComponent(it.id), function (d) { apuntar((d && d.info) || {}); }, function () {});
+    }
     ctl.foco = 'botones'; ctl.bi = -1;
     mostrarCtl();
     // Parar lo anterior y abrir la película después de pintar «Cargando…» (parar un canal de la tele puede tardar).
@@ -1658,6 +1664,27 @@
     almacen.guardar('progreso', progreso);
   }
 
+  // Ritmo de llegada: cuántos segundos de película recibe la tele por cada segundo real.
+  //   ≥ 1 → llega más rápido de lo que se ve (bien) · < 1 → el servidor o el WiFi no dan abasto para este archivo.
+  // Se apunta cada 30 s los primeros 3 minutos y luego cada 2 minutos. Solo números (registro técnico).
+  var llegada = { t: 0, fin: -1, n: 0, sig: 0 };
+  function finColchon() {
+    var b = video.buffered, t = video.currentTime || 0;
+    try { for (var i = 0; i < b.length; i++) if (b.start(i) <= t + 1 && b.end(i) >= t) return b.end(i); } catch (e) {}
+    return t;
+  }
+  setInterval(function () {
+    if (!vod || pantalla !== 'peli') { llegada.fin = -1; llegada.n = 0; return; }
+    var ahoraMs = ahora(), fin = finColchon(), t = video.currentTime || 0;
+    if (llegada.fin < 0 || llegada.it !== vod.it) { llegada = { t: ahoraMs, fin: fin, n: 0, sig: ahoraMs + 30000, it: vod.it, esperas: 0 }; return; }
+    if (fin < llegada.fin - 1) { llegada.t = ahoraMs; llegada.fin = fin; return; }   // reconexión o salto: volver a medir desde aquí
+    if (ahoraMs < llegada.sig) return;
+    var segs = (ahoraMs - llegada.t) / 1000, ritmo = segs > 0 ? (fin - llegada.fin) / segs : 0;
+    llegada.n++;
+    log('llegada · ritmo=' + ritmo.toFixed(2) + ' · colchón=' + Math.max(0, fin - t).toFixed(0) + ' s · en ' + Math.floor(t) + ' s' + (video.paused ? ' · en pausa' : ''));
+    llegada.t = ahoraMs; llegada.fin = fin; llegada.sig = ahoraMs + (llegada.n < 6 ? 30000 : 120000);
+  }, 5000);
+
   // Vigía de atascos: si la película está en marcha (no en pausa) y el tiempo no avanza en 15 s
   // (25 s si aún no ha empezado), se reconecta en el mismo punto, como hacen Supa o VLC.
   // Hasta 4 reconexiones seguidas; si no se recupera, se mira si la cuenta está llena.
@@ -1665,7 +1692,7 @@
   function reconectarVod(motivo) {
     var t = video.currentTime || 0, it = vod.it;
     vigiaVod.intentos++; vigiaVod.desde = ahora(); vigiaVod.punto = Math.max(t, vigiaVod.punto);
-    log('película atascada · ' + motivo + ' · reconexión ' + vigiaVod.intentos + ' · en ' + Math.floor(t) + ' s · red=' + video.networkState + ' · listo=' + video.readyState);
+    log('película atascada · ' + motivo + ' · reconexión ' + vigiaVod.intentos + ' · en ' + Math.floor(t) + ' s · colchón=' + Math.max(0, finColchon() - t).toFixed(0) + ' s · red=' + video.networkState + ' · listo=' + video.readyState);
     avisar('Reconectando…');
     vod.reanudar = Math.max(t, vod.reanudar || 0); vod.reanudado = false;
     video.src = rutaVod(it.tipo, it.id, it.ext);
@@ -2472,7 +2499,7 @@
         var lista = eps[t].map(function (ep, x) {
           var inf = ep.info || {};
           return { nombre: limpiarNombre(ep.title) || ('Episodio ' + (x + 1)), num: ep.episode_num || (x + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4', k: 'e' + ep.id,
-                   serie: nombre, temp: t, sid: m.serie, img: img, cod: ((inf.video || {}).codec_name || '?') + '/' + ((inf.audio || {}).codec_name || '?') };
+                   serie: nombre, temp: t, sid: m.serie, img: img, cod: ((inf.video || {}).codec_name || '?') + '/' + ((inf.audio || {}).codec_name || '?'), kbps: parseInt(inf.bitrate, 10) || 0 };
         });
         if (!compatible(lista[j])) { avisarBreve('Ese episodio no lo reproduce esta tele'); return; }
         if (m.desdeInicio && progreso[lista[j].k]) { delete progreso[lista[j].k]; almacen.guardar('progreso', progreso); }
@@ -2778,7 +2805,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0118';
+  var VERSION = '20261201-0125';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
