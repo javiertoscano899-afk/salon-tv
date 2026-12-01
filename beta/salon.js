@@ -1447,6 +1447,41 @@
     almacen.guardar('progreso', progreso);
   }
 
+  // Vigía de atascos: si la película está en marcha (no en pausa) y el tiempo no avanza en 15 s
+  // (25 s si aún no ha empezado), se reconecta en el mismo punto, como hacen Supa o VLC.
+  // Hasta 4 reconexiones seguidas; si no se recupera, se mira si la cuenta está llena.
+  var vigiaVod = { t: -1, desde: 0, intentos: 0, punto: 0, rendido: null };
+  function reconectarVod(motivo) {
+    var t = video.currentTime || 0, it = vod.it;
+    vigiaVod.intentos++; vigiaVod.desde = ahora(); vigiaVod.punto = Math.max(t, vigiaVod.punto);
+    log('película atascada · ' + motivo + ' · reconexión ' + vigiaVod.intentos + ' · en ' + Math.floor(t) + ' s · red=' + video.networkState + ' · listo=' + video.readyState);
+    avisar('Reconectando…');
+    vod.reanudar = Math.max(t, vod.reanudar || 0); vod.reanudado = false;
+    video.src = rutaVod(it.tipo, it.id, it.ext);
+    try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+  }
+  setInterval(function () {
+    if (!vod || pantalla !== 'peli') { vigiaVod.t = -1; vigiaVod.intentos = 0; vigiaVod.punto = 0; vigiaVod.rendido = null; return; }
+    if (video.paused && vod.reanudado) { vigiaVod.desde = ahora(); return; }   // pausa del usuario: no cuenta
+    var t = video.currentTime || 0;
+    if (t !== vigiaVod.t) {
+      vigiaVod.rendido = null;
+      if (vigiaVod.intentos && t > vigiaVod.punto + 5) { log('película recuperada tras ' + vigiaVod.intentos + ' reconexión(es)'); vigiaVod.intentos = 0; vigiaVod.punto = 0; avisarFuera(); }
+      vigiaVod.t = t; vigiaVod.desde = ahora(); return;
+    }
+    if (vigiaVod.rendido === vod.it) return;                 // ya se avisó: esperar a que el usuario haga algo
+    var limite = t > 0 && vod.reanudado ? 15000 : 25000;
+    if (ahora() - vigiaVod.desde < limite) return;
+    if (vigiaVod.intentos < 4) { reconectarVod(t > 0 ? 'sin avanzar' : 'no arranca'); return; }
+    var it2 = vod.it;
+    vigiaVod.intentos = 0; vigiaVod.rendido = it2;
+    comprobarCuenta(function (cu) {
+      if (!vod || vod.it !== it2) return;
+      avisar(cu && cu.activas >= cu.max ? textoCuentaLlena(cu) : 'El servidor no está enviando datos.<br><span class="gris" style="font-size:21px">Prueba en un rato o con otro episodio; seguirá desde donde ibas.</span>');
+    });
+  }, 3000);
+  function avisarFuera() { var a = $('aviso'); if (a && /Reconectando|Cargando/.test(a.innerHTML)) mostrar(a, false); }
+
   function errorVod() {
     if (!vod) return;
     var c = video.error ? video.error.code : '?';
@@ -2528,7 +2563,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0057';
+  var VERSION = '20261201-0104';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
