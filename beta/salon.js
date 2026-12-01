@@ -1600,7 +1600,8 @@
   // Capítulos MKV: siempre por el convertidor si el Mac está encendido (con el reproductor de la tele se atascan).
   // Películas: solo si se atascan directo al servidor (casi todas van bien).
   function usaAdaptador(it, porAtasco) { return String(it.ext).toLowerCase() === 'mkv' && (it.tipo === 'ep' || !!porAtasco); }
-  function urlAdaptador(it, desde) { return ADAPTADOR + '/v?u=' + textoB64url(rutaVod(it.tipo, it.id, it.ext)) + '&t=' + Math.floor(desde || 0); }
+  // k = peso del archivo (kbps): el Mac aligera el vídeo a ~4,5 Mbps si pesa más de 5 Mbps (la tele no aguanta más de forma continua).
+  function urlAdaptador(it, desde) { return ADAPTADOR + '/v?u=' + textoB64url(rutaVod(it.tipo, it.id, it.ext)) + '&t=' + Math.floor(desde || 0) + '&k=' + (it.kbps || 0); }
   function duracionConocida(it) {
     if (it.segs) return it.segs;
     if (progreso[it.k] && progreso[it.k].d) return progreso[it.k].d;
@@ -1797,8 +1798,15 @@
     if (!vod) return;
     var c = video.error ? video.error.code : '?';
     log('error de película · código=' + c + ' · formato=' + vod.it.ext + ' · tipo=' + vod.it.tipo + ' · códecs=' + (vod.it.cod || '?') + ' · red=' + video.networkState + ' · listo=' + video.readyState + ' · ' + (ahora() - tPedido) + ' ms');
+    if (vod.ad && (vod.erroresAd = (vod.erroresAd || 0) + 1) <= 2) {
+      // El convertidor dio error (la tele cortó la conexión): otra vez por el convertidor desde el mismo punto.
+      log('convertidor · error · se reintenta por el convertidor (' + vod.erroresAd + ')');
+      avisar('Reconectando…');
+      var tr = tVod(); setTimeout(function () { if (vod && vod.ad) irAVod(tr); }, 800);
+      return;
+    }
     if (vod.ad) {
-      // El convertidor falló: se prueba directo al servidor desde el mismo punto.
+      // El convertidor sigue fallando: se prueba directo al servidor desde el mismo punto.
       var tt = tVod(), it0 = vod.it;
       log('convertidor · error · se prueba directo');
       vod.ad = null; vod.sinAd = true;
@@ -2886,7 +2894,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0224';
+  var VERSION = '20261201-0239';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
