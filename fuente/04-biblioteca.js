@@ -357,6 +357,7 @@
     $('eps').className = se.zona === 'eps' ? 'foco' : '';
   }
   function teclaSerie(k) {
+    if (k === 'atras' && se.volver === 'inicio') { se.pedido++; mostrar($('serie'), false); abrirInicio(); return; }
     if (k === 'atras' && se.volver === 'buscar') { se.pedido++; mostrar($('serie'), false); reanudarVivo(); abrirBuscar(); return; }
     if (k === 'atras') {
       se.pedido++; mostrar($('serie'), false); pantalla = 'bib'; mostrar($('bib'), true); mostrarTabs(bib.modo);

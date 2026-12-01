@@ -37,7 +37,7 @@
     vod = { lista: lista, i: i, it: it, reanudar: progreso[it.k] ? progreso[it.k].t : 0, errores: 0, volver: volver };
     motorUsado = 'vod'; tPedido = ahora();
     pantalla = 'peli';
-    mostrar($('bib'), false); mostrar($('serie'), false); ocultarTabs(); cerrarMenu();
+    mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('inicio'), false); ocultarTabs(); cerrarMenu();
     mostrar($('fondo'), true);
     avisar('Cargando…');
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
@@ -214,6 +214,7 @@
     mostrar($('ctl'), false); mostrar($('ctlPausa'), false);
     if (volver === 'serie') { pantalla = 'serie'; mostrar($('serie'), true); pintarSerie(); return; }
     if (volver === 'buscar') { abrirBuscar(); return; }
+    if (volver === 'inicio') { abrirInicio(); return; }
     // Elegida desde el móvil viendo la tele: volver a lo que se estaba viendo (el directo).
     if (volver === 'directo') { pantalla = 'tv'; if (actual >= 0) { vivoParado = true; reanudarVivo(); } else abrirGuia(); return; }
     pantalla = 'bib';

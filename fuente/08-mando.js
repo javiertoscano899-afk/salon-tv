@@ -120,10 +120,12 @@
   // Órdenes que solo existen en el móvil (botones que el mando físico no tiene).
   function accionMovil(a) {
     log('mando · acción ' + a);
-    if (a === 'guia' || a === 'inicio') {
+    if (a === 'inicio') {
+      if (pantalla === 'peli') salirVod();
+      irATab('inicio');
+    } else if (a === 'guia') {
       if (pantalla === 'peli') salirVod();
       if (pantalla !== 'guia') irATab('directo');
-      if (a === 'inicio' && pantalla === 'guia') { tabs.foco = true; pintarTabs(); pintarGuia(); }
     } else if (a === 'ajustes') {
       if (pantalla === 'peli') salirVod();
       irATab('ajustes');

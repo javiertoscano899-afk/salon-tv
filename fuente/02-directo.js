@@ -133,7 +133,7 @@
       if (viaTs[c.k] !== pref && (vias.ts && vias.hls || (pref === 1) !== esAlta(c) || viaTs[c.k])) { viaTs[c.k] = pref; almacen.guardar('viats', viaTs); }
     }
     avisar('');
-    mostrar($('fondo'), false);
+    mostrar($('fondo'), false); mostrar($('inicio'), false);
     log('imagen en pantalla · ' + (ahora() - tPedido) + ' ms · ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') + ' · motor=' + motorUsado);
     reintentos = 0;
   }, false);

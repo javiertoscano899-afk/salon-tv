@@ -120,6 +120,7 @@
     e.preventDefault();
     if (pantalla === 'peli') { teclaPeli(k); return; }
     var esNumero = /^d\d$/.test(k);
+    if (pantalla === 'inicio') { teclaInicio(k); return; }
     if (pantalla === 'bib') { if (!esNumero) teclaBib(k); return; }
     if (pantalla === 'serie') { if (!esNumero) teclaSerie(k); return; }
     if (esNumero) { digito(k.charAt(1)); return; }
@@ -224,6 +225,7 @@
         actual = buscarClave(actual >= 0 && antiguos[actual] ? antiguos[actual].k : null);
         anterior = buscarClave(anterior >= 0 && antiguos[anterior] ? antiguos[anterior].k : null);
         log('lista refrescada');
+        if (pantalla === 'inicio') { construirFilas(); pintarInicio(); }
         if (pantalla === 'guia') {
           var cat = g.catsVista[g.cat] && g.catsVista[g.cat].id;
           construirCatsVista();
@@ -242,7 +244,9 @@
     empezar();
   }
   function buscarClave(k) { if (k === null) return -1; for (var i = 0; i < canales.length; i++) if (canales[i].k === k) return i; return -1; }
+  // Al abrir: pantalla de Inicio (visión general). Con 'alAbrir' = 'canal' se pone el último canal como antes.
   function empezar() {
+    if (almacen.leer('alAbrir', 'inicio') !== 'canal') { abrirInicio(); return; }
     var ultimo = almacen.leer('ultimo', null), idx = -1;
     for (var i = 0; i < canales.length; i++) if (canales[i].k === ultimo) { idx = i; break; }
     if (idx >= 0) reproducir(idx); else abrirGuia();

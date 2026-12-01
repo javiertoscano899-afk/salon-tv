@@ -79,21 +79,30 @@
   // Almacén grande (IndexedDB) para el índice del catálogo (~30.000 títulos no caben en los ~5 MB de localStorage).
   // Si el navegador no lo tiene, se usa localStorage como siempre.
   var idbAbierta = null;
+  // Respuesta única con tiempo límite: si el almacén no contesta en 3 s, se sigue sin él (nunca se queda esperando).
+  function unaVez(cb, ms, porDefecto) {
+    var hecho = false, t = setTimeout(function () { if (!hecho) { hecho = true; log('almacén grande sin respuesta'); cb(porDefecto); } }, ms);
+    return function (v) { if (hecho) return; hecho = true; clearTimeout(t); cb(v); };
+  }
+  var idbFalla = false;
   function idb(cb) {
     if (idbAbierta) { cb(idbAbierta); return; }
-    if (!window.indexedDB) { cb(null); return; }
+    if (!window.indexedDB || idbFalla) { cb(null); return; }
+    var fin = unaVez(function (db) { if (!db) idbFalla = true; cb(db); }, 3000, null);
     try {
       var r = indexedDB.open('elterron', 1);
       r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
-      r.onsuccess = function () { idbAbierta = r.result; cb(idbAbierta); };
-      r.onerror = function () { cb(null); };
-    } catch (e) { cb(null); }
+      r.onsuccess = function () { idbAbierta = r.result; fin(idbAbierta); };
+      r.onerror = function () { fin(null); };
+      r.onblocked = function () { fin(null); };
+    } catch (e) { fin(null); }
   }
   function grandeLeer(k, cb) {
     idb(function (db) {
       if (!db) { cb(almacen.leer(k, null)); return; }
-      try { var g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { cb(g.result || null); }; g.onerror = function () { cb(null); }; }
-      catch (e) { cb(null); }
+      var fin = unaVez(cb, 3000, null);
+      try { var g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { fin(g.result || null); }; g.onerror = function () { fin(null); }; }
+      catch (e) { fin(null); }
     });
   }
   function grandeGuardar(k, v, cb) {
