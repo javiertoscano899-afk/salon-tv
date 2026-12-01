@@ -24,6 +24,17 @@
       if (li < 2) setTimeout(trozo, 0); else { c.v = 4; fin(c); }
     })();
   }
+  // Resumen pequeño para las filas de Inicio (recién añadidas y mejor valoradas): así Inicio no tiene que cargar
+  // el catálogo entero al abrir la app.
+  function guardarResumen() {
+    if (!indice) return;
+    function fila(tipo, porNota) {
+      var l = indice.filter(function (x) { return x.tipo === tipo && (!porNota || x.img); });
+      l.sort(function (a, b) { return porNota ? (b.nota || 0) - (a.nota || 0) || (b.fecha || 0) - (a.fecha || 0) : (b.fecha || 0) - (a.fecha || 0); });
+      return l.slice(0, 15).map(function (x) { return { tipo: x.tipo, nombre: x.nombre, id: x.id, ext: x.ext, k: x.k, img: x.img, nota: x.nota, anio: x.anio, fecha: x.fecha }; });
+    }
+    almacen.guardar('resumenInicio', { t: indiceT, pr: fila('peli', false), sr: fila('serie', false), pv: fila('peli', true) });
+  }
   function indiceCanales() {
     var l = [];
     for (var i = 0; i < canales.length; i++) l.push({ tipo: 'canal', nombre: canales[i].nombre, nn: normalizar(canales[i].nombre), k: canales[i].k, n: canales[i].n, img: canales[i].logo });
@@ -32,13 +43,16 @@
   function prepararIndice(listo) {
     if (cfg.fuente !== 'xtream') { indice = []; listo(); return; }
     if (!indice && !indiceMirado) {
-      // Primero se mira el almacén grande (asíncrono); después se sigue con lo que haya.
+      // Primero se mira el almacén grande, leyendo por trozos (sin congelar la tele); después se sigue con lo que haya.
       indiceMirado = true;
-      grandeLeer('indice', function (g) {
-        if (g && g.p && g.s) { if (idbAbierta) almacen.borrar('indice'); }   // ya está en el almacén grande: liberar localStorage
-        else g = almacen.leer('indice', null);
-        if (g && g.p && g.s && g.v === 4) usarIndice(g);
-        else if (g && g.p && g.s && g.v === 3) { usarIndice(g); indiceT = 0; }
+      var leido = [], t0 = ahora();
+      indiceCarga = { hechas: 0, total: 0 };
+      grandeLeerTrozos('indice5', function (tipo, filas) {
+        for (var i = 0; i < filas.length; i++) leido.push(tipo === 'p' ? entradaPeli(filas[i]) : entradaSerie(filas[i]));
+        indiceCarga.hechas++;
+      }, function (meta) {
+        indiceCarga = null;
+        if (meta) { indice = leido; indiceT = meta.t; log('buscar · índice leído por trozos · ' + leido.length + ' títulos · ' + (ahora() - t0) + ' ms'); guardarResumen(); }
         prepararIndice(listo);
       });
       return;
@@ -83,9 +97,9 @@
           if (pantalla === 'buscar') pintarBuscar();
           if (--pend > 0) { una(); return; }
           prepararATrozos({ t: ahora(), p: p, s: s }, function (c) {
-            usarIndice(c); indiceCarga = null;
-            grandeGuardar('indice', c, function (guardado) {
-              if (guardado && idbAbierta) almacen.borrar('indice');   // solo si quedó en el almacén grande
+            usarIndice(c); indiceCarga = null; guardarResumen();
+            grandeGuardarTrozos('indice5', c, function (guardado) {
+              if (idbAbierta) almacen.borrar('indice');
               log('buscar · índice listo · películas=' + p.length + ' · series=' + s.length + ' · guardado=' + guardado + ' · almacén=' + (idbAbierta ? 'grande' : 'local'));
             });
             if (!habia) listo(); else if (pantalla === 'buscar') buscarAhora();

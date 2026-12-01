@@ -14,34 +14,29 @@
   function anio(t) { var m = /(\d{4})/.exec(String(t || '')); return m ? m[1] : ''; }
   function nota(n) { return n ? '<span class="nota">★ ' + n.toFixed(1) + '</span>' : ''; }
 
-  // ---- ordenar y filtrar (cada OK sobre «⇅» pasa al siguiente)
-  var ORDENES = [{ id: 'recientes', pelis: 'Recién añadidas', series: 'Actualizadas' }, { id: 'valoradas', pelis: 'Mejor valoradas', series: 'Mejor valoradas' },
-                 { id: 'valoradas7', pelis: '★ 7 o más', series: '★ 7 o más' }, { id: 'anio', pelis: 'Por año', series: 'Por año' }, { id: 'az', pelis: 'A–Z', series: 'A–Z' }];
-  var ordenGuardado = almacen.leer('orden', {});
+  // ---- ordenar: un único interruptor «★ Mejor valoradas», que se guarda en CADA lista por separado
+  //   (p. ej. «Acción» por valoración y «Todas» por recién añadidas). Sin él: recién añadidas primero.
+  var valoradas = almacen.leer('valoradas', {});            // 'pelis:<lista>' -> true
+  function claveValoradas() { return bib.modo + ':' + (bib.listaId || ''); }
+  function porValoracion() { return !!valoradas[claveValoradas()]; }
+  function nombreOrden() { return '★ Mejor valoradas' + (porValoracion() ? ' ✓' : ''); }
   function anioNombre(t) { var m = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return m ? m[1] : ''; }
-  function nombreOrden() { for (var i = 0; i < ORDENES.length; i++) if (ORDENES[i].id === bib.orden) return ORDENES[i][bib.modo]; return ORDENES[0][bib.modo]; }
-  // Orden estable; lo que no tiene dato (nota, año) va siempre al final.
+  // Orden estable: con el interruptor, mejor nota primero (sin nota, al final); si no, recién añadidas primero.
   function ordenar(l) {
-    var o = bib.orden, r = l.map(function (x, i) { x._i = i; return x; });
-    if (o === 'valoradas7') r = r.filter(function (x) { return x.nota >= 7; });
-    r.sort(function (a, b) {
-      var d = 0;
-      if (o === 'recientes') d = (b.fecha || 0) - (a.fecha || 0);
-      else if (o === 'valoradas' || o === 'valoradas7') d = (b.nota || 0) - (a.nota || 0);
-      else if (o === 'anio') d = (parseInt(b.anio, 10) || 0) - (parseInt(a.anio, 10) || 0);
-      else if (o === 'az') d = String(a.nombre).localeCompare(String(b.nombre), 'es', { sensitivity: 'base' });
-      return d || a._i - b._i;
-    });
+    var v = porValoracion(), r = l.map(function (x, i) { x._i = i; return x; });
+    if (bib.listaId === '*seguir' && !v) return r;            // «Seguir viendo»: lo último que viste primero
+    r.sort(function (a, b) { return (v ? (b.nota || 0) - (a.nota || 0) || (b.fecha || 0) - (a.fecha || 0) : (b.fecha || 0) - (a.fecha || 0)) || a._i - b._i; });
     return r;
   }
+  function ponerNombreOrden() { for (var q = 0; q < bib.cats.length; q++) if (bib.cats[q].id === '*orden') bib.cats[q].nombre = nombreOrden(); }
   function cambiarOrden() {
-    var i = 0; for (var j = 0; j < ORDENES.length; j++) if (ORDENES[j].id === bib.orden) i = j;
-    bib.orden = ORDENES[(i + 1) % ORDENES.length].id;
-    ordenGuardado[bib.modo] = bib.orden; almacen.guardar('orden', ordenGuardado);
-    for (var q = 0; q < bib.cats.length; q++) if (bib.cats[q].id === '*orden') bib.cats[q].nombre = '⇅ ' + nombreOrden();
+    var k = claveValoradas();
+    if (valoradas[k]) delete valoradas[k]; else valoradas[k] = true;
+    almacen.guardar('valoradas', valoradas);
+    ponerNombreOrden();
     bib.items = ordenar(bib.base || []); bib.sel = 0; bib.fIni = 0;
-    bib.estado = bib.items.length ? '' : (bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más en esta categoría' : 'Categoría vacía');
-    log('biblioteca orden · ' + bib.orden);
+    bib.estado = bib.items.length ? '' : 'Categoría vacía';
+    log('biblioteca orden · valoradas=' + porValoracion());
     pintarBib();
   }
 
@@ -59,8 +54,7 @@
     var t = ++bib.pedido;
     pedir(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
       if (t !== bib.pedido) return;
-      bib.orden = ordenGuardado[modo] || 'recientes';
-      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: modo === 'pelis' ? 'Todas' : 'Todas' }, { id: '*orden', nombre: '⇅ ' + nombreOrden() }];
+      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: modo === 'pelis' ? 'Todas' : 'Todas' }, { id: '*orden', nombre: '★ Mejor valoradas' }];
       for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: limpiarNombre(lc[i].category_name) });
       log('biblioteca ' + modo + ' · categorías=' + (lc || []).length);
       bib.ci = listaSeguir().length ? 0 : 1;                       // sin nada a medias: «Todas»
@@ -85,12 +79,14 @@
     return l;
   }
 
+  var todasMemo = {};
   function cargarItems() {
     clearTimeout(tCat);
     var cat = bib.cats[bib.ci];
-    if (cat && cat.id === '*orden') { pintarBib(); return; }      // sobre «⇅» se sigue viendo la categoría anterior
+    if (cat && cat.id === '*orden') { pintarBib(); return; }      // sobre «★ Mejor valoradas» se sigue viendo la lista anterior
     bib.items = []; bib.base = []; bib.sel = 0; bib.fIni = 0;
     if (!cat) { pintarBib(); return; }
+    bib.listaId = cat.id; ponerNombreOrden();                     // el interruptor muestra el estado de ESTA lista
     if (cat.id === '*seguir') { bib.base = listaSeguir(); bib.items = bib.base.slice(); bib.estado = bib.items.length ? '' : 'Aquí aparecerá lo que dejes a medias.'; pintarBib(); return; }
     if (cat.id === '*todas') {
       // Todo el catálogo: sale del índice del buscador (se descarga por categorías y se guarda 24 h).
@@ -100,12 +96,12 @@
       prepararIndice(function () {
         clearInterval(mirar);
         if (tt !== bib.pedido) return;
-        bib.base = (indice || []).filter(function (x) { return x.tipo === tipo; }).map(function (x) {
-          return tipo === 'peli' ? { nombre: x.nombre, tipo: 'peli', id: x.id, ext: x.ext, k: x.k, img: x.img, nota: x.nota, fecha: x.fecha, anio: x.anio }
-                                 : { nombre: x.nombre, tipo: 'serie', id: x.id, k: x.k, img: x.img, nota: x.nota, fecha: x.fecha, anio: x.anio };
-        });
+        // Se reutiliza la lista ya filtrada mientras el catálogo no cambie (con 24.000 títulos, rehacerla cada vez se notaba).
+        var memo = todasMemo[tipo];
+        if (!memo || memo.indice !== indice) memo = todasMemo[tipo] = { indice: indice, l: (indice || []).filter(function (x) { return x.tipo === tipo; }) };
+        bib.base = memo.l;
         bib.items = ordenar(bib.base);
-        bib.estado = bib.items.length ? '' : (bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más' : 'No se pudo cargar el catálogo');
+        bib.estado = bib.items.length ? '' : 'No se pudo cargar el catálogo';
         log('biblioteca todas · ' + tipo + ' · ' + bib.base.length);
         pintarBib();
       });
@@ -131,7 +127,7 @@
           }
         }
         bib.base = r; bib.items = ordenar(r);
-        bib.estado = bib.items.length ? '' : (r.length && bib.orden === 'valoradas7' ? 'Ninguna con ★ 7 o más en esta categoría' : 'Categoría vacía');
+        bib.estado = bib.items.length ? '' : 'Categoría vacía';
         log('biblioteca lista · elementos=' + r.length);
         pintarBib();
       }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
@@ -147,7 +143,7 @@
     for (;;) { var s = 0; for (var i = bib.cIni; i <= bib.ci; i++) s += w(i) + 8; if (s <= MAX || bib.cIni >= bib.ci) break; bib.cIni++; }
     for (var j = bib.cIni; j < bib.cats.length; j++) {
       ancho += w(j) + 8; if (ancho > MAX + 200) break;
-      h += '<div class="chip' + (j === bib.ci ? ' sel act' : '') + '">' + esc(bib.cats[j].nombre) + '</div>';
+      h += '<div class="chip' + (j === bib.ci || (bib.cats[j].id === '*orden' && porValoracion()) ? ' act' : '') + (j === bib.ci ? ' sel' : '') + '">' + esc(bib.cats[j].nombre) + '</div>';
     }
     $('chips').innerHTML = h;
     $('chips').className = bib.zona === 'chips' && !tabs.foco ? 'foco' : '';

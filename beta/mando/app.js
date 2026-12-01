@@ -461,38 +461,25 @@
   var COMPATIBLES = { mkv: 1, mp4: 1, m4v: 1, mov: 1, ts: 1, webm: 1 };
   function compatible(ext) { return !ext || !!COMPATIBLES[String(ext).toLowerCase()]; }
   function anio(t) { var x = /(\d{4})/.exec(String(t || '')); return x ? x[1] : ''; }
-  var B = { pelis: { cats: null, sel: leer('elterron.pcat', '*seguir'), listas: {}, cargando: false, orden: leer('elterron.orden.pelis', 'recientes'), min7: leer('elterron.min7.pelis', false) },
-            series: { cats: null, sel: leer('elterron.scat', '*seguir'), listas: {}, cargando: false, orden: leer('elterron.orden.series', 'recientes'), min7: leer('elterron.min7.series', false) } };
-  var ORDENES = [{ id: 'recientes', pelis: 'Recién añadidas', series: 'Actualizadas recientemente' }, { id: 'valoradas', pelis: 'Mejor valoradas', series: 'Mejor valoradas' },
-                 { id: 'anio', pelis: 'Por año', series: 'Por año' }, { id: 'az', pelis: 'A–Z', series: 'A–Z' }];
-  function nombreOrden(modo) { var b = B[modo]; for (var i = 0; i < ORDENES.length; i++) if (ORDENES[i].id === b.orden) return ORDENES[i][modo] + (b.min7 ? ' · ★7+' : ''); return ''; }
+  var B = { pelis: { cats: null, sel: leer('elterron.pcat', '*seguir'), listas: {}, cargando: false },
+            series: { cats: null, sel: leer('elterron.scat', '*seguir'), listas: {}, cargando: false } };
+  // Un único interruptor «★ Mejor valoradas», guardado en cada lista por separado (como en la tele).
+  var valoradasM = leer('elterron.valoradas', {});
+  function porValoracionM(modo) { return !!valoradasM[modo + ':' + B[modo].sel]; }
   function anioNombre(t) { var x = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return x ? x[1] : ''; }
   // Mismo criterio que la tele: orden estable y lo que no tiene dato, al final.
-  function ordenarM(l, modo, sinFiltro) {
-    var b = B[modo], r = l.map(function (x, i) { x._i = i; return x; });
-    if (b.min7 && !sinFiltro) r = r.filter(function (x) { return x.nota >= 7; });
-    r.sort(function (a, c) {
-      var d = 0;
-      if (b.orden === 'recientes') d = (c.fecha || 0) - (a.fecha || 0);
-      else if (b.orden === 'valoradas') d = (c.nota || 0) - (a.nota || 0);
-      else if (b.orden === 'anio') d = (parseInt(c.anio, 10) || 0) - (parseInt(a.anio, 10) || 0);
-      else if (b.orden === 'az') d = String(a.nombre).localeCompare(String(c.nombre), 'es', { sensitivity: 'base' });
-      return d || a._i - c._i;
-    });
+  function ordenarM(l, modo, esSeguir) {
+    var v = porValoracionM(modo), r = l.map(function (x, i) { x._i = i; return x; });
+    if (esSeguir && !v) return r;
+    r.sort(function (a, c) { return (v ? (c.nota || 0) - (a.nota || 0) || (c.fecha || 0) - (a.fecha || 0) : (c.fecha || 0) - (a.fecha || 0)) || a._i - c._i; });
     return r;
   }
-  var ordenModo = null;
-  function abrirOrden(modo) {
-    ordenModo = modo; var b = B[modo], h = '';
-    for (var i = 0; i < ORDENES.length; i++) h += '<button class="op' + (ORDENES[i].id === b.orden ? ' on' : '') + '" data-o="' + ORDENES[i].id + '">' + ORDENES[i][modo] + '</button>';
-    $('ordenOps').innerHTML = h; $('orden7').checked = !!b.min7; $('ordenCapa').className = 'capa si';
+  function alternarValoradas(modo) {
+    var k = modo + ':' + B[modo].sel;
+    if (valoradasM[k]) delete valoradasM[k]; else valoradasM[k] = true;
+    guardar('elterron.valoradas', valoradasM);
+    B[modo].limite = 240; pintarBibM(modo); window.scrollTo(0, 0);
   }
-  $('ordenOps').addEventListener('click', function (e) { var o = e.target.closest('[data-o]'); if (!o) return; B[ordenModo].orden = o.getAttribute('data-o'); abrirOrden(ordenModo); vibrar(); });
-  $('orden7').addEventListener('change', function () { B[ordenModo].min7 = this.checked; vibrar(); });
-  $('ordenListo').addEventListener('click', function () {
-    var b = B[ordenModo]; guardar('elterron.orden.' + ordenModo, b.orden); guardar('elterron.min7.' + ordenModo, b.min7);
-    $('ordenCapa').className = 'capa'; B[ordenModo].limite = 240; pintarBibM(ordenModo); window.scrollTo(0, 0);
-  });
   function nodos(modo) { return modo === 'pelis' ? { C: $('pCats'), L: $('pLista') } : { C: $('sCats'), L: $('sLista') }; }
   function abrirBibM(modo) {
     var b = B[modo];
@@ -512,7 +499,7 @@
   function pintarBibM(modo) {
     var b = B[modo], n = nodos(modo);
     if (!cuenta) { n.C.innerHTML = ''; n.L.innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); return; }
-    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: 'Todas' }].concat(b.cats || []), h = '<button class="chip orden" data-orden="1">⇅ ' + esc(nombreOrden(modo)) + '</button>';
+    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: 'Todas' }].concat(b.cats || []), h = '<button class="chip orden' + (porValoracionM(modo) ? ' on' : '') + '" data-orden="1">★ Mejor valoradas' + (porValoracionM(modo) ? ' ✓' : '') + '</button>';
     for (var i = 0; i < cs.length; i++) h += '<button class="chip' + (cs[i].id === b.sel ? ' on' : '') + '" data-c="' + esc(cs[i].id) + '">' + esc(cs[i].nombre) + '</button>';
     n.C.innerHTML = h;
     var items;
@@ -526,7 +513,7 @@
     }
     else if (b.listas[b.sel]) items = ordenarM(b.listas[b.sel], modo);
     else { n.L.innerHTML = '<div class="vacio">Cargando…</div>'; cargarLista(modo, b.sel); return; }
-    if (!items.length) { n.L.innerHTML = '<div class="vacio">' + (b.sel === '*seguir' ? 'Aquí aparecerá lo que dejes a medias en la tele.' : (b.min7 && b.listas[b.sel] && b.listas[b.sel].length ? 'Ninguna con ★ 7 o más en esta categoría.' : (b.cats ? 'Categoría vacía' : 'Cargando…'))) + '</div>'; n.L._items = []; return; }
+    if (!items.length) { n.L.innerHTML = '<div class="vacio">' + (b.sel === '*seguir' ? 'Aquí aparecerá lo que dejes a medias en la tele.' : (b.cats ? 'Categoría vacía' : 'Cargando…')) + '</div>'; n.L._items = []; return; }
     var prog = {}; for (var p = 0; p < progresoTele.length; p++) prog[progresoTele[p].k] = progresoTele[p];
     var limite = b.limite || 240, total = items.length; if (total > limite) items = items.slice(0, limite);
     h = '<div class="rejP">';
@@ -564,7 +551,7 @@
   }
   ['pelis', 'series'].forEach(function (modo) {
     var n = nodos(modo);
-    n.C.addEventListener('click', function (e) { if (e.target.closest('[data-orden]')) { abrirOrden(modo); vibrar(); return; } var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); B[modo].limite = 240; guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
+    n.C.addEventListener('click', function (e) { if (e.target.closest('[data-orden]')) { alternarValoradas(modo); vibrar(); return; } var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); B[modo].limite = 240; guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
     n.L.addEventListener('click', function (e) { if (e.target.closest('[data-mas]')) { B[modo].limite = (B[modo].limite || 240) + 240; var y = window.scrollY; pintarBibM(modo); window.scrollTo(0, y); vibrar(); return; }
       var c = e.target.closest('.it'); if (!c || !n.L._items) return; var it = n.L._items[+c.getAttribute('data-i')]; vibrar();
       if (it.tipo === 'serie') abrirFichaSerie(it); else if (it.tipo === 'ep') abrirFichaSerie({ id: it.sid, nombre: it.serie, img: it.img }, it.k); else abrirFichaPeli(it); });
@@ -771,7 +758,6 @@
     catSel = '*todos';
     setTimeout(function () { recibirEstado(D[demo[1]] || D.mando); if (demo[1] === 'directo' || demo[1] === 'sincuenta') irVista('vDirecto');
       if (demo[1] === 'pelis' || demo[1] === 'ficha' || demo[1] === 'orden') { B.pelis.sel = '1'; irVista('vPelis'); }
-      if (demo[1] === 'orden') setTimeout(function () { abrirOrden('pelis'); }, 100);
       if (demo[1] === 'parrilla') { modoGuia = 'parrilla'; irVista('vDirecto'); }
       if (demo[1] === 'buscar') { irVista('vBuscar'); usarIndiceM({ t: Date.now(), p: datosDemo('get_vod_streams').map(function (x) { return [x.stream_id, x.name, x.container_extension, parseFloat(x.rating), x.stream_icon]; }), s: datosDemo('get_series&').map(function (x) { return [x.series_id, x.name, parseFloat(x.rating), x.cover]; }) }); $('qMovil').value = 'pe'; buscarM(); }
       if (demo[1] === 'series' || demo[1] === 'fichaserie') { B.series.sel = '5'; irVista('vSeries'); }

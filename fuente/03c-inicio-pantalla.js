@@ -32,7 +32,10 @@
     return l.slice(0, POR_FILA);
   }
   function filaIndice(tipo, orden) {
-    if (!indice) return null;
+    if (!indice) {                                             // sin catálogo cargado: el resumen guardado (al instante)
+      var r = almacen.leer('resumenInicio', null), l0 = r && (tipo === 'serie' ? r.sr : orden === 'fecha' ? r.pr : r.pv);
+      return l0 && l0.length ? l0.map(function (x) { return { clase: 'poster', tipo: x.tipo, nombre: x.nombre, id: x.id, ext: x.ext, k: x.k, img: x.img, nota: x.nota, anio: x.anio }; }) : null;
+    }
     var l = [];
     for (var i = 0; i < indice.length; i++) if (indice[i].tipo === tipo) l.push(indice[i]);
     if (orden === 'fecha') l.sort(function (a, b) { return (b.fecha || 0) - (a.fecha || 0); });
@@ -70,7 +73,8 @@
     mostrarTabs('inicio');
     pintarInicio();
     // Las filas de películas/series salen del índice del buscador (guardado en la tele; se renueva cada 24 h).
-    if (cfg.fuente === 'xtream' && !ini.indicePedido) {
+    // Si ya hay resumen guardado, no se carga el catálogo al abrir (se carga al ir a Buscar o «Todas», y lo renueva).
+    if (cfg.fuente === 'xtream' && !ini.indicePedido && !almacen.leer('resumenInicio', null)) {
       ini.indicePedido = true;
       var vigia = setInterval(function () { if (pantalla === 'inicio' && !indice) pintarInicio(); else if (indice) clearInterval(vigia); }, 1500);
       setTimeout(function () { prepararIndice(function () { clearInterval(vigia); if (pantalla === 'inicio') { construirFilas(); pintarInicio(); } }); }, 800);

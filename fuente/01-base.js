@@ -112,6 +112,53 @@
       catch (e) { if (cb) cb(false); }
     });
   }
+  // Guardar/leer listas enormes POR TROZOS: guardar o leer ~30.000 títulos de una vez congelaba la tele varios
+  // segundos (lo hace todo de golpe). Trozos de 1500 filas, con un respiro entre uno y otro; la ficha («meta») se
+  // escribe la última, así un guardado a medias no se usa nunca.
+  var TROZO = 1500;
+  function grandeGuardarTrozos(nombre, c, cb) {
+    idb(function (db) {
+      if (!db) { var ok = almacen.guardar('indice', c); if (cb) cb(ok); return; }   // sin almacén grande: el normal, como antes
+      var tareas = [], np = Math.ceil(c.p.length / TROZO), ns = Math.ceil(c.s.length / TROZO), i;
+      for (i = 0; i < np; i++) tareas.push([nombre + '.p.' + i, c.p.slice(i * TROZO, (i + 1) * TROZO)]);
+      for (i = 0; i < ns; i++) tareas.push([nombre + '.s.' + i, c.s.slice(i * TROZO, (i + 1) * TROZO)]);
+      tareas.push([nombre + '.meta', { v: 5, t: c.t, np: np, ns: ns }]);
+      try { var tb = db.transaction('kv', 'readwrite'); tb.objectStore('kv').delete('indice'); } catch (e) {}   // el índice antiguo (de una pieza)
+      (function sig(n) {
+        if (n >= tareas.length) { if (cb) cb(true); return; }
+        try {
+          var t = db.transaction('kv', 'readwrite');
+          t.objectStore('kv').put(tareas[n][1], tareas[n][0]);
+          t.oncomplete = function () { setTimeout(function () { sig(n + 1); }, 30); };
+          t.onerror = function () { if (cb) cb(false); };
+        } catch (e) { if (cb) cb(false); }
+      })(0);
+    });
+  }
+  function grandeLeerTrozos(nombre, alTrozo, fin) {
+    idb(function (db) {
+      if (!db) { fin(null); return; }
+      function leer(k, cb) {
+        var f = unaVez(cb, 8000, null);
+        try { var g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = function () { f(g.result || null); }; g.onerror = function () { f(null); }; }
+        catch (e) { f(null); }
+      }
+      leer(nombre + '.meta', function (meta) {
+        if (!meta || meta.v !== 5) { fin(null); return; }
+        var claves = [], i;
+        for (i = 0; i < meta.np; i++) claves.push(['p', nombre + '.p.' + i]);
+        for (i = 0; i < meta.ns; i++) claves.push(['s', nombre + '.s.' + i]);
+        (function sig(n) {
+          if (n >= claves.length) { fin(meta); return; }
+          leer(claves[n][1], function (filas) {
+            if (!filas) { fin(null); return; }
+            alTrozo(claves[n][0], filas);
+            setTimeout(function () { sig(n + 1); }, 20);
+          });
+        })(0);
+      });
+    });
+  }
   var almacen = {
     leer: function (k, def) {
       try {
