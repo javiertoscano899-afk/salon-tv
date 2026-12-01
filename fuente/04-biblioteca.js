@@ -14,10 +14,10 @@
   function anio(t) { var m = /(\d{4})/.exec(String(t || '')); return m ? m[1] : ''; }
   function nota(n) { return n ? '<span class="nota">★ ' + n.toFixed(1) + '</span>' : ''; }
 
-  // ---- ordenar: un único interruptor «★ Mejor valoradas», que se guarda en CADA lista por separado
-  //   (p. ej. «Acción» por valoración y «Todas» por recién añadidas). Sin él: recién añadidas primero.
-  var valoradas = almacen.leer('valoradas', {});            // 'pelis:<lista>' -> true
-  function claveValoradas() { return bib.modo + ':' + (bib.listaId || ''); }
+  // ---- ordenar: un único interruptor «★ Mejor valoradas» que, activado, se aplica a TODAS las listas por las que
+  //   te muevas (uno para Películas y otro para Series). Sin él: recién añadidas primero.
+  var valoradas = almacen.leer('valoradas2', {});            // 'pelis' | 'series' -> true
+  function claveValoradas() { return bib.modo; }
   function porValoracion() { return !!valoradas[claveValoradas()]; }
   function nombreOrden() { return '★ Mejor valoradas' + (porValoracion() ? ' ✓' : ''); }
   function anioNombre(t) { var m = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return m ? m[1] : ''; }
@@ -32,7 +32,7 @@
   function cambiarOrden() {
     var k = claveValoradas();
     if (valoradas[k]) delete valoradas[k]; else valoradas[k] = true;
-    almacen.guardar('valoradas', valoradas);
+    almacen.guardar('valoradas2', valoradas);
     ponerNombreOrden();
     bib.items = ordenar(bib.base || []); bib.sel = 0; bib.fIni = 0;
     bib.estado = bib.items.length ? '' : 'Categoría vacía';

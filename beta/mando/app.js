@@ -463,9 +463,9 @@
   function anio(t) { var x = /(\d{4})/.exec(String(t || '')); return x ? x[1] : ''; }
   var B = { pelis: { cats: null, sel: leer('elterron.pcat', '*seguir'), listas: {}, cargando: false },
             series: { cats: null, sel: leer('elterron.scat', '*seguir'), listas: {}, cargando: false } };
-  // Un único interruptor «★ Mejor valoradas», guardado en cada lista por separado (como en la tele).
-  var valoradasM = leer('elterron.valoradas', {});
-  function porValoracionM(modo) { return !!valoradasM[modo + ':' + B[modo].sel]; }
+  // Un único interruptor «★ Mejor valoradas»: activado, vale para todas las listas (como en la tele).
+  var valoradasM = leer('elterron.valoradas2', {});
+  function porValoracionM(modo) { return !!valoradasM[modo]; }
   function anioNombre(t) { var x = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return x ? x[1] : ''; }
   // Mismo criterio que la tele: orden estable y lo que no tiene dato, al final.
   function ordenarM(l, modo, esSeguir) {
@@ -475,9 +475,8 @@
     return r;
   }
   function alternarValoradas(modo) {
-    var k = modo + ':' + B[modo].sel;
-    if (valoradasM[k]) delete valoradasM[k]; else valoradasM[k] = true;
-    guardar('elterron.valoradas', valoradasM);
+    if (valoradasM[modo]) delete valoradasM[modo]; else valoradasM[modo] = true;
+    guardar('elterron.valoradas2', valoradasM);
     B[modo].limite = 240; pintarBibM(modo); window.scrollTo(0, 0);
   }
   function nodos(modo) { return modo === 'pelis' ? { C: $('pCats'), L: $('pLista') } : { C: $('sCats'), L: $('sLista') }; }
