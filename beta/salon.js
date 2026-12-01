@@ -1614,9 +1614,21 @@
     var mejor = -1, p = 0;
     for (var i = 0; i < at.length; i++) { var q = puntuacionEspanol(at[i]); if (q > p) { p = q; mejor = i; } }
     if (mejor < 0) return;
+    if (at[mejor].enabled) { vod.audioEs = true; return; }
+    // Cambiar de pista con el reproductor de la tele puede bloquear la app si coincide con un salto o una carga:
+    // solo cuando el vídeo lleva un rato avanzando con normalidad (sin saltar, con datos y no en pausa).
+    if (video.seeking || video.paused || video.readyState < 3 || !vod.reanudado) return;
+    if (!vod.tAvanza || ahora() - vod.tAvanza < 3000) return;
     vod.audioEs = true;
-    if (!at[mejor].enabled) { for (var j = 0; j < at.length; j++) at[j].enabled = (j === mejor); log('audio en español puesto · pista ' + (mejor + 1) + '/' + at.length); }
+    var t0 = ahora(), t = video.currentTime;
+    log('audio en español: cambiando · pista ' + (mejor + 1) + '/' + at.length + ' · en ' + Math.floor(t) + ' s · listo=' + video.readyState);
+    for (var j = 0; j < at.length; j++) at[j].enabled = (j === mejor);
+    log('audio en español puesto · ' + (ahora() - t0) + ' ms');
   }
+  // Momento desde el que el vídeo avanza sin interrupciones (para hacer cambios con seguridad).
+  video.addEventListener('waiting', function () { if (vod) vod.tAvanza = 0; }, false);
+  video.addEventListener('seeking', function () { if (vod) vod.tAvanza = 0; }, false);
+  video.addEventListener('timeupdate', function () { if (vod && !vod.tAvanza && !video.seeking && !video.paused) vod.tAvanza = ahora(); }, false);
   if (video.audioTracks && video.audioTracks.addEventListener) video.audioTracks.addEventListener('addtrack', function () { setTimeout(ponerEspanol, 0); }, false);
 
   // Subtítulos desactivados por defecto: se apagan todas las pistas (también las que la tele añada después)
@@ -2805,7 +2817,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0125';
+  var VERSION = '20261201-0130';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
