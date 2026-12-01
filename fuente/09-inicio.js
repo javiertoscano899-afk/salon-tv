@@ -252,5 +252,31 @@
     if (idx >= 0) reproducir(idx); else abrirGuia();
   }
 
+  // Qué formatos acepta cada reproductor de esta tele (una vez por versión; solo técnico).
+  //   «propio» = el de la tele (<video src>) · «página» = MediaSource (el que usa hls.js)
+  function capacidadesTele() {
+    if (almacen.leer('capacidades', '') === VERSION) return;
+    almacen.guardar('capacidades', VERSION);
+    var v = document.createElement('video'), MS = window.MediaSource || window.WebKitMediaSource;
+    var tipos = {
+      'h264-main-4.0': 'video/mp4; codecs="avc1.4d4028"', 'h264-high-4.1': 'video/mp4; codecs="avc1.640029"',
+      'h264-high-5.1': 'video/mp4; codecs="avc1.640033"', 'h264-high10': 'video/mp4; codecs="avc1.6e0028"',
+      'hevc': 'video/mp4; codecs="hvc1.1.6.L120.90"', 'aac': 'audio/mp4; codecs="mp4a.40.2"',
+      'ac3': 'audio/mp4; codecs="ac-3"', 'eac3': 'audio/mp4; codecs="ec-3"', 'mp3': 'audio/mpeg',
+      'ts-h264': 'video/mp2t; codecs="avc1.640029"', 'webm-vp9': 'video/webm; codecs="vp9"'
+    };
+    var pag = [], pro = [];
+    for (var k in tipos) {
+      var sp = false; try { sp = !!(MS && MS.isTypeSupported(tipos[k])); } catch (e) {}
+      pag.push(k + '=' + (sp ? 'sí' : 'no'));
+      var cp = ''; try { cp = v.canPlayType(tipos[k]); } catch (e) {}
+      pro.push(k + '=' + (cp || 'no'));
+    }
+    var mkv = ''; try { mkv = v.canPlayType('video/x-matroska'); } catch (e) {}
+    log('capacidades · página: ' + pag.join(' '));
+    log('capacidades · propio: ' + pro.join(' ') + ' mkv=' + (mkv || 'no'));
+  }
+  setTimeout(function () { try { capacidadesTele(); } catch (e) { log('capacidades · no se pudieron mirar'); } }, 4000);
+
   arrancar();
 })();
