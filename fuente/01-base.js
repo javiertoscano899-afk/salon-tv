@@ -214,12 +214,25 @@
            ' permitidas (Fire TV, Supa, VLC…). Cierra alguno y vuelve a intentarlo.</span>';
   }
 
+  // Vídeo por http: el reproductor propio de la tele descarga muy lento por https (descifrar le cuesta) y
+  // las páginas https sí pueden cargar vídeo http (como las imágenes). El servidor dice su puerto http al entrar.
+  // Solo para películas, series y canales con el reproductor de la tele; las listas y hls.js siguen por https.
+  var httpVideo = almacen.leer('httpvideo', '');      // 'http://host:puerto' o ''
+  var httpFalla = false;
+  function apuntarServidor(si) {
+    if (!si || !si.url) return;
+    var puerto = parseInt(si.port, 10), b = puerto ? 'http://' + si.url + (puerto === 80 ? '' : ':' + puerto) : '';
+    log('servidor · protocolo=' + (si.server_protocol || '?') + ' · puerto http=' + (puerto ? 'sí' : 'no') + ' · puerto https=' + (si.https_port ? 'sí' : 'no'));
+    if (b !== httpVideo) { httpVideo = b; almacen.guardar('httpvideo', b); }
+  }
+  function baseVideo() { return httpVideo && !httpFalla ? httpVideo : base(); }
   function urlVivo(sid) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + sid + '.m3u8'; }
 
   function cargarXtream(listo, fallo) {
     apiR('', function (d) {
       if (!d || !d.user_info || String(d.user_info.auth) !== '1') { fallo('usuario o contraseña no válidos'); return; }
       log('login ok · estado=' + (d.user_info.status || '?') + ' · conexiones=' + (d.user_info.active_cons || '?') + '/' + (d.user_info.max_connections || '?'));
+      apuntarServidor(d.server_info);
       apiR('get_live_categories', function (lc) {
         // La lista completa llega con un permiso CORS caducado: se pide categoría a categoría (4 a la vez).
         streamsPorCategoria(lc || [], function (ls) {

@@ -8,7 +8,7 @@
   var tCat = null, tHero = null;
 
   function rutaVod(tipo, id, ext) {
-    return base() + (tipo === 'ep' ? '/series/' : '/movie/') + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + id + '.' + ext;
+    return baseVideo() + (tipo === 'ep' ? '/series/' : '/movie/') + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + id + '.' + ext;
   }
   function compatible(it) { return !it.ext || !!COMPATIBLES[String(it.ext).toLowerCase()]; }
   function anio(t) { var m = /(\d{4})/.exec(String(t || '')); return m ? m[1] : ''; }

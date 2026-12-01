@@ -31,7 +31,7 @@
   // Los canales FHD/UHD/4K empiezan por 'ts'. Si una vía falla se prueba la otra, y se recuerda la que funcionó.
   var viaTs = almacen.leer('viats', {});          // clave -> 1 (mejor .ts) | -1 (mejor hls)
   var tVigia = null, vias = {}, viaActual = 'hls', atascos = 0;
-  function urlTs(c) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + c.sid + '.ts'; }
+  function urlTs(c) { return baseVideo() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + c.sid + '.ts'; }
   function esAlta(c) { return /(^|[^a-z])(fhd|uhd|4k|2160|1080p?)([^a-z]|$)/i.test(c.nombre || ''); }
   function viaInicial(c) {
     if (!c.sid || !hayHlsJs) return c.sid ? 'ts' : 'hls';

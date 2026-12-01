@@ -225,12 +225,25 @@
            ' permitidas (Fire TV, Supa, VLC…). Cierra alguno y vuelve a intentarlo.</span>';
   }
 
+  // Vídeo por http: el reproductor propio de la tele descarga muy lento por https (descifrar le cuesta) y
+  // las páginas https sí pueden cargar vídeo http (como las imágenes). El servidor dice su puerto http al entrar.
+  // Solo para películas, series y canales con el reproductor de la tele; las listas y hls.js siguen por https.
+  var httpVideo = almacen.leer('httpvideo', '');      // 'http://host:puerto' o ''
+  var httpFalla = false;
+  function apuntarServidor(si) {
+    if (!si || !si.url) return;
+    var puerto = parseInt(si.port, 10), b = puerto ? 'http://' + si.url + (puerto === 80 ? '' : ':' + puerto) : '';
+    log('servidor · protocolo=' + (si.server_protocol || '?') + ' · puerto http=' + (puerto ? 'sí' : 'no') + ' · puerto https=' + (si.https_port ? 'sí' : 'no'));
+    if (b !== httpVideo) { httpVideo = b; almacen.guardar('httpvideo', b); }
+  }
+  function baseVideo() { return httpVideo && !httpFalla ? httpVideo : base(); }
   function urlVivo(sid) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + sid + '.m3u8'; }
 
   function cargarXtream(listo, fallo) {
     apiR('', function (d) {
       if (!d || !d.user_info || String(d.user_info.auth) !== '1') { fallo('usuario o contraseña no válidos'); return; }
       log('login ok · estado=' + (d.user_info.status || '?') + ' · conexiones=' + (d.user_info.active_cons || '?') + '/' + (d.user_info.max_connections || '?'));
+      apuntarServidor(d.server_info);
       apiR('get_live_categories', function (lc) {
         // La lista completa llega con un permiso CORS caducado: se pide categoría a categoría (4 a la vez).
         streamsPorCategoria(lc || [], function (ls) {
@@ -368,7 +381,7 @@
   // Los canales FHD/UHD/4K empiezan por 'ts'. Si una vía falla se prueba la otra, y se recuerda la que funcionó.
   var viaTs = almacen.leer('viats', {});          // clave -> 1 (mejor .ts) | -1 (mejor hls)
   var tVigia = null, vias = {}, viaActual = 'hls', atascos = 0;
-  function urlTs(c) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + c.sid + '.ts'; }
+  function urlTs(c) { return baseVideo() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + c.sid + '.ts'; }
   function esAlta(c) { return /(^|[^a-z])(fhd|uhd|4k|2160|1080p?)([^a-z]|$)/i.test(c.nombre || ''); }
   function viaInicial(c) {
     if (!c.sid || !hayHlsJs) return c.sid ? 'ts' : 'hls';
@@ -1126,7 +1139,7 @@
   var tCat = null, tHero = null;
 
   function rutaVod(tipo, id, ext) {
-    return base() + (tipo === 'ep' ? '/series/' : '/movie/') + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + id + '.' + ext;
+    return baseVideo() + (tipo === 'ep' ? '/series/' : '/movie/') + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + id + '.' + ext;
   }
   function compatible(it) { return !it.ext || !!COMPATIBLES[String(it.ext).toLowerCase()]; }
   function anio(t) { var m = /(\d{4})/.exec(String(t || '')); return m ? m[1] : ''; }
@@ -1550,7 +1563,7 @@
     avisar('Cargando…');
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
     $('ctlNombre').innerHTML = esc(it.nombre);
-    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0) + (it.vdet ? ' · vídeo: ' + it.vdet : ''));
+    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0) + ' · vía=' + (baseVideo().indexOf('http:') === 0 ? 'http' : 'https') + (it.vdet ? ' · vídeo: ' + it.vdet : ''));
     // Películas: el peso y los códecs vienen en su ficha (get_vod_info); se piden solo para el registro técnico.
     if (it.tipo === 'peli' && !it.kbps) {
       var m = infoMemo[it.k];
@@ -1723,6 +1736,7 @@
     if (vigiaVod.rendido === vod.it) return;                 // ya se avisó: esperar a que el usuario haga algo
     var limite = t > 0 && vod.reanudado ? 15000 : 25000;
     if (ahora() - vigiaVod.desde < limite) return;
+    if (vigiaVod.intentos === 0 && t === 0 && baseVideo().indexOf('http:') === 0) { httpFalla = true; log('vídeo por http no arranca · se vuelve a https'); }
     if (vigiaVod.intentos < 4) { reconectarVod(t > 0 ? 'sin avanzar' : 'no arranca'); return; }
     var it2 = vod.it;
     vigiaVod.intentos = 0; vigiaVod.rendido = it2;
@@ -1737,6 +1751,12 @@
     if (!vod) return;
     var c = video.error ? video.error.code : '?';
     log('error de película · código=' + c + ' · formato=' + vod.it.ext + ' · tipo=' + vod.it.tipo + ' · códecs=' + (vod.it.cod || '?') + ' · red=' + video.networkState + ' · listo=' + video.readyState + ' · ' + (ahora() - tPedido) + ' ms');
+    if (baseVideo().indexOf('http:') === 0) {
+      httpFalla = true; log('vídeo por http no va · se vuelve a https');
+      var tt = video.currentTime || 0, it0 = vod.it;
+      setTimeout(function () { if (!vod) return; vod.reanudar = tt; vod.reanudado = false; video.src = rutaVod(it0.tipo, it0.id, it0.ext); try { video.play(); } catch (e) {} }, 500);
+      return;
+    }
     if (vod.errores++ < 1 && c !== 4) {
       var t = video.currentTime || 0, it = vod.it;
       avisar('Reconectando…');
@@ -2818,7 +2838,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0203';
+  var VERSION = '20261201-0207';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

@@ -42,7 +42,7 @@
     avisar('Cargando…');
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
     $('ctlNombre').innerHTML = esc(it.nombre);
-    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0) + (it.vdet ? ' · vídeo: ' + it.vdet : ''));
+    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0) + ' · vía=' + (baseVideo().indexOf('http:') === 0 ? 'http' : 'https') + (it.vdet ? ' · vídeo: ' + it.vdet : ''));
     // Películas: el peso y los códecs vienen en su ficha (get_vod_info); se piden solo para el registro técnico.
     if (it.tipo === 'peli' && !it.kbps) {
       var m = infoMemo[it.k];
@@ -215,6 +215,7 @@
     if (vigiaVod.rendido === vod.it) return;                 // ya se avisó: esperar a que el usuario haga algo
     var limite = t > 0 && vod.reanudado ? 15000 : 25000;
     if (ahora() - vigiaVod.desde < limite) return;
+    if (vigiaVod.intentos === 0 && t === 0 && baseVideo().indexOf('http:') === 0) { httpFalla = true; log('vídeo por http no arranca · se vuelve a https'); }
     if (vigiaVod.intentos < 4) { reconectarVod(t > 0 ? 'sin avanzar' : 'no arranca'); return; }
     var it2 = vod.it;
     vigiaVod.intentos = 0; vigiaVod.rendido = it2;
@@ -229,6 +230,12 @@
     if (!vod) return;
     var c = video.error ? video.error.code : '?';
     log('error de película · código=' + c + ' · formato=' + vod.it.ext + ' · tipo=' + vod.it.tipo + ' · códecs=' + (vod.it.cod || '?') + ' · red=' + video.networkState + ' · listo=' + video.readyState + ' · ' + (ahora() - tPedido) + ' ms');
+    if (baseVideo().indexOf('http:') === 0) {
+      httpFalla = true; log('vídeo por http no va · se vuelve a https');
+      var tt = video.currentTime || 0, it0 = vod.it;
+      setTimeout(function () { if (!vod) return; vod.reanudar = tt; vod.reanudado = false; video.src = rutaVod(it0.tipo, it0.id, it0.ext); try { video.play(); } catch (e) {} }, 500);
+      return;
+    }
     if (vod.errores++ < 1 && c !== 4) {
       var t = video.currentTime || 0, it = vod.it;
       avisar('Reconectando…');
