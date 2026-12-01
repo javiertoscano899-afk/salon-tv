@@ -17,11 +17,11 @@
 
   /* ---------- Pestañas (comunes a guía y biblioteca) ---------- */
   #tabs { position: absolute; left: 0; top: 0; width: 1280px; height: 70px; padding: 6px 60px 0; z-index: 5;
-          background: linear-gradient(to bottom, rgba(7,9,13,0.95), rgba(7,9,13,0)); }
-  #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 34px; letter-spacing: 1px; }
+          background: linear-gradient(to bottom, rgba(7,9,13,0.97) 70%, rgba(7,9,13,0.6)); }
+  #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 22px; letter-spacing: 1px; }
   #logoApp span { color: #f5b942; }
   #logoApp .beta { font-size: 13px; color: #111; background: #7ee0a1; padding: 2px 7px; border-radius: 6px; vertical-align: middle; letter-spacing: 0; }
-  .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 20px; margin-right: 8px; font-size: 21px;
+  .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 16px; margin-right: 4px; font-size: 21px;
          color: #aab2c0; border-radius: 20px; border: 2px solid transparent; }
   .tab.act { color: #fff; font-weight: bold; border-color: rgba(245,185,66,0.7); }
   #tabs.foco .tab.sel { background: #f5b942; color: #111; border-color: #f5b942; }
@@ -123,7 +123,7 @@
   #sPlot { font-size: 18px; line-height: 25px; color: #aab2c0; margin-top: 12px; max-height: 125px; overflow: hidden; }
   #temps { position: absolute; left: 60px; top: 286px; width: 1160px; height: 40px; white-space: nowrap; overflow: hidden; }
   #eps { position: absolute; left: 50px; top: 334px; width: 1180px; }
-  .ep { height: 112px; padding: 10px; margin-bottom: 4px; border-radius: 12px; border: 3px solid transparent; overflow: hidden; }
+  .ep { height: 106px; padding: 8px 10px; margin-bottom: 2px; border-radius: 12px; border: 3px solid transparent; overflow: hidden; }
   .ep .mini { position: relative; float: left; width: 160px; height: 86px; margin-right: 18px; border-radius: 8px; overflow: hidden; background: #151a24; }
   .ep .mini img { position: absolute; left: 0; top: 0; width: 160px; height: 86px; object-fit: cover; }
   .ep .mini .num { position: absolute; left: 0; top: 0; width: 160px; line-height: 86px; text-align: center; font-size: 30px; color: #4a5263; font-weight: bold; }
@@ -192,9 +192,10 @@
   .pfDesc { font-size: 17px; color: #aab2c0; margin-top: 6px; line-height: 22px; max-height: 22px; overflow: hidden; }
   .pfEstado { font-size: 16px; color: #8f98a8; margin-top: 6px; }
   .pfYa { color: #111; background: #7ee0a1; border-radius: 4px; padding: 1px 6px; font-weight: bold; font-size: 14px; }
-  #pRegla { position: absolute; left: 0; top: 196px; width: 1280px; height: 30px; }
+  #pListas { position: absolute; left: 40px; top: 196px; width: 1200px; height: 40px; white-space: nowrap; overflow: hidden; }
+  #pRegla { position: absolute; left: 0; top: 244px; width: 1280px; height: 30px; }
   .pHora { position: absolute; top: 0; font-size: 16px; color: #8f98a8; border-left: 2px solid #2a3242; padding-left: 6px; height: 26px; line-height: 26px; }
-  #pRejilla { position: absolute; left: 0; top: 230px; width: 1280px; height: 406px; overflow: hidden; }
+  #pRejilla { position: absolute; left: 0; top: 278px; width: 1280px; height: 348px; overflow: hidden; }
   .pCanal { position: absolute; left: 40px; width: 252px; height: 54px; border-radius: 10px; background: #10151f; padding: 5px 8px; overflow: hidden; }
   .pCanal.sel { background: #1d2433; }
   .pCanal.sonando .pNom { color: #7ee0a1; }
@@ -206,7 +207,7 @@
   .pProg.pasado { color: #5f6878; }
   .pProg.vacio { color: #5f6878; background: #0f131b; }
   .pProg.sel { background: #f5b942; color: #111; font-weight: bold; }
-  #pAhora { position: absolute; top: 0; width: 2px; height: 406px; background: #ff5d5d; }
+  #pAhora { position: absolute; top: 0; width: 2px; height: 348px; background: #ff5d5d; }
   #avisoProg { position: absolute; right: 60px; top: 80px; width: 460px; padding: 22px 26px; border-radius: 18px; background: rgba(13,16,23,0.97); border: 2px solid #f5b942; z-index: 25; }
   .apSup { font-size: 18px; color: #f5b942; font-weight: bold; } .apTit { font-size: 27px; font-weight: bold; margin-top: 6px; } .apCan { font-size: 18px; color: #aab2c0; margin-top: 6px; }
   .apAyuda { font-size: 17px; color: #8f98a8; margin-top: 14px; } .apAyuda b { color: #dfe4ec; }
@@ -245,17 +246,46 @@
   #empNota { font-size: 18px; color: #f5b942; margin-top: 16px; min-height: 24px; }
 
   /* ---------- Ajustes ---------- */
-  #ajustes { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 90px 120px; }
+  #ajustes { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; padding: 56px 120px 0; }
   #ajustes h1 { margin: 0 0 8px; font-size: 38px; }
-  #ajustes p { margin: 0 0 26px; font-size: 20px; color: #8f98a8; }
-  .aj { height: 62px; margin-bottom: 10px; padding: 0 22px; border-radius: 12px; border: 3px solid transparent;
-        background: #121722; font-size: 23px; line-height: 56px; }
+  #ajustes p { margin: 0 0 18px; font-size: 20px; color: #8f98a8; }
+  .aj { height: 58px; margin-bottom: 8px; padding: 0 22px; border-radius: 12px; border: 3px solid transparent;
+        background: #121722; font-size: 23px; line-height: 52px; }
   .aj.sel { border-color: #f5b942; background: #1d1f22; }
   .aj label { display: inline-block; width: 220px; color: #8f98a8; }
   .aj input { width: 760px; height: 42px; font-size: 22px; padding: 0 12px; border: 0; border-radius: 8px;
               background: #07090d; color: #eef1f6; vertical-align: middle; }
   .aj.boton { text-align: center; font-weight: bold; }
-  #ajEstado { font-size: 22px; color: #f5b942; margin-top: 10px; }
+  #ajEstado { font-size: 20px; color: #f5b942; margin-top: 8px; line-height: 27px; }
+  /* ---- Inicio (visión general) ---- */
+  #inicio { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; overflow: hidden; }
+  #iImg { position: absolute; right: 0; top: 0; width: 760px; height: 330px; object-fit: cover; visibility: hidden; opacity: 0.55; }
+  #iVelo { position: absolute; left: 0; top: 0; width: 1280px; height: 332px; background: linear-gradient(to right, #07090d 40%, rgba(7,9,13,0.2)), linear-gradient(to top, #07090d, rgba(7,9,13,0) 40%); }
+  #iHero { position: absolute; left: 60px; top: 104px; width: 900px; }
+  #iTitulo { font-size: 40px; font-weight: bold; line-height: 48px; max-height: 96px; overflow: hidden; }
+  #iMeta { font-size: 20px; color: #c0c7d2; margin-top: 10px; white-space: nowrap; overflow: hidden; }
+  #iMeta b { color: #fff; }
+  #iDesc { font-size: 18px; line-height: 25px; color: #aab2c0; margin-top: 10px; max-height: 50px; overflow: hidden; }
+  #iFilas { position: absolute; left: 54px; top: 300px; width: 1200px; height: 410px; overflow: hidden; }
+  .iFila { position: absolute; left: 0; width: 1200px; height: 196px; }
+  .iTit { position: absolute; left: 6px; top: 2px; font-size: 21px; font-weight: bold; color: #8f98a8; }
+  .iFila.foco .iTit { color: #fff; }
+  .iFila .card { top: 40px; }
+  .iFila.foco .card.sel { border-color: #f5b942; -webkit-transform: scale(1.1); transform: scale(1.1); z-index: 2; }
+  .iCanal { position: absolute; top: 40px; width: 236px; height: 144px; border-radius: 10px; background: #151a24; border: 3px solid transparent; overflow: hidden; }
+  .iFila.foco .iCanal.sel { border-color: #f5b942; background: #1d2433; }
+  .iLogo { position: absolute; left: 12px; top: 10px; width: 96px; height: 54px; object-fit: contain; }
+  .iNum { font-size: 30px; font-weight: bold; color: #5b6475; line-height: 54px; }
+  .iNom { position: absolute; left: 12px; right: 10px; top: 70px; font-size: 15px; color: #8f98a8; white-space: nowrap; overflow: hidden; }
+  .iProg { position: absolute; left: 12px; right: 10px; top: 92px; font-size: 17px; color: #fff; font-weight: bold; white-space: nowrap; overflow: hidden; }
+  .iHora { position: absolute; left: 12px; top: 14px; font-size: 30px; font-weight: bold; color: #f5b942; }
+  .iCanal .iNom { top: 72px; }
+  .iCanal .iProg { top: 96px; }
+  .iAviso .iProg { top: 60px; }
+  .iAviso .iNom { top: 98px; }
+  .iCanal .pb { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; }
+  .iCanal .pb div { height: 4px; background: #f5b942; border-radius: 2px; }
+  .iVacio { position: absolute; left: 6px; top: 60px; font-size: 20px; color: #7c8596; }
 </style>
 </head>
 <body>
@@ -274,6 +304,13 @@
   <div id="scroll"><div id="scrollPos"></div></div>
   <div id="gDet"><div id="gDetLogo"></div><div id="gDetNombre"></div><div id="gDetAhora"></div><div id="gDetProg"><div></div></div><div id="gDetDesc"></div><div id="gDetDespues"></div></div>
   <div class="ayuda"><b>OK</b> ver · <b>▶</b> favorito ★ · <b>CH+ CH−</b> página · números: ir al canal · <b>▲</b> arriba del todo: menú · <b>ATRÁS</b> cerrar</div>
+</div>
+
+<div id="inicio" class="oculto">
+  <img id="iImg" alt="">
+  <div id="iVelo"></div>
+  <div id="iHero"></div>
+  <div id="iFilas"></div>
 </div>
 
 <div id="bib" class="oculto">
@@ -307,9 +344,10 @@
 
 <div id="parrilla" class="oculto">
   <div id="pFicha"></div>
+  <div id="pListas"></div>
   <div id="pRegla"></div>
   <div id="pRejilla"></div>
-  <div class="ayuda"><b>◀ ▶</b> moverse por las horas · <b>▲▼</b> canales · <b>OK</b> ver (en emisión) o avisarme (más tarde) · <b>CH+ CH−</b> página · <b>ATRÁS</b> salir</div>
+  <div class="ayuda"><b>◀ ▶</b> horas · <b>▲▼</b> canales · <b>▲</b> arriba: cambiar de lista · <b>OK</b> ver (en emisión) o avisarme (más tarde) · <b>CH+ CH−</b> página · <b>ATRÁS</b> salir</div>
 </div>
 <div id="avisoProg" class="oculto"></div>
 
@@ -370,6 +408,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261201-0025"></script>
+<script src="salon.js?v=20261201-0245"></script>
 </body>
 </html>

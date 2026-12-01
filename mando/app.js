@@ -468,9 +468,9 @@
   function nombreOrden(modo) { var b = B[modo]; for (var i = 0; i < ORDENES.length; i++) if (ORDENES[i].id === b.orden) return ORDENES[i][modo] + (b.min7 ? ' · ★7+' : ''); return ''; }
   function anioNombre(t) { var x = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return x ? x[1] : ''; }
   // Mismo criterio que la tele: orden estable y lo que no tiene dato, al final.
-  function ordenarM(l, modo) {
+  function ordenarM(l, modo, sinFiltro) {
     var b = B[modo], r = l.map(function (x, i) { x._i = i; return x; });
-    if (b.min7) r = r.filter(function (x) { return x.nota >= 7; });
+    if (b.min7 && !sinFiltro) r = r.filter(function (x) { return x.nota >= 7; });
     r.sort(function (a, c) {
       var d = 0;
       if (b.orden === 'recientes') d = (c.fecha || 0) - (a.fecha || 0);
@@ -491,7 +491,7 @@
   $('orden7').addEventListener('change', function () { B[ordenModo].min7 = this.checked; vibrar(); });
   $('ordenListo').addEventListener('click', function () {
     var b = B[ordenModo]; guardar('elterron.orden.' + ordenModo, b.orden); guardar('elterron.min7.' + ordenModo, b.min7);
-    $('ordenCapa').className = 'capa'; pintarBibM(ordenModo); window.scrollTo(0, 0);
+    $('ordenCapa').className = 'capa'; B[ordenModo].limite = 240; pintarBibM(ordenModo); window.scrollTo(0, 0);
   });
   function nodos(modo) { return modo === 'pelis' ? { C: $('pCats'), L: $('pLista') } : { C: $('sCats'), L: $('sLista') }; }
   function abrirBibM(modo) {
@@ -512,15 +512,23 @@
   function pintarBibM(modo) {
     var b = B[modo], n = nodos(modo);
     if (!cuenta) { n.C.innerHTML = ''; n.L.innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); return; }
-    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }].concat(b.cats || []), h = '<button class="chip orden" data-orden="1">⇅ ' + esc(nombreOrden(modo)) + '</button>';
+    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: 'Todas' }].concat(b.cats || []), h = '<button class="chip orden" data-orden="1">⇅ ' + esc(nombreOrden(modo)) + '</button>';
     for (var i = 0; i < cs.length; i++) h += '<button class="chip' + (cs[i].id === b.sel ? ' on' : '') + '" data-c="' + esc(cs[i].id) + '">' + esc(cs[i].nombre) + '</button>';
     n.C.innerHTML = h;
     var items;
-    if (b.sel === '*seguir') items = itemsSeguir(modo);
+    if (b.sel === '*seguir') items = ordenarM(itemsSeguir(modo), modo, true);   // aquí no se filtra por nota (no la traen)
+    else if (b.sel === '*todas') {
+      // Todo el catálogo: sale del índice del buscador (se descarga por categorías y se guarda 24 h).
+      prepararIndiceM();
+      if (!indiceM) { n.L.innerHTML = '<div class="vacio">Preparando el catálogo completo… ' + (cargandoIndice ? cargandoIndice.hechas + ' de ' + (cargandoIndice.total || '…') : '') + '<br><span class="gris">Solo la primera vez.</span></div>'; n.L._items = []; return; }
+      var tipo = modo === 'pelis' ? 'peli' : 'serie';
+      items = ordenarM(indiceM.l.filter(function (x) { return x.tipo === tipo; }), modo);
+    }
     else if (b.listas[b.sel]) items = ordenarM(b.listas[b.sel], modo);
     else { n.L.innerHTML = '<div class="vacio">Cargando…</div>'; cargarLista(modo, b.sel); return; }
     if (!items.length) { n.L.innerHTML = '<div class="vacio">' + (b.sel === '*seguir' ? 'Aquí aparecerá lo que dejes a medias en la tele.' : (b.min7 && b.listas[b.sel] && b.listas[b.sel].length ? 'Ninguna con ★ 7 o más en esta categoría.' : (b.cats ? 'Categoría vacía' : 'Cargando…'))) + '</div>'; n.L._items = []; return; }
     var prog = {}; for (var p = 0; p < progresoTele.length; p++) prog[progresoTele[p].k] = progresoTele[p];
+    var limite = b.limite || 240, total = items.length; if (total > limite) items = items.slice(0, limite);
     h = '<div class="rejP">';
     for (var j = 0; j < items.length; j++) {
       var it = items[j], pr = prog[it.k], ok = it.tipo === 'serie' || compatible(it.ext);
@@ -530,7 +538,7 @@
            (ok ? '' : '<div class="mal">No compatible</div>') + '</div>' +
            '<div class="ptit">' + esc(it.serie || it.nombre) + '</div>' + (it.serie ? '<div class="psub">' + esc(it.nombre) + '</div>' : '') + '</div>';
     }
-    n.L.innerHTML = h + '</div>';
+    n.L.innerHTML = h + '</div>' + (total > limite ? '<div style="padding:16px"><button class="boton sec" data-mas="1">Ver más (' + (total - limite) + ' restantes)</button></div>' : '');
     n.L._items = items;
     imagenesPerezosas(n.L);
   }
@@ -556,8 +564,9 @@
   }
   ['pelis', 'series'].forEach(function (modo) {
     var n = nodos(modo);
-    n.C.addEventListener('click', function (e) { if (e.target.closest('[data-orden]')) { abrirOrden(modo); vibrar(); return; } var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
-    n.L.addEventListener('click', function (e) { var c = e.target.closest('.it'); if (!c || !n.L._items) return; var it = n.L._items[+c.getAttribute('data-i')]; vibrar();
+    n.C.addEventListener('click', function (e) { if (e.target.closest('[data-orden]')) { abrirOrden(modo); vibrar(); return; } var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); B[modo].limite = 240; guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
+    n.L.addEventListener('click', function (e) { if (e.target.closest('[data-mas]')) { B[modo].limite = (B[modo].limite || 240) + 240; var y = window.scrollY; pintarBibM(modo); window.scrollTo(0, y); vibrar(); return; }
+      var c = e.target.closest('.it'); if (!c || !n.L._items) return; var it = n.L._items[+c.getAttribute('data-i')]; vibrar();
       if (it.tipo === 'serie') abrirFichaSerie(it); else if (it.tipo === 'ep') abrirFichaSerie({ id: it.sid, nombre: it.serie, img: it.img }, it.k); else abrirFichaPeli(it); });
   });
 
@@ -677,7 +686,7 @@
   function prepararIndiceM() {
     if (!indiceM) { var g = leer('elterron.indice', null); if (g && g.p) usarIndiceM(g); }
     if (!canales && cuenta) cargarCanales(false);
-    if ((indiceM && Date.now() - indiceM.t < 24 * 3600000) || cargandoIndice) return;
+    if ((indiceM && indiceM.v === 2 && Date.now() - indiceM.t < 24 * 3600000) || cargandoIndice) return;   // los índices sin fechas (v1) se renuevan
     cargandoIndice = { hechas: 0, total: 0 };
     var p = [], s = [], tareas = [], vistos = {};
     api('get_vod_categories', function (vc) { api('get_series_categories', function (sc) {
@@ -686,16 +695,17 @@
       cargandoIndice.total = tareas.length; var sig = 0, pend = tareas.length; pintarEstadoQ();
       function una() { if (sig >= tareas.length) return; var t = tareas[sig++], pel = /^get_vod/.test(t);
         api(t, function (l) { (l || []).forEach(function (x) { var k = pel ? 'm' + x.stream_id : 's' + x.series_id; if (vistos[k]) return; vistos[k] = 1;
-          if (pel) p.push([x.stream_id, limpiarNombre(x.name) || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon)]);
-          else s.push([x.series_id, limpiarNombre(x.name) || '?', parseFloat(x.rating) || 0, urlImg(x.cover)]); }); hecha(); }, hecha, 3); }
-      function hecha() { cargandoIndice.hechas++; pintarEstadoQ(); if (--pend > 0) { una(); return; }
-        var g = { t: Date.now(), p: p, s: s }; guardar('elterron.indice', g); usarIndiceM(g); cargandoIndice = null; pintarEstadoQ(); buscarM(); }
+          if (pel) p.push([x.stream_id, limpiarNombre(x.name) || '?', x.container_extension || 'mp4', parseFloat(x.rating) || 0, urlImg(x.stream_icon), parseInt(x.added, 10) || 0, anioNombre(x.name)]);
+          else s.push([x.series_id, limpiarNombre(x.name) || '?', parseFloat(x.rating) || 0, urlImg(x.cover), parseInt(x.last_modified, 10) || 0, anio(x.releaseDate) || anioNombre(x.name)]); }); hecha(); }, hecha, 3); }
+      function hecha() { cargandoIndice.hechas++; pintarEstadoQ(); if (vistaActual === 'vPelis' && B.pelis.sel === '*todas' && !indiceM) pintarBibM('pelis'); if (vistaActual === 'vSeries' && B.series.sel === '*todas' && !indiceM) pintarBibM('series'); if (--pend > 0) { una(); return; }
+        var g = { v: 2, t: Date.now(), p: p, s: s }; guardar('elterron.indice', g); usarIndiceM(g); cargandoIndice = null; pintarEstadoQ(); buscarM();
+        if (B.pelis.sel === '*todas') pintarBibM('pelis'); if (B.series.sel === '*todas') pintarBibM('series'); }
       if (!tareas.length) hecha(); else for (var n = 0; n < 4; n++) una();
     }, function () { cargandoIndice = null; pintarEstadoQ(); }); }, function () { cargandoIndice = null; pintarEstadoQ(); });
   }
   function usarIndiceM(g) {
-    indiceM = { t: g.t, l: g.p.map(function (x) { x[1] = limpiarNombre(x[1]); return { tipo: 'peli', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0] }; })
-      .concat(g.s.map(function (x) { x[1] = limpiarNombre(x[1]); return { tipo: 'serie', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), nota: x[2], img: x[3], k: 's' + x[0] }; })) };
+    indiceM = { v: g.v || 1, t: g.t, l: g.p.map(function (x) { x[1] = limpiarNombre(x[1]); return { tipo: 'peli', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), ext: x[2], nota: x[3], img: x[4], k: 'm' + x[0], fecha: x[5] || 0, anio: x[6] || '' }; })
+      .concat(g.s.map(function (x) { x[1] = limpiarNombre(x[1]); return { tipo: 'serie', id: x[0], nombre: x[1], nn: S.normalizar(x[1]), nota: x[2], img: x[3], k: 's' + x[0], fecha: x[4] || 0, anio: x[5] || '' }; })) };
   }
   function pintarEstadoQ() {
     $('qEstado').textContent = cargandoIndice ? 'Preparando la búsqueda… ' + cargandoIndice.hechas + ' de ' + (cargandoIndice.total || '…') + (indiceM ? ' (actualizando)' : ' · solo la primera vez')
