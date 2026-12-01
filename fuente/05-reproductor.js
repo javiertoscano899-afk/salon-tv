@@ -42,11 +42,11 @@
     avisar('Cargando…');
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
     $('ctlNombre').innerHTML = esc(it.nombre);
-    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0));
+    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0) + (it.vdet ? ' · vídeo: ' + it.vdet : ''));
     // Películas: el peso y los códecs vienen en su ficha (get_vod_info); se piden solo para el registro técnico.
     if (it.tipo === 'peli' && !it.kbps) {
       var m = infoMemo[it.k];
-      var apuntar = function (inf) { var v = inf.video || {}, a = inf.audio || {}; log('película · códecs=' + (v.codec_name || '?') + '/' + (a.codec_name || '?') + ' · peso=' + (parseInt(inf.bitrate, 10) ? (parseInt(inf.bitrate, 10) / 1000).toFixed(1) + ' Mbps' : '?')); };
+      var apuntar = function (inf) { var v = inf.video || {}, a = inf.audio || {}; log('película · códecs=' + (v.codec_name || '?') + '/' + (a.codec_name || '?') + ' · peso=' + (parseInt(inf.bitrate, 10) ? (parseInt(inf.bitrate, 10) / 1000).toFixed(1) + ' Mbps' : '?') + ' · vídeo: ' + [v.profile, v.pix_fmt, v.level ? 'nivel ' + v.level : '', v.width && v.height ? v.width + 'x' + v.height : ''].filter(Boolean).join(' · ')); };
       if (m) apuntar(m); else api('get_vod_info&vod_id=' + encodeURIComponent(it.id), function (d) { apuntar((d && d.info) || {}); }, function () {});
     }
     ctl.foco = 'botones'; ctl.bi = -1;

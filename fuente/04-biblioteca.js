@@ -307,7 +307,8 @@
           lista.push({ nombre: limpiarNombre(ep.title) || ('Episodio ' + (j + 1)), num: ep.episode_num || (j + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4',
                        k: 'e' + ep.id, dur: typeof dur === 'number' ? hhmm(dur) : String(dur || '').replace(/^00:/, ''), mini: urlImg(info.movie_image),
                        serie: se.info.nombre, temp: nums[i], sid: se.info.id, img: se.info.img,
-                       cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?'), kbps: parseInt(info.bitrate, 10) || 0, segs: typeof dur === 'number' ? dur : 0 });
+                       cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?'), kbps: parseInt(info.bitrate, 10) || 0, segs: typeof dur === 'number' ? dur : 0,
+                       vdet: [vi.profile, vi.pix_fmt, vi.level ? 'nivel ' + vi.level : '', vi.bits_per_raw_sample ? vi.bits_per_raw_sample + ' bits' : '', vi.width && vi.height ? vi.width + 'x' + vi.height : '', au.channels ? au.channels + ' canales' : ''].filter(Boolean).join(' · ') });
         }
         se.temps.push({ num: nums[i], eps: lista });
       }

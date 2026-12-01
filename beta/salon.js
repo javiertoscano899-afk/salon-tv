@@ -1425,7 +1425,8 @@
           lista.push({ nombre: limpiarNombre(ep.title) || ('Episodio ' + (j + 1)), num: ep.episode_num || (j + 1), tipo: 'ep', id: ep.id, ext: ep.container_extension || 'mp4',
                        k: 'e' + ep.id, dur: typeof dur === 'number' ? hhmm(dur) : String(dur || '').replace(/^00:/, ''), mini: urlImg(info.movie_image),
                        serie: se.info.nombre, temp: nums[i], sid: se.info.id, img: se.info.img,
-                       cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?'), kbps: parseInt(info.bitrate, 10) || 0, segs: typeof dur === 'number' ? dur : 0 });
+                       cod: (vi.codec_name || '?') + '/' + (au.codec_name || '?'), kbps: parseInt(info.bitrate, 10) || 0, segs: typeof dur === 'number' ? dur : 0,
+                       vdet: [vi.profile, vi.pix_fmt, vi.level ? 'nivel ' + vi.level : '', vi.bits_per_raw_sample ? vi.bits_per_raw_sample + ' bits' : '', vi.width && vi.height ? vi.width + 'x' + vi.height : '', au.channels ? au.channels + ' canales' : ''].filter(Boolean).join(' · ') });
         }
         se.temps.push({ num: nums[i], eps: lista });
       }
@@ -1549,11 +1550,11 @@
     avisar('Cargando…');
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
     $('ctlNombre').innerHTML = esc(it.nombre);
-    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0));
+    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0) + (it.vdet ? ' · vídeo: ' + it.vdet : ''));
     // Películas: el peso y los códecs vienen en su ficha (get_vod_info); se piden solo para el registro técnico.
     if (it.tipo === 'peli' && !it.kbps) {
       var m = infoMemo[it.k];
-      var apuntar = function (inf) { var v = inf.video || {}, a = inf.audio || {}; log('película · códecs=' + (v.codec_name || '?') + '/' + (a.codec_name || '?') + ' · peso=' + (parseInt(inf.bitrate, 10) ? (parseInt(inf.bitrate, 10) / 1000).toFixed(1) + ' Mbps' : '?')); };
+      var apuntar = function (inf) { var v = inf.video || {}, a = inf.audio || {}; log('película · códecs=' + (v.codec_name || '?') + '/' + (a.codec_name || '?') + ' · peso=' + (parseInt(inf.bitrate, 10) ? (parseInt(inf.bitrate, 10) / 1000).toFixed(1) + ' Mbps' : '?') + ' · vídeo: ' + [v.profile, v.pix_fmt, v.level ? 'nivel ' + v.level : '', v.width && v.height ? v.width + 'x' + v.height : ''].filter(Boolean).join(' · ')); };
       if (m) apuntar(m); else api('get_vod_info&vod_id=' + encodeURIComponent(it.id), function (d) { apuntar((d && d.info) || {}); }, function () {});
     }
     ctl.foco = 'botones'; ctl.bi = -1;
@@ -2817,7 +2818,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0130';
+  var VERSION = '20261201-0144';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
