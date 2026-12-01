@@ -245,9 +245,9 @@
       if (ep) s.vivo.prog = { titulo: ep[0].titulo, ini: ep[0].ini, fin: ep[0].fin };
     }
     if (pantalla === 'peli' && vod) {
-      var it = vod.it, d = video.duration > 0 && video.duration !== Infinity ? Math.floor(video.duration) : 0;
+      var it = vod.it, d = Math.floor(dVod());
       s.peli = { titulo: it.nombre, sup: it.tipo === 'ep' ? (it.serie + (it.temp ? ' · T' + it.temp + ' · E' + it.num : '')) : 'Película',
-                 img: it.img || '', d: d, t: Math.floor(video.currentTime || 0), pausa: !!video.paused, ep: it.tipo === 'ep' };
+                 img: it.img || '', d: d, t: Math.floor(tVod()), pausa: !!video.paused, ep: it.tipo === 'ep' };
     }
     var fl = []; for (var fk in favs) fl.push(fk); s.favs = fl;
     var av = []; for (var ak in avisos) av.push(avisos[ak].k + ':' + avisos[ak].ini); s.avisos = av;   // para marcar 🔔 en la parrilla del móvil

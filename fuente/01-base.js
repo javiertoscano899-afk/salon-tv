@@ -214,25 +214,30 @@
            ' permitidas (Fire TV, Supa, VLC…). Cierra alguno y vuelve a intentarlo.</span>';
   }
 
-  // Vídeo por http: el reproductor propio de la tele descarga muy lento por https (descifrar le cuesta) y
-  // las páginas https sí pueden cargar vídeo http (como las imágenes). El servidor dice su puerto http al entrar.
-  // Solo para películas, series y canales con el reproductor de la tele; las listas y hls.js siguen por https.
-  var httpVideo = almacen.leer('httpvideo', '');      // 'http://host:puerto' o ''
-  var httpFalla = false;
-  function apuntarServidor(si) {
-    if (!si || !si.url) return;
-    var puerto = parseInt(si.port, 10), b = puerto ? 'http://' + si.url + (puerto === 80 ? '' : ':' + puerto) : '';
-    log('servidor · protocolo=' + (si.server_protocol || '?') + ' · puerto http=' + (puerto ? 'sí' : 'no') + ' · puerto https=' + (si.https_port ? 'sí' : 'no'));
-    if (b !== httpVideo) { httpVideo = b; almacen.guardar('httpvideo', b); }
+  function baseVideo() { return base(); }
+
+  // ---- Convertidor del Mac (adaptador/adaptador.py): prepara al vuelo los capítulos que el reproductor de la tele
+  // no aguanta (MKV pesados con audio AC3/E-AC3): vídeo tal cual + audio en español a AAC estéreo, como un canal .ts.
+  // Si el Mac está apagado, todo funciona como siempre (directo al servidor).
+  var ADAPTADOR = 'http://192.168.0.201:8090', adaptadorVivo = false, tPingAd = 0;
+  function mirarAdaptador(cb) {
+    var im = new Image(), hecho = false;
+    function fin(ok) {
+      if (hecho) return; hecho = true;
+      if (ok !== adaptadorVivo) log('convertidor del Mac · ' + (ok ? 'disponible' : 'no disponible'));
+      adaptadorVivo = ok; tPingAd = ahora(); if (cb) cb(ok);
+    }
+    im.onload = function () { fin(true); }; im.onerror = function () { fin(false); };
+    setTimeout(function () { fin(false); }, 2500);
+    im.src = ADAPTADOR + '/ping.gif?t=' + ahora();
   }
-  function baseVideo() { return httpVideo && !httpFalla ? httpVideo : base(); }
+  function textoB64url(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function urlVivo(sid) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + sid + '.m3u8'; }
 
   function cargarXtream(listo, fallo) {
     apiR('', function (d) {
       if (!d || !d.user_info || String(d.user_info.auth) !== '1') { fallo('usuario o contraseña no válidos'); return; }
       log('login ok · estado=' + (d.user_info.status || '?') + ' · conexiones=' + (d.user_info.active_cons || '?') + '/' + (d.user_info.max_connections || '?'));
-      apuntarServidor(d.server_info);
       apiR('get_live_categories', function (lc) {
         // La lista completa llega con un permiso CORS caducado: se pide categoría a categoría (4 a la vez).
         streamsPorCategoria(lc || [], function (ls) {

@@ -225,25 +225,30 @@
            ' permitidas (Fire TV, Supa, VLC…). Cierra alguno y vuelve a intentarlo.</span>';
   }
 
-  // Vídeo por http: el reproductor propio de la tele descarga muy lento por https (descifrar le cuesta) y
-  // las páginas https sí pueden cargar vídeo http (como las imágenes). El servidor dice su puerto http al entrar.
-  // Solo para películas, series y canales con el reproductor de la tele; las listas y hls.js siguen por https.
-  var httpVideo = almacen.leer('httpvideo', '');      // 'http://host:puerto' o ''
-  var httpFalla = false;
-  function apuntarServidor(si) {
-    if (!si || !si.url) return;
-    var puerto = parseInt(si.port, 10), b = puerto ? 'http://' + si.url + (puerto === 80 ? '' : ':' + puerto) : '';
-    log('servidor · protocolo=' + (si.server_protocol || '?') + ' · puerto http=' + (puerto ? 'sí' : 'no') + ' · puerto https=' + (si.https_port ? 'sí' : 'no'));
-    if (b !== httpVideo) { httpVideo = b; almacen.guardar('httpvideo', b); }
+  function baseVideo() { return base(); }
+
+  // ---- Convertidor del Mac (adaptador/adaptador.py): prepara al vuelo los capítulos que el reproductor de la tele
+  // no aguanta (MKV pesados con audio AC3/E-AC3): vídeo tal cual + audio en español a AAC estéreo, como un canal .ts.
+  // Si el Mac está apagado, todo funciona como siempre (directo al servidor).
+  var ADAPTADOR = 'http://192.168.0.201:8090', adaptadorVivo = false, tPingAd = 0;
+  function mirarAdaptador(cb) {
+    var im = new Image(), hecho = false;
+    function fin(ok) {
+      if (hecho) return; hecho = true;
+      if (ok !== adaptadorVivo) log('convertidor del Mac · ' + (ok ? 'disponible' : 'no disponible'));
+      adaptadorVivo = ok; tPingAd = ahora(); if (cb) cb(ok);
+    }
+    im.onload = function () { fin(true); }; im.onerror = function () { fin(false); };
+    setTimeout(function () { fin(false); }, 2500);
+    im.src = ADAPTADOR + '/ping.gif?t=' + ahora();
   }
-  function baseVideo() { return httpVideo && !httpFalla ? httpVideo : base(); }
+  function textoB64url(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function urlVivo(sid) { return base() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + sid + '.m3u8'; }
 
   function cargarXtream(listo, fallo) {
     apiR('', function (d) {
       if (!d || !d.user_info || String(d.user_info.auth) !== '1') { fallo('usuario o contraseña no válidos'); return; }
       log('login ok · estado=' + (d.user_info.status || '?') + ' · conexiones=' + (d.user_info.active_cons || '?') + '/' + (d.user_info.max_connections || '?'));
-      apuntarServidor(d.server_info);
       apiR('get_live_categories', function (lc) {
         // La lista completa llega con un permiso CORS caducado: se pide categoría a categoría (4 a la vez).
         streamsPorCategoria(lc || [], function (ls) {
@@ -1563,7 +1568,6 @@
     avisar('Cargando…');
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
     $('ctlNombre').innerHTML = esc(it.nombre);
-    log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') + ' · reanudar=' + (vod.reanudar > 0) + ' · vía=' + (baseVideo().indexOf('http:') === 0 ? 'http' : 'https') + (it.vdet ? ' · vídeo: ' + it.vdet : ''));
     // Películas: el peso y los códecs vienen en su ficha (get_vod_info); se piden solo para el registro técnico.
     if (it.tipo === 'peli' && !it.kbps) {
       var m = infoMemo[it.k];
@@ -1577,17 +1581,57 @@
     function abrir() {
       if (vod !== este) return;
       parar();
-      video.src = rutaVod(it.tipo, it.id, it.ext);
+      if (adaptadorVivo && usaAdaptador(it)) {
+        var desde = vod.reanudar > 30 ? vod.reanudar : 0;
+        vod.ad = { off: desde, dur: duracionConocida(it) }; vod.reanudado = true; vod.reanudar = 0;
+        if (desde) avisarBreve('Continuando desde ' + hhmm(desde));
+        video.src = urlAdaptador(it, desde);
+      } else video.src = rutaVod(it.tipo, it.id, it.ext);
+      log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · peso=' + (it.kbps ? (it.kbps / 1000).toFixed(1) + ' Mbps' : '?') +
+          ' · reanudar=' + (vod.reanudar > 0 || !!(vod.ad && vod.ad.off)) + ' · vía=' + (vod.ad ? 'convertidor' : 'directo') + (it.vdet ? ' · vídeo: ' + it.vdet : ''));
       try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     }
-    if (habiaVivo) setTimeout(abrir, 60); else abrir();
+    // Capítulos: si hace rato que no se sabe si el Mac está encendido, se mira antes (como mucho 2,5 s).
+    function decidir() { if (usaAdaptador(it) && ahora() - tPingAd > 60000) mirarAdaptador(abrir); else abrir(); }
+    if (habiaVivo) setTimeout(decidir, 60); else decidir();
   }
+
+  // ---- Convertidor del Mac
+  // Capítulos MKV: siempre por el convertidor si el Mac está encendido (con el reproductor de la tele se atascan).
+  // Películas: solo si se atascan directo al servidor (casi todas van bien).
+  function usaAdaptador(it, porAtasco) { return String(it.ext).toLowerCase() === 'mkv' && (it.tipo === 'ep' || !!porAtasco); }
+  function urlAdaptador(it, desde) { return ADAPTADOR + '/v?u=' + textoB64url(rutaVod(it.tipo, it.id, it.ext)) + '&t=' + Math.floor(desde || 0); }
+  function duracionConocida(it) {
+    if (it.segs) return it.segs;
+    if (progreso[it.k] && progreso[it.k].d) return progreso[it.k].d;
+    var m = infoMemo[it.k]; if (m && m.duration_secs) return parseInt(m.duration_secs, 10) || 0;
+    return 0;
+  }
+  // Tiempo y duración «de verdad» (con el convertidor el vídeo empieza en 0 aunque se pida desde el minuto 40).
+  function tVod() { return (vod && vod.ad ? vod.ad.off : 0) + (video.currentTime || 0); }
+  function dVod() {
+    if (vod && vod.ad) return vod.ad.dur || 0;
+    var d = video.duration; return d > 0 && d !== Infinity ? d : 0;
+  }
+  function irAVod(seg) {
+    if (vod && vod.ad) { vod.ad.off = seg; video.src = urlAdaptador(vod.it, seg); try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+    else { try { video.currentTime = seg; } catch (e) {} }
+  }
+  function pasarAlAdaptador(t) {
+    log('atasco directo · se pasa al convertidor del Mac · en ' + Math.floor(t) + ' s');
+    avisar('Pasando al convertidor del Mac…');
+    vod.ad = { off: t, dur: dVod() || duracionConocida(vod.it) }; vod.reanudado = true;
+    vigiaVod.intentos = 0; vigiaVod.desde = ahora();
+    video.src = urlAdaptador(vod.it, t);
+    try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+  }
+  setTimeout(function () { mirarAdaptador(); setInterval(function () { if (pantalla !== 'peli') mirarAdaptador(); }, 120000); }, 3000);
   // Con algunos archivos (audio E-AC3) la tele tarda en conocer la duración y las pistas:
   // reanudar y elegir idioma cuando ya se sepan, no en el primer aviso.
   function prepararVod() {
     if (!vod) return;
     var d = video.duration;
-    if (!vod.reanudado && d > 0 && d !== Infinity) {
+    if (!vod.reanudado && !vod.ad && d > 0 && d !== Infinity) {
       vod.reanudado = true;
       if (vod.reanudar > 30 && vod.reanudar < d - 60) {
         try { video.currentTime = vod.reanudar; } catch (e) {}
@@ -1680,8 +1724,8 @@
   }, false);
 
   function guardarProgreso() {
-    if (!vod || !vod.reanudado || !(video.currentTime > 0) || !(video.duration > 0) || video.duration === Infinity) return;
-    var it = vod.it, t = video.currentTime, d = video.duration;
+    if (!vod || !vod.reanudado || !(video.currentTime > 0) || !(dVod() > 0)) return;
+    var it = vod.it, t = tVod(), d = dVod();
     if (t > d - 90) delete progreso[it.k];
     else if (t >= 30) progreso[it.k] = { t: Math.floor(t), d: Math.floor(d), ts: ahora(), nombre: it.nombre, tipo: it.tipo, id: it.id, ext: it.ext,
                                          serie: it.serie || '', img: it.img || '', sid: it.sid || '' };
@@ -1716,10 +1760,11 @@
   // Hasta 4 reconexiones seguidas; si no se recupera, se mira si la cuenta está llena.
   var vigiaVod = { t: -1, desde: 0, intentos: 0, punto: 0, rendido: null };
   function reconectarVod(motivo) {
-    var t = video.currentTime || 0, it = vod.it;
+    var t = tVod(), it = vod.it;
     vigiaVod.intentos++; vigiaVod.desde = ahora(); vigiaVod.punto = Math.max(t, vigiaVod.punto);
     log('película atascada · ' + motivo + ' · reconexión ' + vigiaVod.intentos + ' · en ' + Math.floor(t) + ' s · colchón=' + Math.max(0, finColchon() - t).toFixed(0) + ' s · red=' + video.networkState + ' · listo=' + video.readyState);
     avisar('Reconectando…');
+    if (vod.ad) { irAVod(t); return; }
     vod.reanudar = Math.max(t, vod.reanudar || 0); vod.reanudado = false;
     video.src = rutaVod(it.tipo, it.id, it.ext);
     try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
@@ -1727,22 +1772,23 @@
   setInterval(function () {
     if (!vod || pantalla !== 'peli') { vigiaVod.t = -1; vigiaVod.intentos = 0; vigiaVod.punto = 0; vigiaVod.rendido = null; return; }
     if (video.paused && vod.reanudado) { vigiaVod.desde = ahora(); return; }   // pausa del usuario: no cuenta
-    var t = video.currentTime || 0;
+    var t = tVod();
     if (t !== vigiaVod.t) {
       vigiaVod.rendido = null;
       if (vigiaVod.intentos && t > vigiaVod.punto + 5) { log('película recuperada tras ' + vigiaVod.intentos + ' reconexión(es)'); vigiaVod.intentos = 0; vigiaVod.punto = 0; avisarFuera(); }
       vigiaVod.t = t; vigiaVod.desde = ahora(); return;
     }
     if (vigiaVod.rendido === vod.it) return;                 // ya se avisó: esperar a que el usuario haga algo
-    var limite = t > 0 && vod.reanudado ? 15000 : 25000;
+    var limite = video.currentTime > 0 && vod.reanudado ? 15000 : 25000;
     if (ahora() - vigiaVod.desde < limite) return;
-    if (vigiaVod.intentos === 0 && t === 0 && baseVideo().indexOf('http:') === 0) { httpFalla = true; log('vídeo por http no arranca · se vuelve a https'); }
+    // Atasco viendo directo del servidor y el Mac está encendido: pasar al convertidor en vez de insistir.
+    if (!vod.ad && !vod.sinAd && adaptadorVivo && usaAdaptador(vod.it, true)) { pasarAlAdaptador(t); return; }
     if (vigiaVod.intentos < 4) { reconectarVod(t > 0 ? 'sin avanzar' : 'no arranca'); return; }
     var it2 = vod.it;
     vigiaVod.intentos = 0; vigiaVod.rendido = it2;
     comprobarCuenta(function (cu) {
       if (!vod || vod.it !== it2) return;
-      avisar(cu && cu.activas >= cu.max ? textoCuentaLlena(cu) : 'El servidor no está enviando datos.<br><span class="gris" style="font-size:21px">Prueba en un rato o con otro episodio; seguirá desde donde ibas.</span>');
+      avisar(cu && cu.activas >= cu.max ? textoCuentaLlena(cu) : vod.ad ? 'El convertidor del Mac no está enviando datos.<br><span class="gris" style="font-size:21px">Comprueba que el Mac está encendido y despierto.</span>' : 'El servidor no está enviando datos.<br><span class="gris" style="font-size:21px">Prueba en un rato o con otro episodio; seguirá desde donde ibas.</span>');
     });
   }, 3000);
   function avisarFuera() { var a = $('aviso'); if (a && /Reconectando|Cargando/.test(a.innerHTML)) mostrar(a, false); }
@@ -1751,9 +1797,11 @@
     if (!vod) return;
     var c = video.error ? video.error.code : '?';
     log('error de película · código=' + c + ' · formato=' + vod.it.ext + ' · tipo=' + vod.it.tipo + ' · códecs=' + (vod.it.cod || '?') + ' · red=' + video.networkState + ' · listo=' + video.readyState + ' · ' + (ahora() - tPedido) + ' ms');
-    if (baseVideo().indexOf('http:') === 0) {
-      httpFalla = true; log('vídeo por http no va · se vuelve a https');
-      var tt = video.currentTime || 0, it0 = vod.it;
+    if (vod.ad) {
+      // El convertidor falló: se prueba directo al servidor desde el mismo punto.
+      var tt = tVod(), it0 = vod.it;
+      log('convertidor · error · se prueba directo');
+      vod.ad = null; vod.sinAd = true;
       setTimeout(function () { if (!vod) return; vod.reanudar = tt; vod.reanudado = false; video.src = rutaVod(it0.tipo, it0.id, it0.ext); try { video.play(); } catch (e) {} }, 500);
       return;
     }
@@ -1817,19 +1865,19 @@
     tCtl = setTimeout(function () { if (vod && !video.paused && saltoA === null && !ctl.menu) { mostrar($('ctl'), false); } }, 6000);
   }
   function pintarCtl() {
-    var d = video.duration > 0 && video.duration !== Infinity ? video.duration : 0;
-    var t = saltoA !== null ? saltoA : (video.currentTime || 0);
+    var d = dVod();
+    var t = saltoA !== null ? saltoA : tVod();
     var p = d ? Math.min(100, 100 * t / d) : 0;
     $('ctlReloj').innerHTML = horaDe(ahora());
     $('ctlHecho').style.width = p + '%';
     $('ctlPunto').style.left = p + '%';
     var buf = 0;
-    try { var br = video.buffered; for (var r = 0; r < br.length; r++) if (br.start(r) <= video.currentTime + 1 && br.end(r) >= video.currentTime) buf = br.end(r); } catch (e) {}
+    try { var br = video.buffered; for (var r = 0; r < br.length; r++) if (br.start(r) <= video.currentTime + 1 && br.end(r) >= video.currentTime) buf = br.end(r) + (vod && vod.ad ? vod.ad.off : 0); } catch (e) {}
     $('ctlBuffer').style.width = d ? Math.min(100, 100 * buf / d) + '%' : '0';
     $('ctlTiempo').innerHTML = '<b>' + hhmm(t) + '</b>' + (d ? ' <span class="gris">/ ' + hhmm(d) + '</span>' : '');
     $('ctlFin').innerHTML = d ? 'Quedan ' + hhmm(d - t) + ' · termina a las ' + horaDe(ahora() + (d - t) * 1000) : '';
     var sa = $('ctlSalto');
-    if (saltoA !== null) { var dif = Math.round(saltoA - (video.currentTime || 0)); sa.innerHTML = (dif >= 0 ? '+' : '−') + hhmm(Math.abs(dif)); sa.style.left = p + '%'; mostrar(sa, true); }
+    if (saltoA !== null) { var dif = Math.round(saltoA - tVod()); sa.innerHTML = (dif >= 0 ? '+' : '−') + hhmm(Math.abs(dif)); sa.style.left = p + '%'; mostrar(sa, true); }
     else mostrar(sa, false);
     var bs = botones(), hi = '', hd = '';
     if (ctl.bi < 0 || ctl.bi >= bs.length) { ctl.bi = 0; for (var q = 0; q < bs.length; q++) if (bs[q].id === 'play') ctl.bi = q; }
@@ -1845,15 +1893,15 @@
     mostrar($('ctlPausa'), !!(video.paused && video.currentTime > 0 && !ctl.menu));
   }
   function saltar(seg) {
-    var d = video.duration > 0 && video.duration !== Infinity ? video.duration : 0;
-    if (saltoA === null) saltoA = video.currentTime || 0;
+    var d = dVod();
+    if (saltoA === null) saltoA = tVod();
     saltoA = Math.max(0, d ? Math.min(d - 5, saltoA + seg) : saltoA + seg);
     mostrarCtl();
     clearTimeout(tSalto);
     tSalto = setTimeout(function () {
       var dest = saltoA; saltoA = null;
-      try { video.currentTime = dest; } catch (e) {}
-      log('salto en película');
+      irAVod(dest);
+      log('salto en película' + (vod && vod.ad ? ' · convertidor' : ''));
       mostrarCtl();
     }, 800);
   }
@@ -2603,9 +2651,9 @@
       if (ep) s.vivo.prog = { titulo: ep[0].titulo, ini: ep[0].ini, fin: ep[0].fin };
     }
     if (pantalla === 'peli' && vod) {
-      var it = vod.it, d = video.duration > 0 && video.duration !== Infinity ? Math.floor(video.duration) : 0;
+      var it = vod.it, d = Math.floor(dVod());
       s.peli = { titulo: it.nombre, sup: it.tipo === 'ep' ? (it.serie + (it.temp ? ' · T' + it.temp + ' · E' + it.num : '')) : 'Película',
-                 img: it.img || '', d: d, t: Math.floor(video.currentTime || 0), pausa: !!video.paused, ep: it.tipo === 'ep' };
+                 img: it.img || '', d: d, t: Math.floor(tVod()), pausa: !!video.paused, ep: it.tipo === 'ep' };
     }
     var fl = []; for (var fk in favs) fl.push(fk); s.favs = fl;
     var av = []; for (var ak in avisos) av.push(avisos[ak].k + ':' + avisos[ak].ini); s.avisos = av;   // para marcar 🔔 en la parrilla del móvil
@@ -2838,7 +2886,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0207';
+  var VERSION = '20261201-0224';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
