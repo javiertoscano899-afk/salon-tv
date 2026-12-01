@@ -373,7 +373,7 @@
   // así que se silencia (instantáneo) y se para de verdad solo al poner una película. Con hls.js se para (es instantáneo).
   function apartarVivo() {
     if (actual < 0 || vivoParado || vivoSilenciado) return;
-    if (viaActual === 'ts' && !hls) { clearTimeout(tVigia); clearTimeout(temporizadorReintento); video.muted = true; vivoSilenciado = true; log('directo silenciado mientras se navega'); }
+    if ((viaActual === 'ts' || viaActual === 'mac') && !hls) { clearTimeout(tVigia); clearTimeout(temporizadorReintento); video.muted = true; vivoSilenciado = true; log('directo silenciado mientras se navega'); }
     else { parar(); vivoParado = true; motorUsado = ''; }
   }
   function avisar(t) { if (t) { $('aviso').innerHTML = t; $('aviso').style.top = pantalla === 'peli' ? '120px' : ''; mostrar($('aviso'), true); } else mostrar($('aviso'), false); }
@@ -388,7 +388,12 @@
   var tVigia = null, vias = {}, viaActual = 'hls', atascos = 0;
   function urlTs(c) { return baseVideo() + '/live/' + encodeURIComponent(cfg.usuario) + '/' + encodeURIComponent(cfg.clave) + '/' + c.sid + '.ts'; }
   function esAlta(c) { return /(^|[^a-z])(fhd|uhd|4k|2160|1080p?)([^a-z]|$)/i.test(c.nombre || ''); }
+  // Canales FHD (no 4K/UHD): suelen venir entrelazados (1080i25) y el navegador de la tele los mueve a tirones.
+  // Si el Mac está encendido, su convertidor los desentrelaza (720p50, fluido). La tecla Play lo quita/pone por canal.
+  function esFHD(c) { return /(^|[^a-z])(fhd|1080i?)([^a-z]|$)/i.test(c.nombre || '') && !/(^|[^a-z])(uhd|4k|2160)([^a-z]|$)/i.test(c.nombre || ''); }
+  function urlMac(c) { return ADAPTADOR + '/vivo?u=' + textoB64url(urlTs(c)); }
   function viaInicial(c) {
+    if (c.sid && adaptadorVivo && esFHD(c) && viaTs[c.k] !== -2) return 'mac';
     if (!c.sid || !hayHlsJs) return c.sid ? 'ts' : 'hls';
     if (viaTs[c.k] === 1) return 'ts';
     if (viaTs[c.k] === -1) return 'hls';
@@ -444,7 +449,7 @@
       hls.loadSource(c.url);
       hls.attachMedia(video);
     } else {
-      video.src = viaActual === 'ts' && c.sid ? urlTs(c) : c.url;
+      video.src = viaActual === 'mac' && c.sid ? urlMac(c) : viaActual === 'ts' && c.sid ? urlTs(c) : c.url;
       try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     }
   }
@@ -452,6 +457,7 @@
   function otraVia(i, motivo) {
     if (actual !== i) return;
     var c = canales[i], otra = viaActual === 'hls' ? 'ts' : 'hls';
+    if (viaActual === 'mac') otra = 'ts';                 // el convertidor del Mac falló: el reproductor de la tele
     if (!c.sid || vias[otra] || (otra === 'hls' && !hayHlsJs)) { fallo(motivo); return; }
     log('canal cambia de vía · ' + viaActual + ' → ' + otra + ' · motivo=' + motivo);
     reproducir(i, true, otra);
@@ -483,7 +489,7 @@
 
   video.addEventListener('playing', function () {
     clearTimeout(tVigia);
-    if (motorUsado !== 'vod' && actual >= 0 && canales[actual] && canales[actual].sid) {
+    if (motorUsado !== 'vod' && viaActual !== 'mac' && actual >= 0 && canales[actual] && canales[actual].sid) {
       var c = canales[actual], pref = viaActual === 'ts' ? 1 : -1;
       if (viaTs[c.k] !== pref && (vias.ts && vias.hls || (pref === 1) !== esAlta(c) || viaTs[c.k])) { viaTs[c.k] = pref; almacen.guardar('viats', viaTs); }
     }
@@ -2866,9 +2872,13 @@
     else if (k === 'derecha') mostrarBarra();
     else if ((k === 'play' || k === 'playpausa') && actual >= 0 && canales[actual].sid && hayHlsJs) {
       // Probar el canal con el otro reproductor (se recuerda si va bien).
-      var otra = viaActual === 'hls' ? 'ts' : 'hls';
+      var c = canales[actual], otra;
+      if (adaptadorVivo && esFHD(c)) {
+        otra = viaActual === 'mac' ? 'ts' : 'mac';
+        viaTs[c.k] = otra === 'mac' ? 1 : -2; almacen.guardar('viats', viaTs);   // se recuerda para este canal
+      } else otra = viaActual === 'hls' ? 'ts' : 'hls';
       reproducir(actual, false, otra);
-      avisarBreve(otra === 'ts' ? 'Reproductor de la tele' : 'Reproductor de la app');
+      avisarBreve(otra === 'mac' ? 'Convertidor del Mac (sin tirones)' : otra === 'ts' ? 'Reproductor de la tele' : 'Reproductor de la app');
     }
   }
 
@@ -2894,7 +2904,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0239';
+  var VERSION = '20261201-0245';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

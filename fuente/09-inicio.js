@@ -134,9 +134,13 @@
     else if (k === 'derecha') mostrarBarra();
     else if ((k === 'play' || k === 'playpausa') && actual >= 0 && canales[actual].sid && hayHlsJs) {
       // Probar el canal con el otro reproductor (se recuerda si va bien).
-      var otra = viaActual === 'hls' ? 'ts' : 'hls';
+      var c = canales[actual], otra;
+      if (adaptadorVivo && esFHD(c)) {
+        otra = viaActual === 'mac' ? 'ts' : 'mac';
+        viaTs[c.k] = otra === 'mac' ? 1 : -2; almacen.guardar('viats', viaTs);   // se recuerda para este canal
+      } else otra = viaActual === 'hls' ? 'ts' : 'hls';
       reproducir(actual, false, otra);
-      avisarBreve(otra === 'ts' ? 'Reproductor de la tele' : 'Reproductor de la app');
+      avisarBreve(otra === 'mac' ? 'Convertidor del Mac (sin tirones)' : otra === 'ts' ? 'Reproductor de la tele' : 'Reproductor de la app');
     }
   }
 
