@@ -201,7 +201,7 @@
     } else {
       mostrar($('buscar'), false);
       log('buscar · serie elegida');
-      if (actual >= 0 && !vivoParado) { parar(); vivoParado = true; motorUsado = ''; }
+      apartarVivo();
       abrirSerie({ id: it.id, nombre: it.nombre, img: it.img, nota: it.nota }); se.volver = 'buscar';
     }
   }

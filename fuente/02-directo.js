@@ -7,9 +7,19 @@
   // El reproductor propio de la tele falla con HLS (error 4): el directo va con hls.js y, si un canal no le va, en .ts por el reproductor de la tele.
 
   function parar() {
+    var t0 = ahora();
     clearTimeout(temporizadorReintento); clearTimeout(tVigia);
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
+    video.muted = false; vivoSilenciado = false;
+    var d = ahora() - t0; if (d > 300) log('parar · ' + d + ' ms · vía=' + viaActual);
+  }
+  // Al ir a películas/series/buscar: con el reproductor de la tele (vía .ts) pararlo congela la tele ~10 s,
+  // así que se silencia (instantáneo) y se para de verdad solo al poner una película. Con hls.js se para (es instantáneo).
+  function apartarVivo() {
+    if (actual < 0 || vivoParado || vivoSilenciado) return;
+    if (viaActual === 'ts' && !hls) { clearTimeout(tVigia); clearTimeout(temporizadorReintento); video.muted = true; vivoSilenciado = true; log('directo silenciado mientras se navega'); }
+    else { parar(); vivoParado = true; motorUsado = ''; }
   }
   function avisar(t) { if (t) { $('aviso').innerHTML = t; $('aviso').style.top = pantalla === 'peli' ? '120px' : ''; mostrar($('aviso'), true); } else mostrar($('aviso'), false); }
   var tAviso = null;
@@ -92,9 +102,13 @@
     reproducir(i, true, otra);
   }
 
-  function reanudarVivo() { if (vivoParado && actual >= 0) reproducir(actual, false); }
+  function reanudarVivo() {
+    if (vivoSilenciado) { video.muted = false; vivoSilenciado = false; return; }   // seguía sonando por debajo: al momento
+    if (vivoParado && actual >= 0) reproducir(actual, false);
+  }
 
   function fallo(detalle, http) {
+    if (vivoSilenciado) { vivoParado = true; motorUsado = ''; vivoSilenciado = false; video.muted = false; return; }   // se cortó mientras estaba silenciado: ya se pondrá al volver
     if (reintentos < 3) {
       reintentos++;
       avisar('Reconectando… (' + reintentos + ')');

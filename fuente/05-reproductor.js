@@ -32,7 +32,7 @@
     if (vod) guardarProgreso();
     var volver = (op && op.volver) || (vod && vod.volver) || 'bib';
     vod = null; motorUsado = ''; clearTimeout(tSalto); saltoA = null;
-    parar();
+    var habiaVivo = vivoSilenciado || (actual >= 0 && !vivoParado);
     if (actual >= 0 && !vivoParado) vivoParado = true;
     vod = { lista: lista, i: i, it: it, reanudar: progreso[it.k] ? progreso[it.k].t : 0, errores: 0, volver: volver };
     motorUsado = 'vod'; tPedido = ahora();
@@ -43,10 +43,17 @@
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
     $('ctlNombre').innerHTML = esc(it.nombre);
     log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · reanudar=' + (vod.reanudar > 0));
-    video.src = rutaVod(it.tipo, it.id, it.ext);
-    try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     ctl.foco = 'botones'; ctl.bi = -1;
     mostrarCtl();
+    // Parar lo anterior y abrir la película después de pintar «Cargando…» (parar un canal de la tele puede tardar).
+    var este = vod;
+    function abrir() {
+      if (vod !== este) return;
+      parar();
+      video.src = rutaVod(it.tipo, it.id, it.ext);
+      try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    }
+    if (habiaVivo) setTimeout(abrir, 60); else abrir();
   }
   // Con algunos archivos (audio E-AC3) la tele tarda en conocer la duración y las pistas:
   // reanudar y elegir idioma cuando ya se sepan, no en el primer aviso.

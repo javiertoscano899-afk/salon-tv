@@ -48,7 +48,7 @@
   function abrirBib(modo) {
     if (cfg.fuente !== 'xtream') { avisarBreve('Solo con tus datos (no con los canales de prueba)'); return; }
     // Liberar la conexión del directo: la cuenta admite 2 a la vez y la tele va justa de memoria.
-    if (actual >= 0 && !vivoParado) { parar(); vivoParado = true; motorUsado = ''; }
+    apartarVivo();
     mostrar($('fondo'), true);
     bib.modo = modo; bib.zona = 'grid'; bib.ci = 0; bib.cIni = 0; bib.items = []; bib.sel = 0; bib.fIni = 0;
     pantalla = 'bib';

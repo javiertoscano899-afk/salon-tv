@@ -138,6 +138,7 @@
   var cats = [];                                  // {id, nombre}
   var actual = -1, anterior = -1;                 // índices en canales
   var pantalla = 'tv';                            // tv | guia | bib | serie | peli | ajustes
+  var vivoSilenciado = false;                     // canal en el reproductor de la tele, silenciado mientras se navega por películas/series/buscar
   var vivoParado = false;                         // el directo se paró al entrar en películas/series
 
   // ================================================================ servidor (Xtream)

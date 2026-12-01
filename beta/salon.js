@@ -149,6 +149,7 @@
   var cats = [];                                  // {id, nombre}
   var actual = -1, anterior = -1;                 // índices en canales
   var pantalla = 'tv';                            // tv | guia | bib | serie | peli | ajustes
+  var vivoSilenciado = false;                     // canal en el reproductor de la tele, silenciado mientras se navega por películas/series/buscar
   var vivoParado = false;                         // el directo se paró al entrar en películas/series
 
   // ================================================================ servidor (Xtream)
@@ -334,9 +335,19 @@
   // El reproductor propio de la tele falla con HLS (error 4): el directo va con hls.js y, si un canal no le va, en .ts por el reproductor de la tele.
 
   function parar() {
+    var t0 = ahora();
     clearTimeout(temporizadorReintento); clearTimeout(tVigia);
     if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
+    video.muted = false; vivoSilenciado = false;
+    var d = ahora() - t0; if (d > 300) log('parar · ' + d + ' ms · vía=' + viaActual);
+  }
+  // Al ir a películas/series/buscar: con el reproductor de la tele (vía .ts) pararlo congela la tele ~10 s,
+  // así que se silencia (instantáneo) y se para de verdad solo al poner una película. Con hls.js se para (es instantáneo).
+  function apartarVivo() {
+    if (actual < 0 || vivoParado || vivoSilenciado) return;
+    if (viaActual === 'ts' && !hls) { clearTimeout(tVigia); clearTimeout(temporizadorReintento); video.muted = true; vivoSilenciado = true; log('directo silenciado mientras se navega'); }
+    else { parar(); vivoParado = true; motorUsado = ''; }
   }
   function avisar(t) { if (t) { $('aviso').innerHTML = t; $('aviso').style.top = pantalla === 'peli' ? '120px' : ''; mostrar($('aviso'), true); } else mostrar($('aviso'), false); }
   var tAviso = null;
@@ -419,9 +430,13 @@
     reproducir(i, true, otra);
   }
 
-  function reanudarVivo() { if (vivoParado && actual >= 0) reproducir(actual, false); }
+  function reanudarVivo() {
+    if (vivoSilenciado) { video.muted = false; vivoSilenciado = false; return; }   // seguía sonando por debajo: al momento
+    if (vivoParado && actual >= 0) reproducir(actual, false);
+  }
 
   function fallo(detalle, http) {
+    if (vivoSilenciado) { vivoParado = true; motorUsado = ''; vivoSilenciado = false; video.muted = false; return; }   // se cortó mientras estaba silenciado: ya se pondrá al volver
     if (reintentos < 3) {
       reintentos++;
       avisar('Reconectando… (' + reintentos + ')');
@@ -963,7 +978,7 @@
   function abrirBib(modo) {
     if (cfg.fuente !== 'xtream') { avisarBreve('Solo con tus datos (no con los canales de prueba)'); return; }
     // Liberar la conexión del directo: la cuenta admite 2 a la vez y la tele va justa de memoria.
-    if (actual >= 0 && !vivoParado) { parar(); vivoParado = true; motorUsado = ''; }
+    apartarVivo();
     mostrar($('fondo'), true);
     bib.modo = modo; bib.zona = 'grid'; bib.ci = 0; bib.cIni = 0; bib.items = []; bib.sel = 0; bib.fIni = 0;
     pantalla = 'bib';
@@ -1335,7 +1350,7 @@
     if (vod) guardarProgreso();
     var volver = (op && op.volver) || (vod && vod.volver) || 'bib';
     vod = null; motorUsado = ''; clearTimeout(tSalto); saltoA = null;
-    parar();
+    var habiaVivo = vivoSilenciado || (actual >= 0 && !vivoParado);
     if (actual >= 0 && !vivoParado) vivoParado = true;
     vod = { lista: lista, i: i, it: it, reanudar: progreso[it.k] ? progreso[it.k].t : 0, errores: 0, volver: volver };
     motorUsado = 'vod'; tPedido = ahora();
@@ -1346,10 +1361,17 @@
     $('ctlSup').innerHTML = it.tipo === 'ep' ? esc(it.serie) + (it.temp ? ' · Temporada ' + esc(it.temp) + ' · Episodio ' + esc(it.num) : '') : 'Película';
     $('ctlNombre').innerHTML = esc(it.nombre);
     log('película pedida · formato=' + it.ext + ' · tipo=' + it.tipo + ' · códecs=' + (it.cod || '?') + ' · reanudar=' + (vod.reanudar > 0));
-    video.src = rutaVod(it.tipo, it.id, it.ext);
-    try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     ctl.foco = 'botones'; ctl.bi = -1;
     mostrarCtl();
+    // Parar lo anterior y abrir la película después de pintar «Cargando…» (parar un canal de la tele puede tardar).
+    var este = vod;
+    function abrir() {
+      if (vod !== este) return;
+      parar();
+      video.src = rutaVod(it.tipo, it.id, it.ext);
+      try { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    }
+    if (habiaVivo) setTimeout(abrir, 60); else abrir();
   }
   // Con algunos archivos (audio E-AC3) la tele tarda en conocer la duración y las pistas:
   // reanudar y elegir idioma cuando ya se sepan, no en el primer aviso.
@@ -1935,7 +1957,7 @@
     } else {
       mostrar($('buscar'), false);
       log('buscar · serie elegida');
-      if (actual >= 0 && !vivoParado) { parar(); vivoParado = true; motorUsado = ''; }
+      apartarVivo();
       abrirSerie({ id: it.id, nombre: it.nombre, img: it.img, nota: it.nota }); se.volver = 'buscar';
     }
   }
@@ -2323,7 +2345,7 @@
   // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
   function construirEstado() {
     var s = { t: 'estado', pantalla: pantalla };
-    if ((pantalla === 'tv' || pantalla === 'guia' || pantalla === 'parrilla') && actual >= 0 && canales[actual] && !vivoParado) {
+    if ((pantalla === 'tv' || pantalla === 'guia' || pantalla === 'parrilla') && actual >= 0 && canales[actual] && !vivoParado && !vivoSilenciado) {
       var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
       s.vivo = { n: c.n, k: c.k, nombre: c.nombre, logo: c.logo || '', lista: nombreZap(), zap: zapCat };
       if (ep) s.vivo.prog = { titulo: ep[0].titulo, ini: ep[0].ini, fin: ep[0].fin };
@@ -2563,7 +2585,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0104';
+  var VERSION = '20261201-0111';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
