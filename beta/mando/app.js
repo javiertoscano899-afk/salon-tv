@@ -778,7 +778,17 @@
     $('ajBorrarCuenta').style.display = cuenta ? 'block' : 'none';
   }
   // ---- encender la tele (desde el iPhone, con un atajo de la app Atajos; la página web no puede despertar la tele por sí sola)
-  $('btEncender').addEventListener('click', function () { $('encender').className = 'capa si'; vibrar(); });
+  // Si el móvil ve la tele (ElTerrónTV abierta) y esa tele sabe apagarse (LG), ofrece «Apagar»; si no, encender.
+  function pintarEncender() {
+    var vista = est && Date.now() - teleVista < 40000, marca = vista && est.tele;
+    $('encEstado').textContent = vista ? ('La ' + (marca || 'tele') + ' está encendida con ElTerrónTV.') : 'No veo ninguna tele con ElTerrónTV abierta.';
+    $('encTitulo').textContent = vista && est.apagar ? '⏻ Apagar o encender' : '⏻ Encender la tele';
+    $('btApagar').style.display = vista && est.apagar ? 'block' : 'none';
+    $('btApagar').textContent = 'Apagar la ' + (marca || 'tele');
+    [].forEach.call(document.querySelectorAll('[data-atajo]'), function (b) { b.style.display = vista && b.getAttribute('data-atajo') === 'Encender ' + marca ? 'none' : 'block'; });
+  }
+  $('btEncender').addEventListener('click', function () { pintarEncender(); $('encender').className = 'capa si'; vibrar(); });
+  $('btApagar').addEventListener('click', function () { enviar({ t: 'accion', a: 'apagar' }); vibrar(); $('encender').className = 'capa'; aviso('Apagando la tele…'); });
   $('encCerrar').addEventListener('click', function () { $('encender').className = 'capa'; });
   [].forEach.call(document.querySelectorAll('[data-atajo]'), function (b) {
     b.addEventListener('click', function () {

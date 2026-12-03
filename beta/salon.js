@@ -2618,8 +2618,20 @@
       reproducir(anterior);
     } else if (a === 'via' && pantalla === 'tv') {
       procesarTecla('play');
+    } else if (a === 'apagar' && puedeApagar) {
+      // LG: la app va dentro del lanzador del icono (lg/app/index.html), que tiene permiso para apagar la tele.
+      log('mando · apagar la tele');
+      try { window.parent.postMessage({ elterron: 'apagar' }, '*'); } catch (e) {}
     }
   }
+  // ---- apagar la tele (solo LG): el lanzador avisa al cargar de que sabe apagarla.
+  var puedeApagar = false;
+  var MARCA_TELE = /Web0S/i.test((window.navigator && navigator.userAgent) || '') ? 'LG' : 'Hisense';
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (window.parent === window || e.source !== window.parent || !d || d.elterron !== 'hola') return;
+    if (!puedeApagar) { puedeApagar = !!d.apagar; log('lanzador LG · apagar=' + puedeApagar); vigilarEstado(); }
+  });
 
   // ---- ver un canal elegido en el móvil (y que ▲▼ sigan la lista desde la que se eligió)
   function verCanalDesdeMovil(k, cat) {
@@ -2721,7 +2733,7 @@
 
   // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
   function construirEstado() {
-    var s = { t: 'estado', pantalla: pantalla };
+    var s = { t: 'estado', pantalla: pantalla, tele: MARCA_TELE, apagar: puedeApagar };
     if ((pantalla === 'tv' || pantalla === 'guia' || pantalla === 'parrilla') && actual >= 0 && canales[actual] && !vivoParado && !vivoSilenciado) {
       var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
       s.vivo = { n: c.n, k: c.k, nombre: c.nombre, logo: c.logo || '', lista: nombreZap(), zap: zapCat };
@@ -2967,7 +2979,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0016';
+  var VERSION = '20261204-0032';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

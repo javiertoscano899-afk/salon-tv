@@ -267,10 +267,12 @@
 <!-- Encender la tele: lanza un atajo de la app Atajos del iPhone (que usa Wolow para mandar el Wake on LAN) -->
 <div class="capa" id="encender" style="justify-content:flex-start;padding-top:calc(env(safe-area-inset-top) + 60px);overflow-y:auto">
   <div style="width:100%;max-width:420px">
-    <h2 style="font-size:22px;margin-bottom:14px">⏻ Encender la tele</h2>
+    <h2 style="font-size:22px;margin-bottom:6px" id="encTitulo">⏻ Encender la tele</h2>
+    <div class="gris" id="encEstado" style="font-size:14px;margin-bottom:4px"></div>
+    <button class="boton" id="btApagar" style="display:none;background:#ff8a80">Apagar</button>
     <button class="boton" data-atajo="Encender LG">Encender la LG (habitación)</button>
     <button class="boton" data-atajo="Encender Hisense">Encender la Hisense (salón)</button>
-    <div class="tarjeta gris" style="margin:12px 0;font-size:13px;line-height:1.5">Usa los atajos «Encender LG» y «Encender Hisense» de la app Atajos del iPhone. Si un atajo no existe todavía, Atajos te avisará. La tele arranca en su pantalla de inicio; abre ElTerrónTV desde ahí.</div>
+    <div class="tarjeta gris" style="margin:12px 0;font-size:13px;line-height:1.5">Apagar solo funciona en la LG con ElTerrónTV abierta. Para encender se usan los atajos «Encender LG» y «Encender Hisense» de la app Atajos del iPhone. Si un atajo no existe todavía, Atajos te avisará. La tele arranca en su pantalla de inicio; abre ElTerrónTV desde ahí.</div>
     <button class="boton sec" id="encCerrar">Cerrar</button>
   </div>
 </div>
@@ -287,8 +289,8 @@
 
 <div id="aviso"></div>
 
-<script src="enlace.js?v=20261204-0016"></script>
-<script src="buscar.js?v=20261204-0016"></script>
-<script src="app.js?v=20261204-0016"></script>
+<script src="enlace.js?v=20261204-0032"></script>
+<script src="buscar.js?v=20261204-0032"></script>
+<script src="app.js?v=20261204-0032"></script>
 </body>
 </html>
