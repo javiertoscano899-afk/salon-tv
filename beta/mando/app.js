@@ -107,7 +107,7 @@
   var firmaAvisos = '';
   function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); }
     var fa = (s.avisos || []).join(','); if (fa !== firmaAvisos) { firmaAvisos = fa; setTimeout(function () { var fs = document.querySelectorAll('.gFila'); for (var i = 0; i < fs.length; i++) { var e = epgP[fs[i].getAttribute('data-s')]; if (e) pintarFilaP(fs[i], e.l); } }, 0); }
-    est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado'); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
+    est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado'); if (panelEncAbierto()) pintarEncender(); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
   function datosAhora() {
     if (!est) return null;
     var r = { sup: '', tit: '', sub: '', img: '', txtImg: '', portada: false, pct: -1 };
@@ -780,15 +780,22 @@
   // ---- encender la tele (desde el iPhone, con un atajo de la app Atajos; la página web no puede despertar la tele por sí sola)
   // Si el móvil ve la tele (ElTerrónTV abierta) y esa tele sabe apagarse (LG), ofrece «Apagar»; si no, encender.
   function pintarEncender() {
-    var vista = est && Date.now() - teleVista < 40000, marca = vista && est.tele;
+    var vista = est && Date.now() - teleVista < (panelEncAbierto() ? 8000 : 40000) && Date.now() - apagadaEn > 15000, marca = vista && est.tele;
     $('encEstado').textContent = vista ? ('La ' + (marca || 'tele') + ' está encendida con ElTerrónTV.') : 'No veo ninguna tele con ElTerrónTV abierta.';
     $('encTitulo').textContent = vista && est.apagar ? '⏻ Apagar o encender' : '⏻ Encender la tele';
     $('btApagar').style.display = vista && est.apagar ? 'block' : 'none';
     $('btApagar').textContent = 'Apagar la ' + (marca || 'tele');
     [].forEach.call(document.querySelectorAll('[data-atajo]'), function (b) { b.style.display = vista && b.getAttribute('data-atajo') === 'Encender ' + marca ? 'none' : 'block'; });
   }
-  $('btEncender').addEventListener('click', function () { pintarEncender(); $('encender').className = 'capa si'; vibrar(); });
-  $('btApagar').addEventListener('click', function () { enviar({ t: 'accion', a: 'apagar' }); vibrar(); $('encender').className = 'capa'; aviso('Apagando la tele…'); });
+  // Con el panel abierto: preguntar a la tele cada 3 s y repintar (si deja de contestar, pasa a «Encender»).
+  var tPanelEnc = null, apagadaEn = 0;   // tras «Apagar», 15 s sin hacer caso a lo que diga la tele mientras se apaga
+  function panelEncAbierto() { return $('encender').className === 'capa si'; }
+  function vigilarPanelEnc() {
+    clearInterval(tPanelEnc);
+    tPanelEnc = setInterval(function () { if (!panelEncAbierto()) { clearInterval(tPanelEnc); return; } enviar({ t: 'hola' }); pintarEncender(); }, 3000);
+  }
+  $('btEncender').addEventListener('click', function () { enviar({ t: 'hola' }); pintarEncender(); $('encender').className = 'capa si'; vigilarPanelEnc(); vibrar(); });
+  $('btApagar').addEventListener('click', function () { enviar({ t: 'accion', a: 'apagar' }); vibrar(); teleVista = 0; apagadaEn = Date.now(); estado('', 'Tele apagada'); pintarEncender(); aviso('Apagando la tele…'); });
   $('encCerrar').addEventListener('click', function () { $('encender').className = 'capa'; });
   [].forEach.call(document.querySelectorAll('[data-atajo]'), function (b) {
     b.addEventListener('click', function () {
