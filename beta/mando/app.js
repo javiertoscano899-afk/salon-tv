@@ -768,7 +768,17 @@
   if (!E.hayCifrado()) { estado('', 'Este navegador no permite el cifrado'); return; }
   E.claveCifrado(E.deB64url(enlace.k)).then(function (k) { clave = k; conectar(); });
   irVista(leer(GUARDA.vista, 'vMando'));
-  document.addEventListener('visibilitychange', function () { if (document.hidden) return; if (!con || !con.abierto) conectar(); else hola(); });
+  // Al volver a la página (p. ej. después de abrir Atajos para encender la tele), iOS puede haber cortado la conexión
+  // sin avisar: si hemos estado fuera más de 3 s, se abre una conexión nueva en vez de fiarse de la vieja.
+  var ocultaDesde = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { ocultaDesde = Date.now(); return; }
+    if (!con || !con.abierto || (ocultaDesde && Date.now() - ocultaDesde > 3000)) {
+      var vieja = con; con = null; try { if (vieja) vieja.cerrar(); } catch (e) {}
+      conectar();
+    } else hola();
+    ocultaDesde = 0;
+  });
   // ---- Ajustes del móvil: qué se guarda aquí y cómo borrarlo
   function pintarAjMovil() {
     $('ajResumen').innerHTML = '<b>Qué guarda este móvil</b><br>• El emparejamiento con la tele (identificador y clave de cifrado).<br>' +
