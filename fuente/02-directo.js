@@ -17,6 +17,8 @@
   // Al ir a películas/series/buscar: con el reproductor de la tele (vía .ts) pararlo congela la tele ~10 s,
   // así que se silencia (instantáneo) y se para de verdad solo al poner una película. Con hls.js se para (es instantáneo).
   function apartarVivo() {
+    // Al irse a otra pantalla, los avisos del directo («Cargando…», «Reconectando…», «no carga») no deben quedarse encima.
+    if (/Cargando|Reconectando|no carga/.test($('aviso').innerHTML)) avisar('');
     if (actual < 0 || vivoParado || vivoSilenciado) return;
     if ((viaActual === 'ts' || viaActual === 'mac') && !hls) { clearTimeout(tVigia); clearTimeout(temporizadorReintento); video.muted = true; vivoSilenciado = true; log('directo silenciado mientras se navega'); }
     else { parar(); vivoParado = true; motorUsado = ''; }

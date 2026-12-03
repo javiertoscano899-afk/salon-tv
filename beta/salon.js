@@ -419,6 +419,8 @@
   // Al ir a películas/series/buscar: con el reproductor de la tele (vía .ts) pararlo congela la tele ~10 s,
   // así que se silencia (instantáneo) y se para de verdad solo al poner una película. Con hls.js se para (es instantáneo).
   function apartarVivo() {
+    // Al irse a otra pantalla, los avisos del directo («Cargando…», «Reconectando…», «no carga») no deben quedarse encima.
+    if (/Cargando|Reconectando|no carga/.test($('aviso').innerHTML)) avisar('');
     if (actual < 0 || vivoParado || vivoSilenciado) return;
     if ((viaActual === 'ts' || viaActual === 'mac') && !hls) { clearTimeout(tVigia); clearTimeout(temporizadorReintento); video.muted = true; vivoSilenciado = true; log('directo silenciado mientras se navega'); }
     else { parar(); vivoParado = true; motorUsado = ''; }
@@ -2929,7 +2931,7 @@
     if (k === 'ok' || k === 'izquierda') abrirGuia();
     else if (k === 'arriba' || k === 'canal+') zapear(1);
     else if (k === 'abajo' || k === 'canal-') zapear(-1);
-    else if (k === 'atras') { if (anterior >= 0) reproducir(anterior); else abrirGuia(); }
+    else if (k === 'atras') abrirInicio();          // ATRÁS viendo un canal = salir a Inicio (antes: canal anterior)
     else if (k === 'derecha') mostrarBarra();
     else if ((k === 'play' || k === 'playpausa') && actual >= 0 && canales[actual].sid && hayHlsJs) {
       // Probar el canal con el otro reproductor (se recuerda si va bien).
@@ -2965,7 +2967,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261201-0321';
+  var VERSION = '20261203-2352';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

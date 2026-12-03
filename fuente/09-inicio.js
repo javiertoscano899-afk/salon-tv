@@ -130,7 +130,7 @@
     if (k === 'ok' || k === 'izquierda') abrirGuia();
     else if (k === 'arriba' || k === 'canal+') zapear(1);
     else if (k === 'abajo' || k === 'canal-') zapear(-1);
-    else if (k === 'atras') { if (anterior >= 0) reproducir(anterior); else abrirGuia(); }
+    else if (k === 'atras') abrirInicio();          // ATRÁS viendo un canal = salir a Inicio (antes: canal anterior)
     else if (k === 'derecha') mostrarBarra();
     else if ((k === 'play' || k === 'playpausa') && actual >= 0 && canales[actual].sid && hayHlsJs) {
       // Probar el canal con el otro reproductor (se recuerda si va bien).

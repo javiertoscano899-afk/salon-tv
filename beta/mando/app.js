@@ -777,6 +777,15 @@
       (BETA ? '<br><br><span class="gris">Versión de pruebas (β).</span>' : '');
     $('ajBorrarCuenta').style.display = cuenta ? 'block' : 'none';
   }
+  // ---- encender la tele (desde el iPhone, con un atajo de la app Atajos; la página web no puede despertar la tele por sí sola)
+  $('btEncender').addEventListener('click', function () { $('encender').className = 'capa si'; vibrar(); });
+  $('encCerrar').addEventListener('click', function () { $('encender').className = 'capa'; });
+  [].forEach.call(document.querySelectorAll('[data-atajo]'), function (b) {
+    b.addEventListener('click', function () {
+      vibrar(); $('encender').className = 'capa';
+      location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(b.getAttribute('data-atajo'));
+    });
+  });
   $('btAjMovil').addEventListener('click', function () { pintarAjMovil(); $('ajMovil').className = 'capa si'; vibrar(); });
   $('ajCerrar').addEventListener('click', function () { $('ajMovil').className = 'capa'; });
   $('ajBorrarCuenta').addEventListener('click', function () {
