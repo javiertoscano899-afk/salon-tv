@@ -2858,7 +2858,7 @@
   // Gasto aproximado: ~25 unidades cada 2 h (de 10.000 al día).
   function cargarCuentaYt(forzar) {
     if (!sesionYt() || ytc.cargando) return;
-    if (!forzar && ahora() - ytc.datos.t < YT_CADUCA && ytc.datos.filas.length) return;
+    if (!forzar && ahora() - ytc.datos.t < YT_CADUCA && ytc.datos.filas.length && ytc.datos.canales) return;   // sin lista de canales (versión anterior): se carga ya
     ytc.cargando = true; ytc.error = '';
     var filas = [], pasos = [];
     function detalles(ids, cb) {   // datos completos (duración, vistas) en una sola petición
@@ -3886,7 +3886,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0414';
+  var VERSION = '20261204-0415';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
