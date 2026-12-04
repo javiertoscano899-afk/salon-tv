@@ -109,6 +109,8 @@
   function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); }
     var fa = (s.avisos || []).join(','); if (fa !== firmaAvisos) { firmaAvisos = fa; setTimeout(function () { var fs = document.querySelectorAll('.gFila'); for (var i = 0; i < fs.length; i++) { var e = epgP[fs[i].getAttribute('data-s')]; if (e) pintarFilaP(fs[i], e.l); } }, 0); }
     est = s; recibido = Date.now(); teleVista = Date.now();
+    // La tele aún no tiene la clave de YouTube y este móvil sí: se la pasa (va cifrada, como todo lo demás).
+    if (s.ytk === false && leer(YTK, '') && Date.now() - ytClaveEnviada > 20000) { ytClaveEnviada = Date.now(); enviar({ t: 'ytclave', k: leer(YTK, '') }); }
     if (ytPendiente) { var yp = ytPendiente; ytPendiente = null; mandarYoutube(yp.id, yp.titulo, yp.canal); } estado('ok', 'Conectado'); if (panelEncAbierto()) pintarEncender(); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
   function datosAhora() {
     if (!est) return null;
@@ -800,7 +802,7 @@
   // ================================================================ YouTube: buscar en el móvil y ver en la tele
   // Búsqueda con la API oficial (YouTube Data API v3) y la clave del usuario, guardada solo en este móvil.
   // Cada búsqueda gasta 100 de las 10.000 unidades gratis al día (≈100 búsquedas): por eso se busca al pulsar «Buscar», no al escribir.
-  var YTK = 'elterron.ytclave', ytResM = [];
+  var YTK = 'elterron.ytclave', ytResM = [], ytClaveEnviada = 0, ytQ = '';
   function idYoutube(t) {
     t = String(t || ''); try { t = decodeURIComponent(t); } catch (e) {}
     var x = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/|[?&#]v=)([\w-]{11})/.exec(t);
@@ -823,6 +825,12 @@
   });
   $('ytCambiarClave').addEventListener('click', function () { $('ytClave').value = ''; $('ytClaveCaja').style.display = 'block'; $('ytBusca').style.display = 'none'; });
   $('ytForm').addEventListener('submit', function (e) { e.preventDefault(); $('ytQ').blur(); buscarYoutube($('ytQ').value); });
+  function segsIso(d) { var x = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return x ? (+x[1] || 0) * 3600 + (+x[2] || 0) * 60 + (+x[3] || 0) : 0; }
+  // Lo buscado también aparece en la pestaña YouTube de la tele (primera fila), sin gastar cupo allí.
+  function mandarBusquedaTele() {
+    if (!ytQ || !ytResM.length) return;
+    enviar({ t: 'ytbusqueda', q: ytQ, l: ytResM.slice(0, 20).map(function (x) { return { id: x.id, titulo: x.titulo, canal: x.canal, dur: x.segs || 0, vivo: !!x.vivo, fecha: x.fecha || '' }; }) });
+  }
   function duracionIso(d) { var x = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return x ? hhmm((+x[1] || 0) * 3600 + (+x[2] || 0) * 60 + (+x[3] || 0)) : ''; }
   function haceCuanto(f) {
     var d = (Date.now() - new Date(f).getTime()) / 86400000; if (!(d >= 0)) return '';
@@ -852,13 +860,13 @@
           return { id: x.id.videoId, titulo: textoHtml(s.title), canal: textoHtml(s.channelTitle), fecha: s.publishedAt, vivo: s.liveBroadcastContent === 'live',
                    mini: (s.thumbnails && (s.thumbnails.medium || s.thumbnails['default']) || {}).url || ('https://i.ytimg.com/vi/' + x.id.videoId + '/mqdefault.jpg') };
         });
-        $('ytEstado').textContent = ytResM.length ? ytResM.length + ' vídeos · toca uno para verlo en la tele' : 'Sin resultados para «' + q + '».';
-        pintarYoutubeM();
+        $('ytEstado').textContent = ytResM.length ? ytResM.length + ' vídeos · toca uno para verlo en la tele (también salen en la pestaña YouTube de la tele)' : 'Sin resultados para «' + q + '».';
+        ytQ = q; pintarYoutubeM(); mandarBusquedaTele();
         if (!ytResM.length) return;
         // Duraciones (1 unidad): se añaden cuando llegan.
         fetch(base + 'videos?part=contentDetails&id=' + ytResM.map(function (x) { return x.id; }).join(',') + '&key=' + encodeURIComponent(k))
           .then(function (r) { return r.json(); })
-          .then(function (v) { (v.items || []).forEach(function (it) { ytResM.forEach(function (x) { if (x.id === it.id) x.dur = duracionIso(it.contentDetails && it.contentDetails.duration); }); }); pintarYoutubeM(); }, function () {});
+          .then(function (v) { (v.items || []).forEach(function (it) { ytResM.forEach(function (x) { if (x.id === it.id) { x.dur = duracionIso(it.contentDetails && it.contentDetails.duration); x.segs = segsIso(it.contentDetails && it.contentDetails.duration); } }); }); pintarYoutubeM(); mandarBusquedaTele(); }, function () {});
       }, function () { $('ytEstado').textContent = 'No se pudo conectar con YouTube. ¿Hay Internet en el móvil?'; });
   }
   function pintarYoutubeM() {

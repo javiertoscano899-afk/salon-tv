@@ -18,10 +18,10 @@
   /* ---------- Pestañas (comunes a guía y biblioteca) ---------- */
   #tabs { position: absolute; left: 0; top: 0; width: 1280px; height: 70px; padding: 6px 60px 0; z-index: 5;
           background: linear-gradient(to bottom, rgba(7,9,13,0.92) 35%, rgba(7,9,13,0)); }
-  #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 22px; letter-spacing: 1px; }
+  #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 14px; letter-spacing: 1px; }
   #logoApp span { color: #f5b942; }
   #logoApp .beta { font-size: 13px; color: #111; background: #7ee0a1; padding: 2px 7px; border-radius: 6px; vertical-align: middle; letter-spacing: 0; }
-  .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 16px; margin-right: 4px; font-size: 21px;
+  .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 13px; margin-right: 1px; font-size: 20px;
          color: #aab2c0; border-radius: 20px; border: 2px solid transparent; }
   .tab.act { color: #fff; font-weight: bold; background: rgba(255,255,255,0.12); }
   #tabs.foco .tab.sel { background: #fff; color: #0b0d12; border-color: #fff; }
@@ -328,6 +328,33 @@
   .iAviso .iEnEm { margin-top: 44px; font-size: 14px; font-weight: bold; color: #fff; line-height: 18px; }
   .iBell { font-size: 12px; font-weight: bold; color: #f5b942; letter-spacing: 1px; }
   .iFila.foco .iCan.sel { box-shadow: 0 0 0 3px #07090d, 0 0 0 7px #fff; background: #1c2434; }
+  /* ---------- pestaña YouTube (mismo estilo que Inicio) ---------- */
+  #ytb { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; overflow: hidden; }
+  #ybImg { position: absolute; left: 380px; top: 0; width: 900px; height: 506px; object-fit: cover; visibility: hidden; }
+  #ybVelo { position: absolute; left: 0; top: 0; width: 1280px; height: 510px;
+            background: linear-gradient(to right, #07090d 30%, rgba(7,9,13,0.85) 46%, rgba(7,9,13,0.2) 72%, rgba(7,9,13,0) 100%),
+                        linear-gradient(to top, #07090d 6%, rgba(7,9,13,0.55) 24%, rgba(7,9,13,0) 50%); }
+  #ybHero { position: absolute; left: 60px; top: 104px; width: 700px; }
+  #ybSup { font-size: 14px; font-weight: bold; letter-spacing: 2px; color: #ff4e45; text-transform: uppercase; height: 20px; white-space: nowrap; overflow: hidden; }
+  #ybTitulo { font-size: 40px; font-weight: bold; line-height: 50px; margin-top: 8px; max-height: 100px; overflow: hidden; }
+  #ybMeta { font-size: 17px; color: #d4d9e1; margin-top: 10px; white-space: nowrap; overflow: hidden; height: 24px; }
+  #ybMeta b { color: #fff; }
+  #ybDesc { font-size: 17px; line-height: 25px; color: #aeb7c4; margin-top: 10px; width: 640px; max-height: 50px; overflow: hidden; }
+  #ybAcc { margin-top: 16px; white-space: nowrap; height: 56px; }
+  #ybFilas { position: absolute; left: 0; top: 428px; width: 1280px; height: 292px; overflow: hidden; }
+  #ybFilas .iFila, #ybFilas .iSig { margin-left: 60px; }
+  #ybFilas .iSig { top: 270px; font-size: 17px; }
+  .ybCard { position: absolute; top: 44px; width: 300px; height: 218px; }
+  .ybMini { position: absolute; left: 0; top: 0; width: 300px; height: 169px; border-radius: 10px; overflow: hidden; background: #161c28; }
+  .ybMini img { width: 300px; height: 169px; object-fit: cover; }
+  .ybDur { position: absolute; right: 8px; bottom: 8px; font-size: 13px; font-weight: bold; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.82); color: #fff; }
+  .ybDur.vivo { background: #e5484d; }
+  .ybMini .pb { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,0.25); }
+  .ybMini .pb div { height: 5px; background: #ff4e45; }
+  .ybT { position: absolute; left: 0; top: 178px; width: 296px; font-size: 15px; font-weight: bold; line-height: 19px; max-height: 19px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #e8ecf2; }
+  .ybC { position: absolute; left: 0; top: 199px; width: 296px; font-size: 13px; color: #7c8596; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .iFila.foco .ybCard.sel .ybMini { box-shadow: 0 0 0 3px #07090d, 0 0 0 7px #fff; }
+  .iFila.foco .ybCard.sel .ybT { color: #fff; }
   /* ---------- YouTube ---------- */
   #yt { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #000; z-index: 12; }
   #ytPlayer { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; pointer-events: none; }
@@ -433,6 +460,7 @@
   </div>
 </div>
 <div id="numero" class="oculto"></div>
+<div id="ytb" class="oculto"><img id="ybImg" alt=""><div id="ybVelo"></div><div id="ybHero"></div><div id="ybFilas"></div></div>
 <div id="yt" class="oculto"><div id="ytPlayer"></div><div id="ytBarra" class="oculto"></div></div>
 <div id="aviso" class="oculto"></div>
 
@@ -467,6 +495,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261204-0314"></script>
+<script src="salon.js?v=20261204-0324"></script>
 </body>
 </html>

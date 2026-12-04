@@ -66,12 +66,16 @@
   function atenderMovil(m) {
     var primera = ahora() - movilVisto > 60000;
     movilVisto = ahora();
-    if (m.t === 'ver' && m.tipo !== 'youtube') pararYoutube();   // otra cosa elegida en el móvil: se deja YouTube
+    if (m.t === 'ver' && m.tipo !== 'youtube') { pararYoutube(); if (pantalla === 'ytb') cerrarYtb(); }   // otra cosa elegida en el móvil: se deja YouTube
     if (m.t === 'hola') {
       if (primera) { log('mando · móvil conectado'); if (pantalla !== 'emparejar') avisarBreve('📱 Móvil conectado'); }
       enviarEstado(); pintarEmparejar();
     } else if (m.t === 'tecla' && TECLAS_MOVIL.test(m.k || '')) {
       procesarTecla(m.k);
+    } else if (m.t === 'ytclave' && typeof m.k === 'string') {
+      guardarClaveYt(m.k);           // nunca va al registro
+    } else if (m.t === 'ytbusqueda' && m.l && m.l.length !== undefined) {
+      busquedaDesdeMovil(m);
     } else if (m.t === 'ver' && m.tipo === 'youtube' && typeof m.id === 'string') {
       verYoutube(m.id, m.titulo, m.canal);
     } else if (m.t === 'accion') {
@@ -254,7 +258,7 @@
 
   // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
   function construirEstado() {
-    var s = { t: 'estado', pantalla: pantalla, tele: MARCA_TELE, apagar: puedeApagar };
+    var s = { t: 'estado', pantalla: pantalla, tele: MARCA_TELE, apagar: puedeApagar, ytk: !!claveYt() };
     if ((pantalla === 'tv' || pantalla === 'guia' || pantalla === 'parrilla') && actual >= 0 && canales[actual] && !vivoParado && !vivoSilenciado) {
       var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
       s.vivo = { n: c.n, k: c.k, nombre: c.nombre, logo: c.logo || '', lista: nombreZap(), zap: zapCat };
@@ -275,6 +279,7 @@
     if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
     if (pantalla === 'buscar') s.menu = 'Buscar';
     if (pantalla === 'parrilla') s.menu = 'Parrilla de programación';
+    if (pantalla === 'ytb') s.menu = 'YouTube';
     if (pantalla === 'youtube') { var yx = datosYoutube(); s.menu = 'YouTube'; s.yt = { titulo: yt.titulo, canal: yt.canal, id: yt.id, t: Math.floor(yx.t), d: Math.floor(yx.d), pausa: yx.pausa }; }
     return s;
   }

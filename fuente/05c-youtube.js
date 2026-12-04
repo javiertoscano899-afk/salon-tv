@@ -2,7 +2,7 @@
   // Reproductor oficial de YouTube (IFrame API) a pantalla completa. Probado en la LG (webOS 4, Chrome 53): 1080p.
   // Mando: OK/▶❚❚ pausa · ◀ ▶ 10 s atrás/adelante · ▲▼ muestra la barra · ATRÁS/■ sale a Inicio.
   // El reproductor no recibe nunca el foco: las teclas siguen llegando a la app.
-  var yt = { player: null, listo: false, cargando: false, pendiente: null, titulo: '', canal: '', tBarra: null, tFoco: null, id: '' };
+  var yt = { volver: 'inicio', desde: 0, player: null, listo: false, cargando: false, pendiente: null, titulo: '', canal: '', tBarra: null, tFoco: null, id: '' };
   var YT_ERRORES = { '2': 'El enlace del vídeo no es válido', '5': 'Este vídeo no se puede reproducir en la tele',
                      '100': 'El vídeo no existe o es privado', '101': 'Este vídeo no se puede ver fuera de YouTube',
                      '150': 'Este vídeo no se puede ver fuera de YouTube', '152': 'YouTube no deja ver este vídeo aquí', '153': 'YouTube no deja ver este vídeo aquí' };
@@ -23,7 +23,7 @@
     var id = yt.pendiente; yt.pendiente = null;
     yt.player = new window.YT.Player('ytPlayer', {
       width: 1280, height: 720, videoId: id,
-      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1,
+      playerVars: { start: Math.floor(yt.desde || 0), autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1,
                     origin: location.protocol + '//' + location.host },
       events: {
         onReady: function () { yt.listo = true; protegerFocoYoutube(); try { yt.player.playVideo(); } catch (e) {} },
@@ -34,7 +34,7 @@
             try { var vd = yt.player.getVideoData() || {}; if (!yt.titulo && vd.title) yt.titulo = vd.title; if (!yt.canal && vd.author) yt.canal = vd.author; } catch (x) {}
           }
           if (e.data === 3) avisar('Cargando…');
-          if (e.data === 0) { log('youtube · terminado'); cerrarYoutube(); return; }
+          if (e.data === 0) { log('youtube · terminado'); apuntarHistYt(yt.id, yt.titulo, yt.canal, 1e9, 1); yt.id = ''; cerrarYoutube(); return; }
           pintarBarraYoutube(e.data !== 1);
           vigilarEstado();
         },
@@ -58,9 +58,15 @@
     }, 500);
   }
 
-  function verYoutube(id, titulo, canal) {
+  function verYoutube(id, titulo, canal, op) {
     if (!/^[\w-]{11}$/.test(String(id || ''))) return;
+    op = op || {};
     log('youtube · ver');
+    if (pantalla === 'youtube') guardarPosYt();
+    yt.volver = op.volver || (pantalla === 'ytb' || (pantalla === 'youtube' && yt.volver === 'ytb') ? 'ytb' : 'inicio');
+    if (pantalla === 'ytb') cerrarYtb();
+    // Por dónde ibas (si lo dejaste a medias): se retoma ahí.
+    yt.desde = op.desde || posicionHistYt(id) || 0;
     if (pantalla === 'peli') salirVod();
     apartarVivo();
     mostrar($('guia'), false); mostrar($('barra'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false);
@@ -71,12 +77,17 @@
     mostrar($('yt'), true);
     avisar('Cargando…');
     pintarBarraYoutube(true);
-    if (yt.player && yt.listo) { try { yt.player.loadVideoById(id); } catch (e) {} protegerFocoYoutube(); }
+    if (yt.player && yt.listo) { try { yt.player.loadVideoById({ videoId: id, startSeconds: Math.floor(yt.desde) }); } catch (e) {} protegerFocoYoutube(); }
     else { yt.pendiente = id; if (window.YT && window.YT.Player) crearPlayerYoutube(); else cargarApiYoutube(); }
     vigilarEstado();
   }
+  function guardarPosYt() {
+    var x = datosYoutube();
+    if (yt.id && x.d) apuntarHistYt(yt.id, yt.titulo, yt.canal, x.t, x.d);
+  }
   function pararYoutube() {
     if (pantalla !== 'youtube') return;
+    guardarPosYt();
     try { if (yt.player && yt.listo) yt.player.stopVideo(); } catch (e) {}
     clearInterval(yt.tFoco); clearTimeout(yt.tBarra);
     mostrar($('yt'), false); avisar('');
@@ -84,11 +95,12 @@
   }
   function cerrarYoutube() {
     if (pantalla !== 'youtube') return;
+    guardarPosYt();
     try { if (yt.player && yt.listo) yt.player.stopVideo(); } catch (e) {}
     clearInterval(yt.tFoco); clearTimeout(yt.tBarra);
     mostrar($('yt'), false);
     avisar('');
-    abrirInicio();
+    if (yt.volver === 'ytb') abrirYtb(); else abrirInicio();
   }
 
   function datosYoutube() {

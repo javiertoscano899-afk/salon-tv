@@ -1,6 +1,6 @@
   // ─── pieza 03-guia.js: pestañas y guía de canales. Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ pestañas
-  var TABS = [{ id: 'inicio', nombre: 'Inicio' }, { id: 'directo', nombre: 'En directo' }, { id: 'parrilla', nombre: 'Parrilla' }, { id: 'pelis', nombre: 'Películas' }, { id: 'series', nombre: 'Series' }, { id: 'buscar', nombre: 'Buscar' }, { id: 'ajustes', nombre: 'Ajustes' }];
+  var TABS = [{ id: 'inicio', nombre: 'Inicio' }, { id: 'directo', nombre: 'En directo' }, { id: 'parrilla', nombre: 'Parrilla' }, { id: 'pelis', nombre: 'Películas' }, { id: 'series', nombre: 'Series' }, { id: 'youtube', nombre: 'YouTube' }, { id: 'buscar', nombre: 'Buscar' }, { id: 'ajustes', nombre: 'Ajustes' }];
   var tabs = { act: 0, sel: 0, foco: false };
   function tabsDisponibles() { return cfg.fuente === 'xtream' ? TABS : TABS.filter(function (t) { return t.id === 'inicio' || t.id === 'directo' || t.id === 'ajustes'; }); }
   function pintarTabs() {
@@ -32,8 +32,9 @@
   function irATab(id) {
     log('pestaña · ' + id);
     pararYoutube();
-    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false); mostrar($('buscar'), false); mostrar($('parrilla'), false); mostrar($('inicio'), false);
+    mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false); mostrar($('buscar'), false); mostrar($('parrilla'), false); mostrar($('inicio'), false); mostrar($('ytb'), false);
     if (id === 'inicio') abrirInicio();
+    else if (id === 'youtube') abrirYtb();
     else if (id === 'directo') { reanudarVivo(); abrirGuia(); }
     else if (id === 'pelis' || id === 'series') abrirBib(id);
     else if (id === 'ajustes') abrirAjustes();
