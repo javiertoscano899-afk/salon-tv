@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Prueba YouTube · ElTerrónTV</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #07090d; color: #e8ecf2; font: 18px Arial, sans-serif; }
+  #reproductor { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
+  #info { position: absolute; left: 20px; bottom: 20px; width: 760px; padding: 12px 16px; background: rgba(0,0,0,0.78); border-radius: 8px; line-height: 26px; z-index: 5; }
+  #info b { color: #f5b942; }
+</style></head>
+<body>
+<div id="reproductor"></div>
+<div id="info"><b>Prueba de YouTube</b><div id="l"></div></div>
+<script>
+// Prueba: ¿funciona el reproductor oficial de YouTube (IFrame API) en el navegador de la tele?
+// ES5. Muestra en pantalla cada paso y lo manda también como «estado» a quien abra la página dentro de un marco.
+var t0 = new Date().getTime(), pasos = [];
+function paso(t) {
+  var s = Math.round((new Date().getTime() - t0) / 100) / 10 + ' s · ' + t;
+  pasos.push(s);
+  var d = document.createElement('div'); d.textContent = s; document.getElementById('l').appendChild(d);
+  while (document.getElementById('l').childNodes.length > 9) document.getElementById('l').removeChild(document.getElementById('l').firstChild);
+  window.__yt = pasos;
+}
+var ESTADOS = { '-1': 'sin empezar', '0': 'terminado', '1': 'REPRODUCIENDO', '2': 'en pausa', '3': 'cargando', '5': 'preparado' };
+var ERRORES = { '2': 'identificador no válido', '5': 'el navegador no puede reproducirlo (HTML5)', '100': 'vídeo no encontrado',
+                '101': 'el dueño no deja ponerlo fuera de YouTube', '150': 'el dueño no deja ponerlo fuera de YouTube',
+                '152': 'YouTube rechaza el reproductor incrustado', '153': 'falta el origen de la página (Referer)' };
+var VIDEO = (/[?&]v=([\w-]{11})/.exec(location.search) || [])[1] || 'M7lc1UVf-VE';   // vídeo de demostración de la propia API de YouTube
+paso('navegador: ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110));
+paso('cargando la API de YouTube…');
+var s = document.createElement('script');
+s.src = 'https://www.youtube.com/iframe_api';
+s.onerror = function () { paso('✘ no se pudo descargar la API de YouTube'); };
+document.head.appendChild(s);
+var player;
+window.onYouTubeIframeAPIReady = function () {
+  paso('API cargada · creo el reproductor (vídeo ' + VIDEO + ')');
+  try {
+    player = new YT.Player('reproductor', {
+      width: 1280, height: 720, videoId: VIDEO,
+      playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1, origin: location.protocol + '//' + location.host },
+      events: {
+        onReady: function () { paso('reproductor listo · pido reproducir'); try { player.playVideo(); } catch (e) { paso('✘ playVideo: ' + e.message); } },
+        onStateChange: function (e) {
+          var t = ESTADOS[String(e.data)] || e.data;
+          if (e.data === 1) { try { var q = player.getPlaybackQuality(); t += ' · calidad ' + q; } catch (x) {} }
+          paso('estado: ' + t);
+        },
+        onError: function (e) { paso('✘ ERROR ' + e.data + ': ' + (ERRORES[String(e.data)] || '?')); }
+      }
+    });
+  } catch (e) { paso('✘ no se pudo crear el reproductor: ' + e.message); }
+};
+setTimeout(function () { if (!window.YT || !window.YT.Player) paso('✘ a los 20 s la API sigue sin cargar'); }, 20000);
+setInterval(function () {
+  if (player && player.getCurrentTime) { try { var c = player.getCurrentTime(); if (c > 0) document.title = 'YT ' + Math.round(c) + ' s'; } catch (e) {} }
+}, 2000);
+</script>
+</body></html>
