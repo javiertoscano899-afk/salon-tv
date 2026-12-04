@@ -71,21 +71,21 @@
     if (ytb.sec === 'inicio') {
       if (ytb.busqueda && ytb.busqueda.l.length) f.push({ id: 'busq', titulo: 'Buscado en el móvil: «' + ytb.busqueda.q + '»', items: ytb.busqueda.l });
       if (ytHist.length) f.push({ id: 'hist', titulo: 'Seguir viendo', items: ytHist.slice(0, 20), seguir: true });
-      if (sesionYt() && ytc.datos.filas[0] && ytc.datos.filas[0].id === 'subs') f.push({ id: 'subsIni', titulo: 'Novedades de tus suscripciones', items: ytc.datos.filas[0].items });
-      for (i = 0; i < YT_CATS.length; i++) { var l = ytb.datos.c[YT_CATS[i].id]; if (l && l.length) f.push({ id: 'c' + YT_CATS[i].id, titulo: YT_CATS[i].titulo, items: l }); }
+      if (sesionYt() && filaCuentaYt('subs')) f.push({ id: 'subsIni', titulo: 'Novedades de tus suscripciones', items: filaCuentaYt('subs').items });
+      for (i = 0; i < YT_CATS.length; i++) { var l = sinShortsYt(ytb.datos.c[YT_CATS[i].id]); if (l.length) f.push({ id: 'c' + YT_CATS[i].id, titulo: YT_CATS[i].titulo, items: l }); }
     } else if (ytb.sec === 'subs' && ytb.canal) {
-      // Página de un canal: sus vídeos, del más nuevo al más viejo, de 4 en 4.
+      // Página de un canal: sus vídeos (sin Shorts), del más nuevo al más viejo, de 4 en 4.
       var vc = ytb.canal.videos || [];
       for (i = 0; i < vc.length; i += 4) f.push({ id: 'v' + i, titulo: i ? '' : 'Vídeos', items: vc.slice(i, i + 4), rejilla: true });
     } else if (ytb.sec === 'subs' && sesionYt()) {
       // Como la página de Suscripciones: arriba tus canales (foto redonda) y debajo lo más reciente, de 4 en 4.
       var cs = ytc.datos.canales || [];
       if (cs.length) f.push({ id: 'canales', titulo: 'Tus canales · ' + cs.length, items: cs, canales: true });
-      var sub = ytc.datos.filas[0] && ytc.datos.filas[0].id === 'subs' ? ytc.datos.filas[0].items : [];
+      var sub = filaCuentaYt('subs') ? filaCuentaYt('subs').items : [];
       for (i = 0; i < sub.length; i += 4) f.push({ id: 'g' + i, titulo: i ? '' : 'Lo más reciente', items: sub.slice(i, i + 4), rejilla: true });
     } else if (ytb.sec === 'tu') {
       if (ytHist.length) f.push({ id: 'hist', titulo: 'Seguir viendo', items: ytHist.slice(0, 20), seguir: true });
-      if (sesionYt()) for (i = 0; i < ytc.datos.filas.length; i++) if (ytc.datos.filas[i].id !== 'subs') f.push(ytc.datos.filas[i]);
+      if (sesionYt()) for (i = 0; i < ytc.datos.filas.length; i++) if (!/^subs/.test(ytc.datos.filas[i].id)) f.push(ytc.datos.filas[i]);
     }
     ytb.filas = f;
     ytb.f = 0; for (var j = 0; j < f.length; j++) if (f[j].id === idAct) ytb.f = j;
@@ -134,14 +134,22 @@
       var up = x.contentDetails && x.contentDetails.relatedPlaylists && x.contentDetails.relatedPlaylists.uploads;
       if (ytb.canal === C && pantalla === 'ytb') pintarYtb();
       if (!up) { listo(); return; }
-      pedirYt('playlistItems?part=contentDetails&maxResults=48&playlistId=' + up, function (p) {
-        var ids = (p.items || []).map(function (i) { return i.contentDetails && i.contentDetails.videoId; }).filter(Boolean);
-        if (!ids.length) { listo(); return; }
-        pedirYt('videos?part=snippet,contentDetails,statistics&hl=es&id=' + ids.join(','), function (v) {
+      var base = up.slice(2);
+      function ids(p) { return (p.items || []).map(function (i) { return i.contentDetails && i.contentDetails.videoId; }).filter(Boolean); }
+      function detallesCanal(l, cb) {
+        if (!l.length) { cb([]); return; }
+        pedirYt('videos?part=snippet,contentDetails,statistics&hl=es&id=' + l.slice(0, 50).join(','), function (v) {
           var por = {}; (v.items || []).forEach(function (i) { por[i.id] = videoDeApi(i); });
-          C.videos = ids.map(function (i) { return por[i]; }).filter(Boolean); listo();
+          cb(l.map(function (i) { return por[i]; }).filter(Boolean));
+        }, function () { cb([]); });
+      }
+      pedirYt('playlistItems?part=contentDetails&maxResults=48&playlistId=UULF' + base, function (p) {
+        detallesCanal(ids(p), function (l) { C.videos = sinShortsYt(l); listo(); });
+      }, function () {   // canal sin lista de vídeos aparte: todo lo subido
+        pedirYt('playlistItems?part=contentDetails&maxResults=48&playlistId=' + up, function (p) {
+          detallesCanal(ids(p), function (l) { C.videos = sinShortsYt(l); listo(); });
         }, function () { listo(); });
-      }, function () { listo(); });
+      });
     }, function () { listo(); });
   }
   function cerrarCanalYt() {
@@ -150,6 +158,10 @@
     pintarYtb();
   }
 
+  // Sin Shorts: en las listas de canal se usa la lista de «solo vídeos» de YouTube; donde no hay (tendencias, búsquedas,
+  // «Me gusta»…) se quitan los de 1 minuto o menos (casi siempre Shorts).
+  function sinShortsYt(l) { return (l || []).filter(function (v) { return v.vivo || !v.dur || v.dur > 60; }); }
+  function filaCuentaYt(id) { var l = ytc.datos.filas || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function irSeccionYt(id) {
     if (ytb.sec === id) return;
     ytb.sec = id; ytb.f = 0; ytb.sel = []; ytb.canal = null;
@@ -316,7 +328,8 @@
       if (!ids.length) { ytb.buscando = false; ytb.bError = 'Sin resultados para «' + q + '».'; pintarYtb(); return; }
       pedirYt('videos?part=snippet,contentDetails,statistics&hl=es&id=' + ids.join(','), function (v) {
         var por = {}; (v.items || []).forEach(function (x) { por[x.id] = videoDeApi(x); });
-        ytb.res = ids.map(function (i) { return por[i]; }).filter(Boolean);
+        ytb.res = sinShortsYt(ids.map(function (i) { return por[i]; }).filter(Boolean));
+        if (!ytb.res.length) { ytb.buscando = false; ytb.bError = 'Sin resultados para «' + q + '».'; pintarYtb(); return; }
         ytb.buscando = false; ytb.bz = 'res'; ytb.rsel = 0; pedirAvataresYt(); pintarYtb();
       }, function (e) { ytb.buscando = false; ytb.bError = errorYtTexto(e); pintarYtb(); });
     }, function (e) { ytb.buscando = false; ytb.bError = errorYtTexto(e); pintarYtb(); });
@@ -405,9 +418,9 @@
 
   // ---- búsqueda hecha en el móvil: aparece como primera fila (no gasta cupo en la tele)
   function busquedaDesdeMovil(m) {
-    var l = (m.l || []).slice(0, 25).filter(function (v) { return v && /^[\w-]{11}$/.test(v.id); }).map(function (v) {
+    var l = sinShortsYt((m.l || []).slice(0, 25).filter(function (v) { return v && /^[\w-]{11}$/.test(v.id); }).map(function (v) {
       return { id: v.id, titulo: String(v.titulo || ''), canal: String(v.canal || ''), dur: +v.dur || 0, vivo: !!v.vivo, fecha: String(v.fecha || ''), vistas: 0, desc: '' };
-    });
+    }));
     ytb.busqueda = { q: String(m.q || '').slice(0, 60), l: l };
     ytb.res = []; ytb.bError = ''; ytb.rsel = 0;
     if (pantalla === 'ytb') { if (ytb.sec === 'inicio') { construirFilasYt(); ytb.f = 0; ytb.sel[0] = 0; } pintarYtb(); }

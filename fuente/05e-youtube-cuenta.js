@@ -97,7 +97,7 @@
   // Gasto aproximado: ~25 unidades cada 2 h (de 10.000 al día).
   function cargarCuentaYt(forzar) {
     if (!sesionYt() || ytc.cargando) return;
-    if (!forzar && ahora() - ytc.datos.t < YT_CADUCA && ytc.datos.filas.length && ytc.datos.canales) return;   // sin lista de canales (versión anterior): se carga ya
+    if (!forzar && ahora() - ytc.datos.t < YT_CADUCA && ytc.datos.filas.length && ytc.datos.canales && ytc.datos.v === 2) return;   // datos de una versión anterior: se cargan ya
     ytc.cargando = true; ytc.error = '';
     var filas = [], pasos = [];
     function detalles(ids, cb) {   // datos completos (duración, vistas) en una sola petición
@@ -114,17 +114,26 @@
         if (!canales.length) { sig(); return; }
         pedirYtCuenta('channels?part=contentDetails&id=' + canales.join(','), function (c) {
           var listas = (c.items || []).map(function (x) { return x.contentDetails && x.contentDetails.relatedPlaylists && x.contentDetails.relatedPlaylists.uploads; }).filter(Boolean);
+          // Cada canal tiene una lista aparte solo con sus vídeos, sin Shorts (UULF…): se usa esa.
           var nuevos = [], j = 0;
+          function porFecha(a, b) { return b.f < a.f ? -1 : b.f > a.f ? 1 : 0; }
+          function meter(dest) { return function (p) { (p.items || []).forEach(function (x) { var cd = x.contentDetails || {}; if (cd.videoId) dest.push({ id: cd.videoId, f: cd.videoPublishedAt || '' }); }); }; }
           (function otra() {
             if (j >= listas.length) {
-              nuevos.sort(function (a, b) { return b.f < a.f ? -1 : b.f > a.f ? 1 : 0; });
-              detalles(nuevos.slice(0, 25).map(function (x) { return x.id; }), function (l) { if (l.length) filas.push({ id: 'subs', titulo: 'Novedades de tus suscripciones', items: l }); sig(); });
+              nuevos.sort(porFecha);
+              detalles(nuevos.slice(0, 25).map(function (x) { return x.id; }), function (l) {
+                l = sinShortsYt(l);
+                if (l.length) filas.push({ id: 'subs', titulo: 'Novedades de tus suscripciones', items: l });
+                sig();
+              });
               return;
             }
-            pedirYtCuenta('playlistItems?part=contentDetails&maxResults=5&playlistId=' + listas[j++], function (p) {
-              (p.items || []).forEach(function (x) { var cd = x.contentDetails || {}; if (cd.videoId) nuevos.push({ id: cd.videoId, f: cd.videoPublishedAt || '' }); });
-              otra();
-            }, function () { otra(); });
+            var up = listas[j++], base = up.slice(2);
+            pedirYtCuenta('playlistItems?part=contentDetails&maxResults=5&playlistId=UULF' + base, function (p) {
+              meter(nuevos)(p); otra();
+            }, function () {   // sin lista de vídeos aparte: todo lo subido
+              pedirYtCuenta('playlistItems?part=contentDetails&maxResults=5&playlistId=' + up, function (p) { meter(nuevos)(p); otra(); }, function () { otra(); });
+            });
           })();
         }, function () { sig(); });
       }, function (e) { ytc.error = e; sig(); });
@@ -147,7 +156,7 @@
     });
     pasos.push(function (sig) {
       pedirYtCuenta('videos?part=snippet,contentDetails,statistics&hl=es&myRating=like&maxResults=25', function (d) {
-        var l = (d.items || []).map(videoDeApi); if (l.length) filas.push({ id: 'likes', titulo: 'Tus «Me gusta»', items: l }); sig();
+        var l = sinShortsYt((d.items || []).map(videoDeApi)); if (l.length) filas.push({ id: 'likes', titulo: 'Tus «Me gusta»', items: l }); sig();
       }, function () { sig(); });
     });
     pasos.push(function (sig) {
@@ -158,7 +167,7 @@
           var pl = ls[j++];
           pedirYtCuenta('playlistItems?part=contentDetails&maxResults=25&playlistId=' + pl.id, function (p) {
             detalles((p.items || []).map(function (x) { return x.contentDetails && x.contentDetails.videoId; }).filter(Boolean), function (l) {
-              if (l.length) filas.push({ id: 'pl' + pl.id, titulo: 'Tu lista: ' + ((pl.snippet && pl.snippet.title) || ''), items: l });
+              l = sinShortsYt(l); if (l.length) filas.push({ id: 'pl' + pl.id, titulo: 'Tu lista: ' + ((pl.snippet && pl.snippet.title) || ''), items: l });
               otra();
             });
           }, function () { otra(); });
@@ -169,7 +178,7 @@
     (function sig() {
       if (i < pasos.length) { pasos[i++](sig); return; }
       ytc.cargando = false;
-      if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas, canales: canales }; almacen.guardar('ytCuentaFilas', ytc.datos); }
+      if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas, canales: canales, v: 2 }; almacen.guardar('ytCuentaFilas', ytc.datos); }
       log('youtube · cuenta: filas=' + filas.length + (ytc.error ? ' · error ' + ytc.error : ''));
       if (pantalla === 'ytb') {
         // Recién iniciada la sesión: a Suscripciones.
