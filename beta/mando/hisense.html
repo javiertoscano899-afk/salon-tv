@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programa para Scriptable · Hisense</title>
+<style>body{margin:0;background:#07090d;color:#e8ecf2;font:16px/1.5 -apple-system,Arial,sans-serif;padding:20px}
+h1{font-size:21px;margin:0 0 8px} ol{padding-left:20px} li{margin:6px 0} b{color:#fff}
+button{display:block;width:100%;height:52px;border:0;border-radius:14px;background:#f5b942;color:#111;font-weight:800;font-size:17px;margin:16px 0}
+textarea{width:100%;height:240px;box-sizing:border-box;background:#11151c;color:#9aa3b2;border:0;border-radius:12px;padding:10px;font:11px Menlo,monospace}</style></head>
+<body><h1>📺 Hisense: abrir ElTerrónTV y apagarla desde el iPhone</h1>
+<ol><li>Pulsa <b>Copiar el programa</b>.</li>
+<li>Abre <b>Scriptable</b> → <b>+</b> (arriba a la derecha) → pega.</li>
+<li>Toca el título arriba y llámalo exactamente <b>Hisense ElTerronTV</b>. Pulsa <b>Done</b>.</li>
+<li>Pruébalo con la Hisense encendida: ▶ abajo. Si iOS pide permiso de <b>Red local</b>, acéptalo.</li></ol>
+<button id="b">Copiar el programa</button>
+<textarea id="t" readonly>// ElTerrónTV · Hisense (VIDAA) desde el iPhone, sin Mac.  Nombre en Scriptable: «Hisense ElTerronTV».
+// La interfaz de la tele (hisenseUI) tiene abierto el puerto de depuración 9223 en la red de casa: por ahí se le pide
+// lo mismo que hace su propia app de mando (RemoteNOW): abrir una app o apagarse.
+//   scriptable:///run/Hisense%20ElTerronTV                 → abre ElTerrónTV (espera a que la tele arranque)
+//   scriptable:///run/Hisense%20ElTerronTV?accion=apagar   → apaga la tele
+// No guarda ni manda ningún dato: solo esas dos órdenes.
+const TV = &quot;192.168.0.149&quot;;
+const APP = &quot;https://javiertoscano899-afk.github.io/salon-tv/beta/index.html&quot;;
+const NOMBRE = &quot;ElTerrónTV&quot;;
+const MANDO = &quot;https://javiertoscano899-afk.github.io/salon-tv/beta/mando/&quot;;
+const accion = (args.queryParameters &amp;&amp; args.queryParameters.accion) || &quot;abrir&quot;;
+
+function aviso(t, m) {
+  console.log(t + (m ? &quot; · &quot; + m : &quot;&quot;));
+  if (config.runsInApp) { const a = new Alert(); a.title = t; a.message = m || &quot;&quot;; a.addAction(&quot;OK&quot;); return a.present(); }
+}
+
+// 1) Esperar a que la interfaz de la tele conteste (tras encenderla tarda unos segundos).
+let ws = &quot;&quot;, motivo = &quot;&quot;;
+for (let i = 0; i &lt; (accion === &quot;abrir&quot; ? 20 : 3) &amp;&amp; !ws; i++) {
+  try {
+    const q = new Request(&quot;http://&quot; + TV + &quot;:9223/json&quot;); q.timeoutInterval = 3;
+    const l = await q.loadJSON();
+    const p = (l || []).find(x =&gt; /hisenseUI/i.test(x.url || &quot;&quot;));
+    if (p) ws = p.webSocketDebuggerUrl; else motivo = &quot;la interfaz aún no está lista&quot;;
+  } catch (e) { motivo = String(e); }
+  if (!ws) await new Promise(r =&gt; Timer.schedule(2000, false, r));
+}
+if (!ws) {
+  await aviso(accion === &quot;apagar&quot; ? &quot;La Hisense ya parece apagada&quot; : &quot;No llego a la Hisense (&quot; + TV + &quot;)&quot;, motivo + &quot; · ¿Permiso de Red local para Scriptable?&quot;);
+  Script.setShortcutOutput(&quot;sin tele&quot;); Script.complete(); return;
+}
+
+// 2) La orden, en una página de trabajo (Scriptable no tiene WebSocket propio; la WebView sí).
+const orden = accion === &quot;apagar&quot;
+  ? &quot;(function(){ if (typeof switchOffTV !== &#x27;function&#x27;) return &#x27;no&#x27;; setTimeout(function(){ switchOffTV(); }, 200); return &#x27;ok&#x27;; })()&quot;
+  : &quot;(function(){ if (typeof startThirdPartyApp !== &#x27;function&#x27;) return &#x27;no&#x27;; try { UI.popAllModule(); } catch (e) {} &quot; +
+    &quot;startThirdPartyApp(null, &quot; + JSON.stringify(APP) + &quot;, 36, CMDMethod.REMOTECONTROL, false, &#x27;#FFFFFF&#x27;, &quot; + JSON.stringify(NOMBRE) + &quot;, StoreType.FOXXUM); return &#x27;ok&#x27;; })()&quot;;
+const html = `&lt;!DOCTYPE html&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;body style=&quot;background:#0f1115;color:#fff;font:20px -apple-system;padding:30px 20px&quot;&gt;
+&lt;h3&gt;${accion === &quot;apagar&quot; ? &quot;Apagando la Hisense…&quot; : &quot;Abriendo ElTerrónTV en la Hisense…&quot;}&lt;/h3&gt;&lt;script&gt;
+function mandar(url, expr, fin) {
+  var hecho = false, s;
+  function acabar(r) { if (!hecho) { hecho = true; try { s.close(); } catch (e) {} fin(r); } }
+  try { s = new WebSocket(url); } catch (e) { fin({ ok: false, error: e.message }); return; }
+  s.onopen = function () { s.send(JSON.stringify({ id: 1, method: &quot;Runtime.evaluate&quot;, params: { expression: expr, returnByValue: true } })); };
+  s.onmessage = function (e) { var m = {}; try { m = JSON.parse(e.data); } catch (x) {} if (m.id === 1) { var v = m.result &amp;&amp; m.result.result &amp;&amp; m.result.result.value; acabar({ ok: v === &quot;ok&quot;, error: v === &quot;ok&quot; ? &quot;&quot; : String(v || JSON.stringify(m.error || m.result || {})).slice(0, 200) }); } };
+  s.onerror = function () { acabar({ ok: false, error: &quot;la tele no acepta la conexión&quot; }); };
+  setTimeout(function () { acabar({ ok: false, error: &quot;sin respuesta&quot; }); }, 10000);
+}
+&lt;/script&gt;&lt;/body&gt;`;
+const wv = new WebView();
+await wv.loadHTML(html);
+if (config.runsInApp) wv.present(false);
+function cdp(expr) { return wv.evaluateJavaScript(`mandar(${JSON.stringify(ws)}, ${JSON.stringify(expr)}, function (r) { completion(r); });`, true); }
+let r = await cdp(orden);
+// Recién encendida, la tele ignora la primera orden de abrir: se comprueba y se repite (hasta 4 veces).
+if (accion === &quot;abrir&quot; &amp;&amp; r &amp;&amp; r.ok) {
+  for (let i = 0; i &lt; 4; i++) {
+    await new Promise(x =&gt; Timer.schedule(6000, false, x));
+    const abierta = await cdp(&quot;(function(){ try { return checkIsAppOn() ? &#x27;ok&#x27; : &#x27;cerrada&#x27;; } catch (e) { return &#x27;ok&#x27;; } })()&quot;);
+    console.log(&quot;¿abierta? &quot; + JSON.stringify(abierta));
+    if (abierta &amp;&amp; abierta.ok) break;
+    r = await cdp(orden);
+  }
+}
+try { wv.dismiss &amp;&amp; wv.dismiss(); } catch (e) {}
+
+const texto = r &amp;&amp; r.ok ? (accion === &quot;apagar&quot; ? &quot;Hisense apagada&quot; : &quot;ElTerrónTV abierta en la Hisense&quot;)
+                        : &quot;No se pudo &quot; + (accion === &quot;apagar&quot; ? &quot;apagar&quot; : &quot;abrir ElTerrónTV&quot;) + &quot;: &quot; + ((r &amp;&amp; r.error) || &quot;sin respuesta&quot;);
+console.log(texto);
+if (!(r &amp;&amp; r.ok)) await aviso(texto);
+Script.setShortcutOutput(texto);
+if (r &amp;&amp; r.ok &amp;&amp; accion === &quot;abrir&quot; &amp;&amp; config.runsInApp) { try { Safari.open(MANDO); } catch (e) {} }
+Script.complete();
+</textarea>
+<script>document.getElementById('b').onclick=function(){var t=document.getElementById('t');t.select();t.setSelectionRange(0,999999);
+var ok=false;try{ok=document.execCommand('copy')}catch(e){} if(navigator.clipboard){navigator.clipboard.writeText(t.value).then(function(){ok=true},function(){})}
+this.textContent='✓ Copiado';};</script></body></html>
