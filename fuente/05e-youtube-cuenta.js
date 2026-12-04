@@ -156,36 +156,28 @@
       if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas }; almacen.guardar('ytCuentaFilas', ytc.datos); }
       log('youtube · cuenta: filas=' + filas.length + (ytc.error ? ' · error ' + ytc.error : ''));
       if (pantalla === 'ytb') {
-        construirFilasYt();
-        // Recién iniciada la sesión: a la primera fila de tu cuenta.
-        if (ytc.recien && filas.length) for (var q = 0; q < ytb.filas.length; q++) if (ytb.filas[q].id === filas[0].id) { ytb.f = q; break; }
-        pintarYtb();
+        // Recién iniciada la sesión: a Suscripciones.
+        if (ytc.recien && filas.length && ytb.sec !== 'subs') { ytb.sec = 'subs'; ytb.f = 0; ytb.sel = []; }
+        construirFilasYt(); pintarYtb();
       }
       ytc.recien = false;
     })();
   }
 
-  // ---- en la pantalla: fila «Tu cuenta» (si hay cliente y no hay sesión) y la tarjeta de inicio de sesión
-  function filaCuentaYt() {
-    if (!clienteYt() || sesionYt()) return null;
-    return { id: 'cuenta', titulo: 'Tu cuenta de YouTube', items: [{ id: '', login: true, titulo: 'Iniciar sesión con tu cuenta', canal: 'Suscripciones, «Me gusta» y listas' }] };
-  }
-  function tarjetaLoginYt(x) {
-    return '<div class="ybCard sel" style="left:' + x + 'px"><div class="ybMini ybLogin"><div>▶</div></div>' +
-           '<div class="ybT">Iniciar sesión</div><div class="ybC">Tu cuenta de Google</div></div>';
-  }
-  function heroLoginYt() {
+  // ---- en la pantalla: panel de inicio de sesión (en Suscripciones y Tú, sin sesión)
+  function panelLoginYt() {
     var L = ytc.login;
+    if (!clienteYt()) return '<div class="ybPanel"><div class="ybPT">Conecta tu cuenta</div><div class="ybPD">Primero pega el ID de cliente y el secreto en el mando del móvil (pestaña YouTube → «Tu cuenta de YouTube en la tele»).</div></div>';
     if (L && L.estado === 'codigo') {
       var qr = ''; try { var q = qrcode(0, 'M'); q.addData(L.url); q.make(); qr = q.createSvgTag(5, 2); } catch (e) {}
-      return '<div id="ybSup">▶ YouTube · Iniciar sesión</div><div id="ybTitulo">Entra en ' + esc(L.url.replace(/^https?:\/\/(www\.)?/, '')) + '</div>' +
-             '<div id="ybDesc">Desde el móvil o el ordenador (o escanea el código QR), escribe este código y acepta. Te lo he mandado también al mando del móvil.</div>' +
-             '<div id="ybCodigo">' + esc(L.codigo) + '</div><div id="ybQR">' + qr + '</div>';
+      return '<div class="ybPanel"><div class="ybPT">Entra en ' + esc(L.url.replace(/^https?:\/\/(www\.)?/, '')) + '</div>' +
+             '<div class="ybPD">Desde el móvil o el ordenador (o escanea el QR), escribe este código y acepta. Te lo he mandado también al mando del móvil.</div>' +
+             '<div id="ybCodigo">' + esc(L.codigo) + '</div><div id="ybQR">' + qr + '</div></div>';
     }
     var t = L && L.estado === 'error' ? textoLoginYt(L.error) : L && L.estado === 'pidiendo' ? 'Pidiendo el código a Google…' :
-            'Pulsa OK para conectar tu cuenta: verás las novedades de tus suscripciones, tus «Me gusta» y tus listas. (Google no deja ver tu Inicio ni tu historial fuera de su app).';
-    return '<div id="ybSup">▶ YouTube · Tu cuenta</div><div id="ybTitulo">Inicia sesión con tu cuenta</div><div id="ybDesc">' + esc(t) + '</div>' +
-           '<div id="ybAcc"><span class="iBtn pri">Iniciar sesión</span></div>';
+            'Verás las novedades de tus suscripciones, tus «Me gusta» y tus listas. (Google no deja ver tu Inicio ni tu historial fuera de su app).';
+    return '<div class="ybPanel"><div class="ybPT">Inicia sesión con tu cuenta</div><div class="ybPD">' + esc(t) + '</div>' +
+           '<div class="ybBtn sel">Iniciar sesión</div></div>';
   }
   // El móvil también recibe el código, con un botón para abrir google.com/device.
   function avisarMovilCodigoYt() {

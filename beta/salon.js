@@ -2200,18 +2200,19 @@
     var id = yt.pendiente; yt.pendiente = null;
     yt.player = new window.YT.Player('ytPlayer', {
       width: 1280, height: 720, videoId: id,
-      playerVars: { start: Math.floor(yt.desde || 0), autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1,
+      playerVars: { start: Math.floor(yt.desde || 0), autoplay: 1, controls: 0, disablekb: 1, cc_load_policy: 0, hl: 'es', fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1,
                     origin: location.protocol + '//' + location.host },
       events: {
-        onReady: function () { yt.listo = true; protegerFocoYoutube(); try { yt.player.playVideo(); } catch (e) {} },
+        onReady: function () { yt.listo = true; protegerFocoYoutube(); quitarSubsYt(); try { yt.player.playVideo(); } catch (e) {} },
+        onApiChange: function () { quitarSubsYt(); },
         onStateChange: function (e) {
           if (e.data === 1) {
-            avisar(''); log('youtube · reproduciendo');
+            avisar(''); log('youtube · reproduciendo'); quitarSubsYt();
             // Vídeo llegado por enlace (sin título): lo da el propio reproductor.
             try { var vd = yt.player.getVideoData() || {}; if (!yt.titulo && vd.title) yt.titulo = vd.title; if (!yt.canal && vd.author) yt.canal = vd.author; } catch (x) {}
           }
           if (e.data === 3) avisar('Cargando…');
-          if (e.data === 0) { log('youtube · terminado'); apuntarHistYt(yt.id, yt.titulo, yt.canal, 1e9, 1); yt.id = ''; cerrarYoutube(); return; }
+          if (e.data === 0) { log('youtube · terminado'); apuntarHistYt(yt.id, yt.titulo, yt.canal, 1e9, 1); yt.id = ''; if (!siguienteYt()) cerrarYoutube(); return; }
           pintarBarraYoutube(e.data !== 1);
           vigilarEstado();
         },
@@ -2235,10 +2236,35 @@
     }, 500);
   }
 
+  // Subtítulos: apagados siempre (YouTube los enciende solo según el idioma). ▼ los enciende y apaga.
+  function quitarSubsYt() { if (yt.subs) return; try { yt.player.unloadModule('captions'); } catch (e) {} try { yt.player.unloadModule('cc'); } catch (e) {} }
+  function alternarSubsYt() {
+    yt.subs = !yt.subs;
+    try { if (yt.subs) { yt.player.loadModule('captions'); yt.player.setOption('captions', 'track', { languageCode: 'es' }); } else quitarSubsYt(); } catch (e) {}
+    avisarBreve(yt.subs ? 'Subtítulos activados' : 'Subtítulos desactivados');
+  }
+  // Al terminar: el siguiente de la fila desde la que se eligió (como en YouTube), tras 6 s. OK = ya · ATRÁS = no.
+  function siguienteYt() {
+    var l = yt.lista, i = yt.pos + 1;
+    if (!l || !l[i]) return false;
+    var v = l[i], quedan = 6;
+    yt.esperando = true;
+    (function cuenta() {
+      if (!yt.esperando) return;
+      $('ytBarra').innerHTML = '<div class="ytSig"><div class="ytSigSup">A continuación · ' + quedan + ' s</div><div class="ytSigT">' + esc(v.titulo) + '</div>' +
+        '<div class="ytSigC">' + esc(v.canal || '') + '</div><div class="ytAyuda2">OK ver ahora · ATRÁS cancelar</div></div>';
+      mostrar($('ytBarra'), true);
+      if (quedan-- <= 0) { yt.esperando = false; verYoutube(v.id, v.titulo, v.canal, { volver: yt.volver, lista: l, pos: i }); return; }
+      yt.tSig = setTimeout(cuenta, 1000);
+    })();
+    return true;
+  }
   function verYoutube(id, titulo, canal, op) {
     if (!/^[\w-]{11}$/.test(String(id || ''))) return;
     op = op || {};
     log('youtube · ver');
+    yt.esperando = false; clearTimeout(yt.tSig);
+    yt.lista = op.lista || null; yt.pos = op.pos || 0;
     if (pantalla === 'youtube') guardarPosYt();
     yt.volver = op.volver || (pantalla === 'ytb' || (pantalla === 'youtube' && yt.volver === 'ytb') ? 'ytb' : 'inicio');
     if (pantalla === 'ytb') cerrarYtb();
@@ -2264,6 +2290,7 @@
   }
   function pararYoutube() {
     if (pantalla !== 'youtube') return;
+    yt.esperando = false; clearTimeout(yt.tSig);
     guardarPosYt();
     try { if (yt.player && yt.listo) yt.player.stopVideo(); } catch (e) {}
     clearInterval(yt.tFoco); clearTimeout(yt.tBarra);
@@ -2272,6 +2299,7 @@
   }
   function cerrarYoutube() {
     if (pantalla !== 'youtube') return;
+    yt.esperando = false; clearTimeout(yt.tSig);
     guardarPosYt();
     try { if (yt.player && yt.listo) yt.player.stopVideo(); } catch (e) {}
     clearInterval(yt.tFoco); clearTimeout(yt.tBarra);
@@ -2291,7 +2319,7 @@
     $('ytBarra').innerHTML = '<div class="ytTit">' + esc(yt.titulo || 'YouTube') + '</div>' +
       '<div class="ytSub">' + (yt.canal ? esc(yt.canal) + ' · ' : '') + (x.pausa ? '❚❚ En pausa' : '▶ Reproduciendo') + '</div>' +
       '<div class="ytLinea"><span>' + hhmm(x.t) + '</span><div class="ytPb"><div style="width:' + pc.toFixed(1) + '%"></div></div><span>' + (x.d ? hhmm(x.d) : '') + '</span></div>' +
-      '<div class="ytAyuda">OK pausa · ◀ ▶ 10 s · ATRÁS salir</div>';
+      '<div class="ytAyuda">OK pausa · ◀ ▶ 10 s · ▼ subtítulos · ATRÁS salir</div>';
     mostrar($('ytBarra'), true);
     clearTimeout(yt.tBarra);
     if (!fija && !x.pausa) yt.tBarra = setTimeout(function () { mostrar($('ytBarra'), false); }, 4000);
@@ -2299,7 +2327,13 @@
 
   function teclaYoutube(k) {
     var p = yt.player;
+    if (yt.esperando) {
+      if (k === 'ok') { yt.esperando = false; clearTimeout(yt.tSig); var v = yt.lista[yt.pos + 1]; verYoutube(v.id, v.titulo, v.canal, { volver: yt.volver, lista: yt.lista, pos: yt.pos + 1 }); }
+      else if (k === 'atras' || k === 'stop') { yt.esperando = false; clearTimeout(yt.tSig); cerrarYoutube(); }
+      return;
+    }
     if (k === 'atras' || k === 'stop') { cerrarYoutube(); return; }
+    if (k === 'abajo') { alternarSubsYt(); pintarBarraYoutube(false); return; }
     if (!p || !yt.listo) return;
     try {
       if (k === 'ok' || k === 'playpausa' || k === 'play' || k === 'pausa') {
@@ -2311,14 +2345,17 @@
     pintarBarraYoutube(false);
     vigilarEstado();
   }
-  // ================================================================ pestaña YouTube en la tele (como abrir YouTube dentro de la app)
-  // Diseño igual que Inicio: escaparate arriba con lo elegido y una fila a la vista.
-  // Filas: Buscado en el móvil · Seguir viendo · Tendencias en España · categorías (Música, Deportes…).
+  // ================================================================ pestaña YouTube en la tele (como la app de YouTube para teles)
+  // Barra lateral (Buscar · Inicio · Suscripciones · Tú · volver a ElTerrónTV) y, a la derecha, filas de vídeos como en YouTube:
+  // miniatura, foto del canal, título y «canal · visualizaciones · hace X». La fila elegida queda arriba; se ven ~2 filas.
+  // Inicio: Buscado en el móvil · Seguir viendo · Tendencias en España · categorías.  Suscripciones/Tú: con tu cuenta (05e).
   // Las filas salen de la API oficial con la clave que manda el móvil (cifrada). Cuestan 1 unidad cada una y se guardan 2 h.
   var YT_CATS = [{ id: '', titulo: 'Tendencias en España' }, { id: '10', titulo: 'Música' }, { id: '17', titulo: 'Deportes' }, { id: '20', titulo: 'Videojuegos' },
                  { id: '24', titulo: 'Entretenimiento' }, { id: '23', titulo: 'Humor' }, { id: '25', titulo: 'Noticias' }, { id: '28', titulo: 'Ciencia y tecnología' }];
   var YT_CADUCA = 2 * 60 * 60 * 1000;
-  var ytb = { filas: [], f: 0, sel: [], datos: almacen.leer('ytFilas', { t: 0, c: {} }), cargando: false, error: '', busqueda: null, tHero: null };
+  var ytb = { sec: 'inicio', zona: 'cont', rail: 1, filas: [], f: 0, sel: [], datos: almacen.leer('ytFilas', { t: 0, c: {} }), cargando: false, error: '', busqueda: null,
+              q: '', kx: 0, ky: 0, res: [], rsel: 0, buscando: false, bError: '' };
+  var ytAvatar = almacen.leer('ytAvatar', {});   // canal → foto (se guarda: casi nunca cambia)
   var ytHist = almacen.leer('ytHist', []);      // [{ id, titulo, canal, t, d, ts }] · lo último visto primero
 
   function claveYt() { return almacen.leer('ytclave', ''); }
@@ -2333,7 +2370,7 @@
   function videoDeApi(x) {
     var s = x.snippet || {}, l = s.localized || {}, c = x.contentDetails || {}, e = x.statistics || {};
     var m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(c.duration || '');
-    return { id: x.id, titulo: l.title || s.title || '', canal: s.channelTitle || '', desc: String(l.description || s.description || '').slice(0, 260),
+    return { id: x.id, titulo: l.title || s.title || '', canal: s.channelTitle || '', canalId: s.channelId || '', desc: String(l.description || s.description || '').slice(0, 260),
              fecha: s.publishedAt || '', vistas: +e.viewCount || 0, vivo: s.liveBroadcastContent === 'live',
              dur: m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0 };
   }
@@ -2368,19 +2405,38 @@
     })();
   }
 
+  var YT_SECS = [
+    { id: 'buscar', nombre: 'Buscar', ico: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>' },
+    { id: 'inicio', nombre: 'Inicio', ico: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>' },
+    { id: 'subs', nombre: 'Suscripciones', ico: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M6 4h12M10 10.5v6l5-3z"/>' },
+    { id: 'tu', nombre: 'Tú', ico: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/>' },
+    { id: 'salir', nombre: 'Volver a ElTerrónTV', ico: '<path d="M14 6l-6 6 6 6"/><path d="M8 12h12"/>' }];
+
+  // ---- filas de cada sección
   function construirFilasYt() {
-    var f = [], idAct = ytb.filas[ytb.f] && ytb.filas[ytb.f].id;
-    if (ytb.busqueda && ytb.busqueda.l.length) f.push({ id: 'busq', titulo: 'Buscado en el móvil: «' + ytb.busqueda.q + '»', items: ytb.busqueda.l });
-    var fc = filaCuentaYt(); if (fc) f.push(fc);
-    if (ytHist.length) f.push({ id: 'hist', titulo: 'Seguir viendo', items: ytHist.slice(0, 20), seguir: true });
-    if (sesionYt()) for (var c = 0; c < ytc.datos.filas.length; c++) f.push(ytc.datos.filas[c]);
-    for (var i = 0; i < YT_CATS.length; i++) {
-      var l = ytb.datos.c[YT_CATS[i].id];
-      if (l && l.length) f.push({ id: 'c' + YT_CATS[i].id, titulo: YT_CATS[i].titulo, items: l });
+    var f = [], idAct = ytb.filas[ytb.f] && ytb.filas[ytb.f].id, i;
+    if (ytb.sec === 'inicio') {
+      if (ytb.busqueda && ytb.busqueda.l.length) f.push({ id: 'busq', titulo: 'Buscado en el móvil: «' + ytb.busqueda.q + '»', items: ytb.busqueda.l });
+      if (ytHist.length) f.push({ id: 'hist', titulo: 'Seguir viendo', items: ytHist.slice(0, 20), seguir: true });
+      if (sesionYt() && ytc.datos.filas[0] && ytc.datos.filas[0].id === 'subs') f.push({ id: 'subsIni', titulo: 'Novedades de tus suscripciones', items: ytc.datos.filas[0].items });
+      for (i = 0; i < YT_CATS.length; i++) { var l = ytb.datos.c[YT_CATS[i].id]; if (l && l.length) f.push({ id: 'c' + YT_CATS[i].id, titulo: YT_CATS[i].titulo, items: l }); }
+    } else if (ytb.sec === 'subs' && sesionYt()) {
+      // Como la página de Suscripciones: cuadrícula por fecha, de 4 en 4.
+      var sub = ytc.datos.filas[0] && ytc.datos.filas[0].id === 'subs' ? ytc.datos.filas[0].items : [];
+      for (i = 0; i < sub.length; i += 4) f.push({ id: 'g' + i, titulo: i ? '' : 'Lo más reciente', items: sub.slice(i, i + 4), rejilla: true });
+    } else if (ytb.sec === 'tu') {
+      if (ytHist.length) f.push({ id: 'hist', titulo: 'Seguir viendo', items: ytHist.slice(0, 20), seguir: true });
+      if (sesionYt()) for (i = 0; i < ytc.datos.filas.length; i++) if (ytc.datos.filas[i].id !== 'subs') f.push(ytc.datos.filas[i]);
     }
     ytb.filas = f;
     ytb.f = 0; for (var j = 0; j < f.length; j++) if (f[j].id === idAct) ytb.f = j;
-    for (var k = 0; k < f.length; k++) ytb.sel[k] = Math.min(ytb.sel[k] || 0, f[k].items.length - 1);
+    for (var k = 0; k < f.length; k++) ytb.sel[k] = Math.max(0, Math.min(ytb.sel[k] || 0, f[k].items.length - 1));
+    pedirAvataresYt();
+  }
+  function irSeccionYt(id) {
+    if (ytb.sec === id) return;
+    ytb.sec = id; ytb.f = 0; ytb.sel = [];
+    construirFilasYt(); pintarYtb();
   }
 
   // ---- pantalla
@@ -2388,14 +2444,16 @@
     apartarVivo();
     mostrar($('guia'), false); mostrar($('barra'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('inicio'), false);
     pantalla = 'ytb';
+    ocultarTabs();                         // pantalla completa, como la app de YouTube (se vuelve con «Volver a ElTerrónTV» o ATRÁS)
+    if (!ytb.filas.length) ytb.zona = 'cont';
     construirFilasYt();
     mostrar($('ytb'), true);
-    mostrarTabs('youtube');
     pintarYtb();
     cargarFilasYt();
     cargarCuentaYt();
   }
   function cerrarYtb() { mostrar($('ytb'), false); }
+  function salirYtb() { cerrarYtb(); irATab('inicio'); }
 
   function cifraVistas(n) {
     if (!n) return '';
@@ -2410,39 +2468,158 @@
   }
   function miniYt(id) { return 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'; }
 
-  function tarjetaYt(v, sel, x, fila) {
-    var pc = fila.seguir && v.d ? Math.min(100, 100 * v.t / v.d) : 0;
-    return '<div class="ybCard' + (sel ? ' sel' : '') + '" style="left:' + x + 'px">' +
-      '<div class="ybMini"><img src="' + esc(miniYt(v.id)) + '" onerror="this.style.visibility=\'hidden\'">' +
+  function avatarYt(v, cls) {
+    var u = v.canalId && ytAvatar[v.canalId];
+    return u ? '<img class="' + cls + '" src="' + esc(u) + '" onerror="this.style.visibility=\'hidden\'">'
+             : '<div class="' + cls + ' letra">' + esc(String(v.canal || '?').charAt(0).toUpperCase()) + '</div>';
+  }
+  // Fotos de los canales que se ven (1 unidad por cada 50 canales; se guardan).
+  function pedirAvataresYt() {
+    if (!claveYt() || ytb.pidiendoAv) return;
+    var faltan = {}, n = 0;
+    ytb.filas.forEach(function (fl) { fl.items.forEach(function (v) { if (v.canalId && !ytAvatar[v.canalId] && !faltan[v.canalId] && n < 50) { faltan[v.canalId] = 1; n++; } }); });
+    (ytb.res || []).forEach(function (v) { if (v.canalId && !ytAvatar[v.canalId] && !faltan[v.canalId] && n < 50) { faltan[v.canalId] = 1; n++; } });
+    if (!n) return;
+    ytb.pidiendoAv = true;
+    pedirYt('channels?part=snippet&maxResults=50&id=' + Object.keys(faltan).join(','), function (d) {
+      ytb.pidiendoAv = false;
+      (d.items || []).forEach(function (c) { var t = c.snippet && c.snippet.thumbnails; var u = t && ((t['default'] || t.medium || {}).url); if (u) ytAvatar[c.id] = u; });
+      for (var k in faltan) if (!ytAvatar[k]) ytAvatar[k] = '';   // sin foto: no se vuelve a pedir
+      var ks = Object.keys(ytAvatar); if (ks.length > 600) ks.slice(0, ks.length - 600).forEach(function (x) { delete ytAvatar[x]; });
+      almacen.guardar('ytAvatar', ytAvatar);
+      if (pantalla === 'ytb') pintarYtb();
+    }, function () { ytb.pidiendoAv = false; });
+  }
+
+  function tarjetaYt(v, sel, x, fila, ancho) {
+    var pc = fila && fila.seguir && v.d ? Math.min(100, 100 * v.t / v.d) : 0, alto = Math.round(ancho * 9 / 16);
+    var meta = [v.vistas ? cifraVistas(v.vistas).replace(' visualizaciones', ' visualiz.') : '', v.fecha ? haceYt(v.fecha) : ''].filter(Boolean).join(' · ');
+    return '<div class="ybCard' + (sel ? ' sel' : '') + '" style="left:' + x + 'px;width:' + ancho + 'px">' +
+      '<div class="ybMini" style="width:' + ancho + 'px;height:' + alto + 'px"><img src="' + esc(miniYt(v.id)) + '" onerror="this.style.visibility=\'hidden\'">' +
       (v.vivo ? '<span class="ybDur vivo">EN DIRECTO</span>' : v.dur ? '<span class="ybDur">' + hhmm(v.dur) + '</span>' : '') +
       (pc ? '<div class="pb"><div style="width:' + pc.toFixed(0) + '%"></div></div>' : '') + '</div>' +
-      '<div class="ybT">' + esc(v.titulo) + '</div><div class="ybC">' + esc(v.canal) + '</div></div>';
+      '<div class="ybTxt" style="top:' + (alto + 12) + 'px">' + avatarYt(v, 'ybAv') +
+      '<div class="ybT">' + esc(v.titulo) + '</div><div class="ybC">' + esc(v.canal) + (meta ? '<br>' + meta : '') + '</div></div></div>';
+  }
+  function pintarRailYt() {
+    var h = '<div id="ybMarca"><span class="ybLogo"><i></i></span><b>YouTube</b></div>';
+    for (var i = 0; i < YT_SECS.length; i++) {
+      var x = YT_SECS[i], act = x.id === ytb.sec, sel = ytb.zona === 'rail' && i === ytb.rail;
+      h += '<div class="ybRi' + (act ? ' act' : '') + (sel ? ' sel' : '') + (x.id === 'salir' ? ' salir' : '') + '"><svg viewBox="0 0 24 24">' + x.ico + '</svg><span>' + esc(x.nombre) + '</span></div>';
+    }
+    $('ybRail').innerHTML = h;
+    var el = $('ytb'); el.className = (el.className.indexOf('oculto') >= 0 ? 'oculto ' : '') + (ytb.zona === 'rail' ? 'railAbierto' : '');
   }
   function pintarYtb() {
+    pintarRailYt();
+    var nombre = { buscar: 'Buscar', inicio: 'Inicio', subs: 'Suscripciones', tu: 'Tú' }[ytb.sec];
+    $('ybCab').innerHTML = esc(nombre) + '<span id="ybReloj">' + horaDe(ahora()) + '</span>';
+    if (ytb.sec === 'buscar') { pintarBuscarYt(); return; }
     var F = ytb.filas, h = '';
     if (!claveYt() && !clienteYt()) {
-      $('ybHero').innerHTML = '<div id="ybSup">YouTube</div><div id="ybTitulo">Falta un paso</div>' +
-        '<div id="ybDesc">Abre la pestaña <b>YouTube</b> en el mando del móvil (con la clave ya puesta). La tele la recibirá sola, cifrada.</div>';
-      $('ybFilas').innerHTML = ''; ponerFondoYt('');
+      $('ybCont').innerHTML = '<div class="ybPanel"><div class="ybPT">Falta un paso</div><div class="ybPD">Abre la pestaña <b>YouTube</b> en el mando del móvil (con la clave ya puesta). La tele la recibirá sola, cifrada.</div></div>';
       return;
     }
+    if ((ytb.sec === 'subs' || ytb.sec === 'tu') && !sesionYt() && !(ytb.sec === 'tu' && F.length)) {
+      $('ybCont').innerHTML = panelLoginYt(); return;
+    }
     if (!F.length) {
-      $('ybHero').innerHTML = '<div id="ybSup">YouTube</div><div id="ybTitulo">' + (ytb.cargando ? 'Cargando vídeos…' : 'Sin vídeos') + '</div>' +
-        (ytb.error ? '<div id="ybDesc">' + esc(errorYtTexto(ytb.error)) + '</div>' : '');
-      $('ybFilas').innerHTML = ''; ponerFondoYt('');
+      var cargando = ytb.sec === 'inicio' ? ytb.cargando : ytc.cargando;
+      $('ybCont').innerHTML = '<div class="ybPanel"><div class="ybPT">' + (cargando ? 'Cargando vídeos…' : 'No hay vídeos') + '</div>' +
+        (ytb.error && ytb.sec === 'inicio' ? '<div class="ybPD">' + esc(errorYtTexto(ytb.error)) + '</div>' : '') + '</div>';
       return;
     }
     ytb.f = Math.min(ytb.f, F.length - 1);
-    var fila = F[ytb.f], s = ytb.sel[ytb.f] || 0, ancho = 316, caben = 4, desde = Math.max(0, Math.min(s - 1, fila.items.length - caben));
-    h += '<div class="iFila' + (!tabs.foco ? ' foco' : '') + '" style="top:0"><div class="iTit">' + esc(fila.titulo) +
-         (fila.items.length > 1 ? '<span class="iCont">' + (s + 1) + ' de ' + fila.items.length + '</span>' : '') + '</div>';
-    for (var i = desde; i < Math.min(fila.items.length, desde + caben + 1); i++) h += fila.items[i].login ? tarjetaLoginYt((i - desde) * ancho) : tarjetaYt(fila.items[i], i === s, (i - desde) * ancho, fila);
-    h += '</div>';
-    if (F[ytb.f + 1]) h += '<div class="iSig">' + esc(F[ytb.f + 1].titulo) + '</div>';
-    $('ybFilas').innerHTML = h;
-    if (fila.items[s] && fila.items[s].login) { $('ybHero').innerHTML = heroLoginYt(); ponerFondoYt(''); return; }
-    pintarHeroYt(fila.items[s], fila);
+    var ANCHO = 262, PASO = 282, ALTO_FILA = 312, y = 0;
+    // La fila elegida, arriba; la de antes asoma por encima si es de la rejilla de Suscripciones.
+    for (var r = ytb.f; r < Math.min(F.length, ytb.f + 3); r++) {
+      var fila = F[r], s = ytb.sel[r] || 0, n = fila.items.length, desde = fila.rejilla ? 0 : Math.max(0, Math.min(s - 1, n - 4));
+      var foco = r === ytb.f && ytb.zona === 'cont';
+      h += '<div class="ybFila' + (foco ? ' foco' : '') + '" style="top:' + y + 'px">' + (fila.titulo ? '<div class="ybFT">' + esc(fila.titulo) + '</div>' : '');
+      for (var i = desde; i < Math.min(n, desde + 5); i++) h += tarjetaYt(fila.items[i], foco && i === s, (i - desde) * PASO, fila, ANCHO);
+      h += '</div>';
+      y += fila.titulo || fila.rejilla && r === ytb.f ? ALTO_FILA : ALTO_FILA - 34;
+    }
+    $('ybCont').innerHTML = h;
   }
+
+  // ---- buscar en la tele: teclado a la izquierda, resultados a la derecha (100 unidades por búsqueda: solo al pulsar «Buscar»)
+  var YT_TECLAS = ['abcdefg', 'hijklmn', 'ñopqrst', 'uvwxyz\'', '1234567', '890-.,?'];
+  function teclaEnYt(x, y) {
+    if (y < YT_TECLAS.length) return YT_TECLAS[y].charAt(x);
+    return x < 2 ? 'ESPACIO' : x < 4 ? 'BORRAR' : 'BUSCAR';
+  }
+  function pintarBuscarYt() {
+    var h = '<div id="ybQ"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>' + (ytb.q ? esc(ytb.q) : '<span class="gris">Buscar en YouTube</span>') + '<i class="cursor"></i></div><div id="ybTec">';
+    for (var y = 0; y <= YT_TECLAS.length; y++) {
+      for (var x = 0; x < 7; x++) {
+        var t = teclaEnYt(x, y), sel = ytb.zona === 'cont' && ytb.bz !== 'res' && ytb.kx === x && ytb.ky === y;
+        if (y === YT_TECLAS.length) {
+          if (x === 0 || x === 2 || x === 4) {
+            var anchoT = x === 4 ? 3 : 2, etq = { ESPACIO: 'Espacio', BORRAR: 'Borrar', BUSCAR: 'Buscar' }[t];
+            sel = ytb.zona === 'cont' && ytb.bz !== 'res' && ytb.ky === y && teclaEnYt(ytb.kx, y) === t;
+            h += '<div class="ybK ancha' + (t === 'BUSCAR' ? ' pri' : '') + (sel ? ' sel' : '') + '" style="left:' + (x * 58) + 'px;top:' + (y * 58) + 'px;width:' + (anchoT * 58 - 6) + 'px">' + etq + '</div>';
+          }
+          continue;
+        }
+        h += '<div class="ybK' + (sel ? ' sel' : '') + '" style="left:' + (x * 58) + 'px;top:' + (y * 58) + 'px">' + esc(t) + '</div>';
+      }
+    }
+    h += '</div><div id="ybRes">';
+    var l = ytb.res && ytb.res.length ? ytb.res : (ytb.busqueda && ytb.busqueda.l) || [];
+    if (ytb.buscando) h += '<div class="ybPD">Buscando…</div>';
+    else if (ytb.bError) h += '<div class="ybPD">' + esc(ytb.bError) + '</div>';
+    else if (!l.length) h += '<div class="ybPD">Escribe con el teclado y pulsa <b>Buscar</b>. También puedes buscar desde el mando del móvil: lo que busques allí aparece aquí.</div>';
+    else {
+      if (!(ytb.res && ytb.res.length)) h += '<div class="ybFT">Buscado en el móvil: «' + esc(ytb.busqueda.q) + '»</div>';
+      var filaR = Math.floor(ytb.rsel / 3), desdeF = Math.max(0, filaR - 1);
+      for (var i = desdeF * 3; i < Math.min(l.length, desdeF * 3 + 9); i++) {
+        var fy = Math.floor(i / 3) - desdeF;
+        h += '<div class="ybRf" style="top:' + (fy * 232 + (ytb.res && ytb.res.length ? 0 : 40)) + 'px">' + tarjetaYt(l[i], ytb.zona === 'cont' && ytb.bz === 'res' && i === ytb.rsel, (i % 3) * 226, null, 210) + '</div>';
+      }
+    }
+    h += '</div>';
+    $('ybCont').innerHTML = h;
+  }
+  function listaBuscarYt() { return ytb.res && ytb.res.length ? ytb.res : (ytb.busqueda && ytb.busqueda.l) || []; }
+  function buscarEnTeleYt() {
+    var q = ytb.q.replace(/^\s+|\s+$/g, ''); if (!q || !claveYt()) return;
+    ytb.buscando = true; ytb.bError = ''; ytb.res = []; pintarYtb();
+    log('youtube · búsqueda en la tele');
+    pedirYt('search?part=snippet&type=video&maxResults=24&regionCode=ES&relevanceLanguage=es&q=' + encodeURIComponent(q), function (d) {
+      var ids = (d.items || []).map(function (x) { return x.id && x.id.videoId; }).filter(Boolean);
+      if (!ids.length) { ytb.buscando = false; ytb.bError = 'Sin resultados para «' + q + '».'; pintarYtb(); return; }
+      pedirYt('videos?part=snippet,contentDetails,statistics&hl=es&id=' + ids.join(','), function (v) {
+        var por = {}; (v.items || []).forEach(function (x) { por[x.id] = videoDeApi(x); });
+        ytb.res = ids.map(function (i) { return por[i]; }).filter(Boolean);
+        ytb.buscando = false; ytb.bz = 'res'; ytb.rsel = 0; pedirAvataresYt(); pintarYtb();
+      }, function (e) { ytb.buscando = false; ytb.bError = errorYtTexto(e); pintarYtb(); });
+    }, function (e) { ytb.buscando = false; ytb.bError = errorYtTexto(e); pintarYtb(); });
+  }
+  function teclaBuscarYt(k) {
+    if (ytb.bz === 'res') {
+      var l = listaBuscarYt(), n = l.length, s = ytb.rsel;
+      if (k === 'izquierda') { if (s % 3 === 0) ytb.bz = 'tec'; else ytb.rsel--; }
+      else if (k === 'derecha') { if (s % 3 < 2 && s < n - 1) ytb.rsel++; }
+      else if (k === 'arriba') { if (s >= 3) ytb.rsel -= 3; }
+      else if (k === 'abajo') { if (s + 3 < n) ytb.rsel += 3; else if (Math.floor(s / 3) < Math.floor((n - 1) / 3)) ytb.rsel = n - 1; }
+      else if (k === 'ok' && l[s]) { cerrarYtb(); verYoutube(l[s].id, l[s].titulo, l[s].canal, { volver: 'ytb', lista: l, pos: s }); return; }
+      else if (k === 'atras') ytb.bz = 'tec';
+      pintarYtb(); return;
+    }
+    var filas = YT_TECLAS.length + 1, t;
+    if (k === 'izquierda') { if (ytb.kx === 0) { ytb.zona = 'rail'; ytb.rail = 0; } else ytb.kx = ytb.ky === YT_TECLAS.length ? (ytb.kx >= 4 ? 2 : 0) : ytb.kx - 1; }
+    else if (k === 'derecha') { if (ytb.ky === YT_TECLAS.length) { if (ytb.kx < 4) ytb.kx = ytb.kx < 2 ? 2 : 4; else if (listaBuscarYt().length) ytb.bz = 'res'; } else if (ytb.kx < 6) ytb.kx++; else if (listaBuscarYt().length) { ytb.bz = 'res'; ytb.rsel = 0; } }
+    else if (k === 'arriba') { if (ytb.ky > 0) ytb.ky--; }
+    else if (k === 'abajo') { if (ytb.ky < filas - 1) ytb.ky++; }
+    else if (k === 'ok') {
+      t = teclaEnYt(ytb.kx, ytb.ky);
+      if (t === 'ESPACIO') ytb.q += ' '; else if (t === 'BORRAR') ytb.q = ytb.q.slice(0, -1); else if (t === 'BUSCAR') { buscarEnTeleYt(); return; } else ytb.q = (ytb.q + t).slice(0, 60);
+    }
+    else if (k === 'atras') { if (ytb.q) ytb.q = ytb.q.slice(0, -1); else { ytb.zona = 'rail'; ytb.rail = 0; } }
+    pintarYtb();
+  }
+
   function errorYtTexto(e) {
     if (/quota/i.test(e)) return 'Se ha acabado el cupo de YouTube de hoy. Se renueva cada día a las 9:00.';
     if (/REFERRER|forbidden/i.test(e)) return 'La clave no acepta peticiones desde la tele: revisa la restricción de «Sitios web» en Google Cloud.';
@@ -2450,54 +2627,43 @@
     if (e === 'red') return 'YouTube no contesta. ¿Hay Internet?';
     return 'YouTube no ha contestado (' + e + ').';
   }
-  function pintarHeroYt(v, fila) {
-    if (!v) return;
-    var sup = fila.id === 'hist' ? 'Seguir viendo' : fila.id === 'busq' ? 'Buscado en el móvil' : fila.titulo;
-    var meta = [];
-    if (v.vivo) meta.push('<span class="iVivo">EN DIRECTO</span>');
-    if (v.canal) meta.push('<b>' + esc(v.canal) + '</b>');
-    if (v.vistas) meta.push(cifraVistas(v.vistas));
-    if (v.fecha) meta.push(haceYt(v.fecha));
-    if (v.dur && !v.vivo) meta.push(hhmm(v.dur));
-    var acc = fila.seguir && v.t > 5
-      ? '<span class="iBtn pri"><i class="ico"></i>Seguir viendo</span><span class="iSeg"><b style="width:' + Math.max(3, Math.round(v.d ? 100 * v.t / v.d : 0)) + '%"></b></span><span class="iSegT">Vas por ' + hhmm(v.t) + '</span>'
-      : '<span class="iBtn pri"><i class="ico"></i>Ver</span>';
-    $('ybHero').innerHTML = '<div id="ybSup">▶ YouTube · ' + esc(sup) + '</div><div id="ybTitulo">' + esc(v.titulo) + '</div>' +
-      '<div id="ybMeta">' + meta.join('<i class="iPunto">·</i>') + '</div>' +
-      (v.desc ? '<div id="ybDesc">' + esc(v.desc) + '</div>' : '') + '<div id="ybAcc">' + acc + '</div>';
-    clearTimeout(ytb.tHero);
-    ytb.tHero = setTimeout(function () { ponerFondoYt(v.id); }, 250);   // al pasar deprisa no se descargan todas las imágenes
-  }
-  // Fondo grande: maxresdefault si existe (si no, YouTube devuelve una miniatura gris de 120 px) y si no, hqdefault.
-  function ponerFondoYt(id) {
-    var el = $('ybImg');
-    if (!id) { el.style.visibility = 'hidden'; el.setAttribute && el.setAttribute('data-u', ''); return; }
-    var u = 'https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg';
-    if (el.getAttribute && el.getAttribute('data-u') === u) return;
-    if (el.setAttribute) el.setAttribute('data-u', u);
-    el.style.visibility = 'hidden';
-    el.onload = function () {
-      if (el.naturalWidth && el.naturalWidth < 200 && /maxres/.test(el.src)) { el.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; return; }
-      el.style.visibility = 'visible';
-    };
-    el.onerror = function () { if (/maxres/.test(el.src)) el.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; else el.style.visibility = 'hidden'; };
-    el.src = u;
-  }
-
   function teclaYtb(k) {
-    if (tabs.foco) { if (teclaTabs(k) === 'bajar') pintarYtb(); return; }
+    // Barra lateral
+    if (ytb.zona === 'rail') {
+      if (k === 'arriba') { if (ytb.rail > 0) ytb.rail--; }
+      else if (k === 'abajo') { if (ytb.rail < YT_SECS.length - 1) ytb.rail++; }
+      else if (k === 'derecha' || k === 'ok') { if (YT_SECS[ytb.rail].id === 'salir') { salirYtb(); return; } ytb.zona = 'cont'; ytb.bz = 'tec'; }
+      else if (k === 'atras') { salirYtb(); return; }
+      if (YT_SECS[ytb.rail].id !== 'salir') irSeccionYt(YT_SECS[ytb.rail].id);
+      pintarYtb(); return;
+    }
+    if (ytb.sec === 'buscar') { teclaBuscarYt(k); return; }
     var F = ytb.filas;
-    if (k === 'atras') { if (ytb.f > 0) { ytb.f = 0; pintarYtb(); } else { cerrarYtb(); abrirInicio(); } return; }
-    if (!F.length) { if (k === 'arriba') { tabs.foco = true; pintarTabs(); pintarYtb(); } return; }
+    if (k === 'atras') { if (ytb.f > 0) { ytb.f = 0; } else { ytb.zona = 'rail'; ytb.rail = indiceSecYt(); } pintarYtb(); return; }
+    if ((ytb.sec === 'subs' || ytb.sec === 'tu') && !sesionYt() && !(ytb.sec === 'tu' && F.length)) {
+      if (k === 'ok' && (!ytc.login || ytc.login.estado === 'error')) empezarLoginYt();
+      else if (k === 'izquierda') { ytb.zona = 'rail'; ytb.rail = indiceSecYt(); pintarYtb(); }
+      return;
+    }
+    if (!F.length) { if (k === 'izquierda') { ytb.zona = 'rail'; ytb.rail = indiceSecYt(); pintarYtb(); } return; }
     var n = F[ytb.f].items.length, s = ytb.sel[ytb.f] || 0;
-    if (k === 'arriba') { if (ytb.f === 0) { tabs.foco = true; pintarTabs(); } else ytb.f--; }
-    else if (k === 'abajo') { if (ytb.f < F.length - 1) ytb.f++; }
-    else if (k === 'izquierda') { if (s > 0) ytb.sel[ytb.f] = s - 1; }
+    if (k === 'arriba') { if (ytb.f > 0) { ytb.f--; if (F[ytb.f].rejilla) ytb.sel[ytb.f] = Math.min(s, F[ytb.f].items.length - 1); } }
+    else if (k === 'abajo') { if (ytb.f < F.length - 1) { ytb.f++; if (F[ytb.f].rejilla) ytb.sel[ytb.f] = Math.min(s, F[ytb.f].items.length - 1); } }
+    else if (k === 'izquierda') { if (s > 0) ytb.sel[ytb.f] = s - 1; else { ytb.zona = 'rail'; ytb.rail = indiceSecYt(); } }
     else if (k === 'derecha') { if (s < n - 1) ytb.sel[ytb.f] = s + 1; }
-    else if (k === 'ok' && F[ytb.f].items[s] && F[ytb.f].items[s].login) { if (!ytc.login || ytc.login.estado === 'error') empezarLoginYt(); return; }
-    else if (k === 'ok') { var v = F[ytb.f].items[s]; if (v) { cerrarYtb(); verYoutube(v.id, v.titulo, v.canal, { volver: 'ytb', desde: F[ytb.f].seguir ? v.t : 0, d: v.dur || v.d }); } return; }
+    else if (k === 'ok') {
+      var fila = F[ytb.f], v = fila.items[s];
+      if (v) {
+        // Para «A continuación»: en la rejilla de Suscripciones sigue por toda la lista, no solo la fila de 4.
+        var lista = fila.items, pos = s;
+        if (fila.rejilla) { lista = []; F.forEach(function (x) { if (x.rejilla) lista = lista.concat(x.items); }); pos = ytb.f * 4 + s; }
+        cerrarYtb(); verYoutube(v.id, v.titulo, v.canal, { volver: 'ytb', desde: fila.seguir ? v.t : 0, d: v.dur || v.d, lista: lista, pos: pos });
+      }
+      return;
+    }
     pintarYtb();
   }
+  function indiceSecYt() { for (var i = 0; i < YT_SECS.length; i++) if (YT_SECS[i].id === ytb.sec) return i; return 1; }
 
   // ---- historial («Seguir viendo»): se guarda al salir del vídeo
   function apuntarHistYt(id, titulo, canal, t, d) {
@@ -2516,7 +2682,8 @@
       return { id: v.id, titulo: String(v.titulo || ''), canal: String(v.canal || ''), dur: +v.dur || 0, vivo: !!v.vivo, fecha: String(v.fecha || ''), vistas: 0, desc: '' };
     });
     ytb.busqueda = { q: String(m.q || '').slice(0, 60), l: l };
-    if (pantalla === 'ytb') { construirFilasYt(); ytb.f = 0; ytb.sel[0] = 0; tabs.foco = false; pintarTabs(); pintarYtb(); }
+    ytb.res = []; ytb.bError = ''; ytb.rsel = 0;
+    if (pantalla === 'ytb') { if (ytb.sec === 'inicio') { construirFilasYt(); ytb.f = 0; ytb.sel[0] = 0; } pintarYtb(); }
   }
   // ================================================================ YouTube: tu cuenta (suscripciones, «Me gusta», listas)
   // Inicio de sesión como en las apps de tele (OAuth «dispositivo»): la tele enseña un código, se escribe en google.com/device
@@ -2676,36 +2843,28 @@
       if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas }; almacen.guardar('ytCuentaFilas', ytc.datos); }
       log('youtube · cuenta: filas=' + filas.length + (ytc.error ? ' · error ' + ytc.error : ''));
       if (pantalla === 'ytb') {
-        construirFilasYt();
-        // Recién iniciada la sesión: a la primera fila de tu cuenta.
-        if (ytc.recien && filas.length) for (var q = 0; q < ytb.filas.length; q++) if (ytb.filas[q].id === filas[0].id) { ytb.f = q; break; }
-        pintarYtb();
+        // Recién iniciada la sesión: a Suscripciones.
+        if (ytc.recien && filas.length && ytb.sec !== 'subs') { ytb.sec = 'subs'; ytb.f = 0; ytb.sel = []; }
+        construirFilasYt(); pintarYtb();
       }
       ytc.recien = false;
     })();
   }
 
-  // ---- en la pantalla: fila «Tu cuenta» (si hay cliente y no hay sesión) y la tarjeta de inicio de sesión
-  function filaCuentaYt() {
-    if (!clienteYt() || sesionYt()) return null;
-    return { id: 'cuenta', titulo: 'Tu cuenta de YouTube', items: [{ id: '', login: true, titulo: 'Iniciar sesión con tu cuenta', canal: 'Suscripciones, «Me gusta» y listas' }] };
-  }
-  function tarjetaLoginYt(x) {
-    return '<div class="ybCard sel" style="left:' + x + 'px"><div class="ybMini ybLogin"><div>▶</div></div>' +
-           '<div class="ybT">Iniciar sesión</div><div class="ybC">Tu cuenta de Google</div></div>';
-  }
-  function heroLoginYt() {
+  // ---- en la pantalla: panel de inicio de sesión (en Suscripciones y Tú, sin sesión)
+  function panelLoginYt() {
     var L = ytc.login;
+    if (!clienteYt()) return '<div class="ybPanel"><div class="ybPT">Conecta tu cuenta</div><div class="ybPD">Primero pega el ID de cliente y el secreto en el mando del móvil (pestaña YouTube → «Tu cuenta de YouTube en la tele»).</div></div>';
     if (L && L.estado === 'codigo') {
       var qr = ''; try { var q = qrcode(0, 'M'); q.addData(L.url); q.make(); qr = q.createSvgTag(5, 2); } catch (e) {}
-      return '<div id="ybSup">▶ YouTube · Iniciar sesión</div><div id="ybTitulo">Entra en ' + esc(L.url.replace(/^https?:\/\/(www\.)?/, '')) + '</div>' +
-             '<div id="ybDesc">Desde el móvil o el ordenador (o escanea el código QR), escribe este código y acepta. Te lo he mandado también al mando del móvil.</div>' +
-             '<div id="ybCodigo">' + esc(L.codigo) + '</div><div id="ybQR">' + qr + '</div>';
+      return '<div class="ybPanel"><div class="ybPT">Entra en ' + esc(L.url.replace(/^https?:\/\/(www\.)?/, '')) + '</div>' +
+             '<div class="ybPD">Desde el móvil o el ordenador (o escanea el QR), escribe este código y acepta. Te lo he mandado también al mando del móvil.</div>' +
+             '<div id="ybCodigo">' + esc(L.codigo) + '</div><div id="ybQR">' + qr + '</div></div>';
     }
     var t = L && L.estado === 'error' ? textoLoginYt(L.error) : L && L.estado === 'pidiendo' ? 'Pidiendo el código a Google…' :
-            'Pulsa OK para conectar tu cuenta: verás las novedades de tus suscripciones, tus «Me gusta» y tus listas. (Google no deja ver tu Inicio ni tu historial fuera de su app).';
-    return '<div id="ybSup">▶ YouTube · Tu cuenta</div><div id="ybTitulo">Inicia sesión con tu cuenta</div><div id="ybDesc">' + esc(t) + '</div>' +
-           '<div id="ybAcc"><span class="iBtn pri">Iniciar sesión</span></div>';
+            'Verás las novedades de tus suscripciones, tus «Me gusta» y tus listas. (Google no deja ver tu Inicio ni tu historial fuera de su app).';
+    return '<div class="ybPanel"><div class="ybPT">Inicia sesión con tu cuenta</div><div class="ybPD">' + esc(t) + '</div>' +
+           '<div class="ybBtn sel">Iniciar sesión</div></div>';
   }
   // El móvil también recibe el código, con un botón para abrir google.com/device.
   function avisarMovilCodigoYt() {
@@ -3637,7 +3796,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0331';
+  var VERSION = '20261204-0404';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
