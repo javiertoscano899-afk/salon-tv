@@ -129,6 +129,22 @@
         }, function () { sig(); });
       }, function (e) { ytc.error = e; sig(); });
     });
+    // Tus canales: la lista entera (de 50 en 50, hasta 200), con su foto. 1 unidad por página.
+    var canales = [];
+    pasos.push(function (sig) {
+      var pagina = '', vueltas = 0;
+      (function otra() {
+        pedirYtCuenta('subscriptions?part=snippet&mine=true&maxResults=50&order=relevance' + (pagina ? '&pageToken=' + pagina : ''), function (d) {
+          (d.items || []).forEach(function (x) {
+            var sn = x.snippet || {}, id = sn.resourceId && sn.resourceId.channelId, th = sn.thumbnails || {};
+            var foto = (th.medium || th['default'] || {}).url || '';
+            if (id) { canales.push({ canalId: id, nombre: sn.title || '', foto: foto }); if (foto) ytAvatar[id] = foto; }
+          });
+          pagina = d.nextPageToken || '';
+          if (pagina && ++vueltas < 4) otra(); else { almacen.guardar('ytAvatar', ytAvatar); sig(); }
+        }, function () { sig(); });
+      })();
+    });
     pasos.push(function (sig) {
       pedirYtCuenta('videos?part=snippet,contentDetails,statistics&hl=es&myRating=like&maxResults=25', function (d) {
         var l = (d.items || []).map(videoDeApi); if (l.length) filas.push({ id: 'likes', titulo: 'Tus «Me gusta»', items: l }); sig();
@@ -153,7 +169,7 @@
     (function sig() {
       if (i < pasos.length) { pasos[i++](sig); return; }
       ytc.cargando = false;
-      if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas }; almacen.guardar('ytCuentaFilas', ytc.datos); }
+      if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas, canales: canales }; almacen.guardar('ytCuentaFilas', ytc.datos); }
       log('youtube · cuenta: filas=' + filas.length + (ytc.error ? ' · error ' + ytc.error : ''));
       if (pantalla === 'ytb') {
         // Recién iniciada la sesión: a Suscripciones.

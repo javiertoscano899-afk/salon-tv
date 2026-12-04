@@ -2420,8 +2420,14 @@
       if (ytHist.length) f.push({ id: 'hist', titulo: 'Seguir viendo', items: ytHist.slice(0, 20), seguir: true });
       if (sesionYt() && ytc.datos.filas[0] && ytc.datos.filas[0].id === 'subs') f.push({ id: 'subsIni', titulo: 'Novedades de tus suscripciones', items: ytc.datos.filas[0].items });
       for (i = 0; i < YT_CATS.length; i++) { var l = ytb.datos.c[YT_CATS[i].id]; if (l && l.length) f.push({ id: 'c' + YT_CATS[i].id, titulo: YT_CATS[i].titulo, items: l }); }
+    } else if (ytb.sec === 'subs' && ytb.canal) {
+      // Página de un canal: sus vídeos, del más nuevo al más viejo, de 4 en 4.
+      var vc = ytb.canal.videos || [];
+      for (i = 0; i < vc.length; i += 4) f.push({ id: 'v' + i, titulo: i ? '' : 'Vídeos', items: vc.slice(i, i + 4), rejilla: true });
     } else if (ytb.sec === 'subs' && sesionYt()) {
-      // Como la página de Suscripciones: cuadrícula por fecha, de 4 en 4.
+      // Como la página de Suscripciones: arriba tus canales (foto redonda) y debajo lo más reciente, de 4 en 4.
+      var cs = ytc.datos.canales || [];
+      if (cs.length) f.push({ id: 'canales', titulo: 'Tus canales · ' + cs.length, items: cs, canales: true });
       var sub = ytc.datos.filas[0] && ytc.datos.filas[0].id === 'subs' ? ytc.datos.filas[0].items : [];
       for (i = 0; i < sub.length; i += 4) f.push({ id: 'g' + i, titulo: i ? '' : 'Lo más reciente', items: sub.slice(i, i + 4), rejilla: true });
     } else if (ytb.sec === 'tu') {
@@ -2433,9 +2439,67 @@
     for (var k = 0; k < f.length; k++) ytb.sel[k] = Math.max(0, Math.min(ytb.sel[k] || 0, f[k].items.length - 1));
     pedirAvataresYt();
   }
+  // ---- canales
+  function canalRedondoYt(c, sel, x) {
+    var foto = c.foto || ytAvatar[c.canalId];
+    return '<div class="ybCanal' + (sel ? ' sel' : '') + '" style="left:' + x + 'px">' +
+      (foto ? '<img src="' + esc(foto) + '" onerror="this.style.visibility=\'hidden\'">' : '<div class="letra">' + esc(String(c.nombre || '?').charAt(0).toUpperCase()) + '</div>') +
+      '<div class="ybCanalN">' + esc(c.nombre) + '</div></div>';
+  }
+  function cifraSubs(n) {
+    n = +n || 0;
+    var t = n >= 1e6 ? (Math.round(n / 1e5) / 10) + ' M' : n >= 1e3 ? (n >= 1e4 ? Math.round(n / 1e3) : Math.round(n / 100) / 10) + ' K' : String(n);
+    return t.replace('.', ',') + ' de suscriptores';
+  }
+  function cabeceraCanalYt(c) {
+    var foto = c.foto || ytAvatar[c.canalId];
+    return (c.banner ? '<div id="ybBanner"><img src="' + esc(c.banner) + '" onerror="this.parentNode.style.display=\'none\'"></div>' : '') +
+      '<div id="ybCanalCab"' + (c.banner ? '' : ' style="top:4px"') + '>' +
+      (foto ? '<img class="ybCanalFoto" src="' + esc(foto) + '">' : '<div class="ybCanalFoto letra">' + esc(String(c.nombre || '?').charAt(0).toUpperCase()) + '</div>') +
+      '<div class="ybCanalT">' + esc(c.nombre) + '</div>' +
+      '<div class="ybCanalD">' + [c.handle || '', c.subs ? cifraSubs(c.subs) : '', c.nvid ? c.nvid + ' vídeos' : ''].filter(Boolean).map(esc).join(' · ') + '</div></div>';
+  }
+  // Abre la página de un canal: datos (portada, suscriptores) + sus últimos 48 vídeos. ~3 unidades; se guarda 2 h.
+  function abrirCanalYt(c) {
+    ytb.volverCanal = { f: ytb.f, sel: ytb.sel.slice() };
+    var guardado = ytb.cacheCanal && ytb.cacheCanal[c.canalId];
+    ytb.canal = guardado && ahora() - guardado.t < YT_CADUCA ? guardado : { canalId: c.canalId, nombre: c.nombre, foto: c.foto, cargando: true, videos: [] };
+    ytb.f = 0; ytb.sel = [];
+    construirFilasYt(); pintarYtb();
+    if (!ytb.canal.cargando) return;
+    var C = ytb.canal;
+    function listo() {
+      C.cargando = false; C.t = ahora();
+      ytb.cacheCanal = ytb.cacheCanal || {}; ytb.cacheCanal[C.canalId] = C;
+      if (ytb.canal === C && pantalla === 'ytb') { construirFilasYt(); pintarYtb(); }
+    }
+    pedirYt('channels?part=snippet,statistics,contentDetails,brandingSettings&hl=es&id=' + C.canalId, function (d) {
+      var x = (d.items || [])[0]; if (!x) { listo(); return; }
+      var sn = x.snippet || {}, st = x.statistics || {}, b = x.brandingSettings && x.brandingSettings.image && x.brandingSettings.image.bannerExternalUrl;
+      C.handle = sn.customUrl || ''; C.subs = st.hiddenSubscriberCount ? 0 : st.subscriberCount; C.nvid = st.videoCount;
+      if (b) C.banner = b + '=w1140-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj';
+      var up = x.contentDetails && x.contentDetails.relatedPlaylists && x.contentDetails.relatedPlaylists.uploads;
+      if (ytb.canal === C && pantalla === 'ytb') pintarYtb();
+      if (!up) { listo(); return; }
+      pedirYt('playlistItems?part=contentDetails&maxResults=48&playlistId=' + up, function (p) {
+        var ids = (p.items || []).map(function (i) { return i.contentDetails && i.contentDetails.videoId; }).filter(Boolean);
+        if (!ids.length) { listo(); return; }
+        pedirYt('videos?part=snippet,contentDetails,statistics&hl=es&id=' + ids.join(','), function (v) {
+          var por = {}; (v.items || []).forEach(function (i) { por[i.id] = videoDeApi(i); });
+          C.videos = ids.map(function (i) { return por[i]; }).filter(Boolean); listo();
+        }, function () { listo(); });
+      }, function () { listo(); });
+    }, function () { listo(); });
+  }
+  function cerrarCanalYt() {
+    ytb.canal = null; construirFilasYt();
+    if (ytb.volverCanal) { ytb.f = Math.min(ytb.volverCanal.f, ytb.filas.length - 1); ytb.sel = ytb.volverCanal.sel; }
+    pintarYtb();
+  }
+
   function irSeccionYt(id) {
     if (ytb.sec === id) return;
-    ytb.sec = id; ytb.f = 0; ytb.sel = [];
+    ytb.sec = id; ytb.f = 0; ytb.sel = []; ytb.canal = null;
     construirFilasYt(); pintarYtb();
   }
 
@@ -2513,6 +2577,7 @@
   function pintarYtb() {
     pintarRailYt();
     var nombre = { buscar: 'Buscar', inicio: 'Inicio', subs: 'Suscripciones', tu: 'Tú' }[ytb.sec];
+    if (ytb.canal) nombre = 'Suscripciones › ' + ytb.canal.nombre;
     $('ybCab').innerHTML = esc(nombre) + '<span id="ybReloj">' + horaDe(ahora()) + '</span>';
     if (ytb.sec === 'buscar') { pintarBuscarYt(); return; }
     var F = ytb.filas, h = '';
@@ -2523,23 +2588,30 @@
     if ((ytb.sec === 'subs' || ytb.sec === 'tu') && !sesionYt() && !(ytb.sec === 'tu' && F.length)) {
       $('ybCont').innerHTML = panelLoginYt(); return;
     }
-    if (!F.length) {
+    if (!F.length && !ytb.canal) {
       var cargando = ytb.sec === 'inicio' ? ytb.cargando : ytc.cargando;
       $('ybCont').innerHTML = '<div class="ybPanel"><div class="ybPT">' + (cargando ? 'Cargando vídeos…' : 'No hay vídeos') + '</div>' +
         (ytb.error && ytb.sec === 'inicio' ? '<div class="ybPD">' + esc(errorYtTexto(ytb.error)) + '</div>' : '') + '</div>';
       return;
     }
-    ytb.f = Math.min(ytb.f, F.length - 1);
+    ytb.f = Math.max(0, Math.min(ytb.f, F.length - 1));
     var ANCHO = 262, PASO = 282, ALTO_FILA = 312, y = 0;
+    if (ytb.canal && ytb.f === 0) { h += cabeceraCanalYt(ytb.canal); y = ytb.canal.banner ? 236 : 112; }
     // La fila elegida, arriba; la de antes asoma por encima si es de la rejilla de Suscripciones.
     for (var r = ytb.f; r < Math.min(F.length, ytb.f + 3); r++) {
-      var fila = F[r], s = ytb.sel[r] || 0, n = fila.items.length, desde = fila.rejilla ? 0 : Math.max(0, Math.min(s - 1, n - 4));
-      var foco = r === ytb.f && ytb.zona === 'cont';
+      var fila = F[r], s = ytb.sel[r] || 0, n = fila.items.length, foco = r === ytb.f && ytb.zona === 'cont', i;
       h += '<div class="ybFila' + (foco ? ' foco' : '') + '" style="top:' + y + 'px">' + (fila.titulo ? '<div class="ybFT">' + esc(fila.titulo) + '</div>' : '');
-      for (var i = desde; i < Math.min(n, desde + 5); i++) h += tarjetaYt(fila.items[i], foco && i === s, (i - desde) * PASO, fila, ANCHO);
+      if (fila.canales) {
+        var dc = Math.max(0, Math.min(s - 3, n - 8));
+        for (i = dc; i < Math.min(n, dc + 9); i++) h += canalRedondoYt(fila.items[i], foco && i === s, (i - dc) * 142);
+        h += '</div>'; y += 200; continue;
+      }
+      var desde = fila.rejilla ? 0 : Math.max(0, Math.min(s - 1, n - 4));
+      for (i = desde; i < Math.min(n, desde + 5); i++) h += tarjetaYt(fila.items[i], foco && i === s, (i - desde) * PASO, fila, ANCHO);
       h += '</div>';
       y += fila.titulo || fila.rejilla && r === ytb.f ? ALTO_FILA : ALTO_FILA - 34;
     }
+    if (ytb.canal && ytb.canal.cargando && !F.length) h += '<div class="ybPanel" style="top:250px"><div class="ybPD">Cargando los vídeos del canal…</div></div>';
     $('ybCont').innerHTML = h;
   }
 
@@ -2639,6 +2711,7 @@
     }
     if (ytb.sec === 'buscar') { teclaBuscarYt(k); return; }
     var F = ytb.filas;
+    if (k === 'atras' && ytb.canal && ytb.f === 0) { cerrarCanalYt(); return; }
     if (k === 'atras') { if (ytb.f > 0) { ytb.f = 0; } else { ytb.zona = 'rail'; ytb.rail = indiceSecYt(); } pintarYtb(); return; }
     if ((ytb.sec === 'subs' || ytb.sec === 'tu') && !sesionYt() && !(ytb.sec === 'tu' && F.length)) {
       if (k === 'ok' && (!ytc.login || ytc.login.estado === 'error')) empezarLoginYt();
@@ -2653,10 +2726,11 @@
     else if (k === 'derecha') { if (s < n - 1) ytb.sel[ytb.f] = s + 1; }
     else if (k === 'ok') {
       var fila = F[ytb.f], v = fila.items[s];
+      if (fila.canales) { if (v) abrirCanalYt(v); return; }
       if (v) {
         // Para «A continuación»: en la rejilla de Suscripciones sigue por toda la lista, no solo la fila de 4.
         var lista = fila.items, pos = s;
-        if (fila.rejilla) { lista = []; F.forEach(function (x) { if (x.rejilla) lista = lista.concat(x.items); }); pos = ytb.f * 4 + s; }
+        if (fila.rejilla) { lista = []; var antes = 0; F.forEach(function (x, ix) { if (x.rejilla) { if (ix < ytb.f) antes += x.items.length; lista = lista.concat(x.items); } }); pos = antes + s; }
         cerrarYtb(); verYoutube(v.id, v.titulo, v.canal, { volver: 'ytb', desde: fila.seguir ? v.t : 0, d: v.dur || v.d, lista: lista, pos: pos });
       }
       return;
@@ -2816,6 +2890,22 @@
         }, function () { sig(); });
       }, function (e) { ytc.error = e; sig(); });
     });
+    // Tus canales: la lista entera (de 50 en 50, hasta 200), con su foto. 1 unidad por página.
+    var canales = [];
+    pasos.push(function (sig) {
+      var pagina = '', vueltas = 0;
+      (function otra() {
+        pedirYtCuenta('subscriptions?part=snippet&mine=true&maxResults=50&order=relevance' + (pagina ? '&pageToken=' + pagina : ''), function (d) {
+          (d.items || []).forEach(function (x) {
+            var sn = x.snippet || {}, id = sn.resourceId && sn.resourceId.channelId, th = sn.thumbnails || {};
+            var foto = (th.medium || th['default'] || {}).url || '';
+            if (id) { canales.push({ canalId: id, nombre: sn.title || '', foto: foto }); if (foto) ytAvatar[id] = foto; }
+          });
+          pagina = d.nextPageToken || '';
+          if (pagina && ++vueltas < 4) otra(); else { almacen.guardar('ytAvatar', ytAvatar); sig(); }
+        }, function () { sig(); });
+      })();
+    });
     pasos.push(function (sig) {
       pedirYtCuenta('videos?part=snippet,contentDetails,statistics&hl=es&myRating=like&maxResults=25', function (d) {
         var l = (d.items || []).map(videoDeApi); if (l.length) filas.push({ id: 'likes', titulo: 'Tus «Me gusta»', items: l }); sig();
@@ -2840,7 +2930,7 @@
     (function sig() {
       if (i < pasos.length) { pasos[i++](sig); return; }
       ytc.cargando = false;
-      if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas }; almacen.guardar('ytCuentaFilas', ytc.datos); }
+      if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas, canales: canales }; almacen.guardar('ytCuentaFilas', ytc.datos); }
       log('youtube · cuenta: filas=' + filas.length + (ytc.error ? ' · error ' + ytc.error : ''));
       if (pantalla === 'ytb') {
         // Recién iniciada la sesión: a Suscripciones.
@@ -3796,7 +3886,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0404';
+  var VERSION = '20261204-0414';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
