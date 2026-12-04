@@ -4,7 +4,7 @@
   var COMPATIBLES = { mkv: 1, mp4: 1, m4v: 1, mov: 1, ts: 1, webm: 1 };
   var progreso = almacen.leer('progreso', {});    // clave -> {t, d, ts, nombre, tipo, id, ext, serie, img, sid}
   var COLS = 9, FILAS_G = 2;
-  var bib = { modo: '', zona: 'grid', cats: [], ci: 0, cIni: 0, items: [], sel: 0, fIni: 0, pedido: 0, estado: '' };
+  var bib = { compacto: false, modo: '', zona: 'grid', cats: [], ci: 0, cIni: 0, items: [], sel: 0, fIni: 0, pedido: 0, estado: '' };
   var tCat = null, tHero = null;
 
   function rutaVod(tipo, id, ext) {
@@ -156,10 +156,17 @@
     mostrar($('bibVacio'), !!bib.estado && !n);
     $('bibVacio').innerHTML = esc(bib.estado);
     var fila = Math.floor(bib.sel / COLS);
+    // Al bajar de la segunda fila, la cabecera grande se recoge y caben 3 filas enteras (y asoma la 4.ª).
+    // Se vuelve a abrir al regresar a la primera fila o a las categorías.
+    if (bib.zona !== 'grid' || fila === 0) bib.compacto = false;
+    else if (fila >= 2) bib.compacto = true;
+    var vis = bib.compacto ? 3 : FILAS_G, pinta = bib.compacto ? 4 : FILAS_G;
     if (fila < bib.fIni) bib.fIni = fila;
-    if (fila >= bib.fIni + FILAS_G) bib.fIni = fila - FILAS_G + 1;
+    if (fila >= bib.fIni + vis) bib.fIni = fila - vis + 1;
+    if (!bib.compacto) bib.fIni = Math.max(0, Math.min(bib.fIni, fila));
+    var b = $('bib'); b.className = (b.className.indexOf('oculto') >= 0 ? 'oculto' : '') + (bib.compacto ? ' compacto' : '');
     var h = '';
-    for (var i = bib.fIni * COLS; i < Math.min(n, (bib.fIni + FILAS_G) * COLS); i++) {
+    for (var i = bib.fIni * COLS; i < Math.min(n, (bib.fIni + pinta) * COLS); i++) {
       var it = bib.items[i], r = Math.floor(i / COLS) - bib.fIni, c = i % COLS, p = progreso[it.k], ok = compatible(it);
       h += '<div class="card' + (i === bib.sel ? ' sel' : '') + (ok ? '' : ' nocomp') + '" style="left:' + (c * 130) + 'px;top:' + (r * 160) + 'px">' +
            '<div class="nm">' + esc(it.serie ? it.serie : it.nombre) + '</div>' + imgHtml(it.img) +

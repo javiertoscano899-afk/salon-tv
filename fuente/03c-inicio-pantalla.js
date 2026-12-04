@@ -3,7 +3,7 @@
   // Filas: Seguir viendo · Tus canales (favoritos con lo que echan ahora) · Próximos avisos ·
   //        Películas recién añadidas · Series con capítulos nuevos · Películas mejor valoradas.
   // Al abrir la app no se pone ningún canal: se pone cuando tú lo eliges.
-  var ini = { filas: [], f: 0, sel: [], fIni: 0, indicePedido: false };
+  var ini = { filas: [], f: 0, sel: [], fIni: 0, indicePedido: false, movido: false };
   var POR_FILA = 15;
 
   function filaSeguir() {
@@ -11,7 +11,7 @@
     for (var k in progreso) {
       var p = progreso[k];
       l.push({ clase: 'poster', tipo: p.tipo, nombre: p.nombre, id: p.id, ext: p.ext, k: k, ts: p.ts, img: p.img || '', serie: p.serie, sid: p.sid,
-               pct: p.d ? 100 * p.t / p.d : 0, t: p.t, seguir: true });
+               pct: p.d ? 100 * p.t / p.d : 0, t: p.t, d: p.d, seguir: true });
     }
     l.sort(function (a, b) { return b.ts - a.ts; });
     // De cada serie, solo el último capítulo que estabas viendo.
@@ -66,7 +66,7 @@
     var antes = {}; for (var i = 0; i < ini.filas.length; i++) antes[ini.filas[i].id] = ini.sel[i] || 0;
     var idAct = ini.filas[ini.f] && ini.filas[ini.f].id;
     ini.filas = f; ini.sel = f.map(function (x) { return Math.min(antes[x.id] || 0, Math.max(0, x.items.length - 1)); });
-    ini.f = 0; for (var j = 0; j < f.length; j++) if (f[j].id === idAct) ini.f = j;
+    ini.f = 0; if (ini.movido) for (var j = 0; j < f.length; j++) if (f[j].id === idAct) ini.f = j;   // sin haberte movido: siempre la primera fila
   }
 
   function abrirInicio() {
@@ -188,13 +188,13 @@
         var queda = Math.round((v[0].fin - ahora()) / 60000);
         if (queda > 0) meta.push('<span class="ac">Quedan ' + (queda >= 60 ? Math.floor(queda / 60) + ' h ' + (queda % 60) + ' min' : queda + ' min') + '</span>');
         desc = v[0].desc || '';
-        acc = '<span class="iBtn pri">▶ Ver ahora</span>' + (v[1] ? '<span class="iBtn sec">Después · ' + horaDe(v[1].ini) + ' · ' + esc(v[1].titulo) + '</span>' : '');
-      } else { t = esc(it.nombre); sup = it.n + ' · Canal'; meta.push('Sin programación'); acc = '<span class="iBtn pri">▶ Ver ahora</span>'; }
+        acc = '<span class="iBtn pri"><i class="ico"></i>Ver ahora</span>' + (v[1] ? '<span class="iBtn sec">Después · ' + horaDe(v[1].ini) + ' · ' + esc(v[1].titulo) + '</span>' : '');
+      } else { t = esc(it.nombre); sup = it.n + ' · Canal'; meta.push('Sin programación'); acc = '<span class="iBtn pri"><i class="ico"></i>Ver ahora</span>'; }
     } else if (it.tipo === 'aviso') {
       var ya = it.ini <= ahora();
       sup = '🔔 Aviso · ' + esc(it.canal); t = esc(it.titulo); tono = 'canal';
       meta.push(ya ? '<span class="ac">En emisión ahora</span>' : 'Empieza a las ' + horaDe(it.ini));
-      acc = ya ? '<span class="iBtn pri">▶ Ver ahora</span>' : '<span class="iBtn sec">OK · Quitar el aviso</span>';
+      acc = ya ? '<span class="iBtn pri"><i class="ico"></i>Ver ahora</span>' : '<span class="iBtn sec">OK · Quitar el aviso</span>';
     } else {
       var inf = infoMemo[claveInfo(it)], ep = it.tipo === 'ep';
       sup = (ETIQUETA_FILA[fila.id] || '') + ' · ' + (it.tipo === 'peli' ? 'Película' : 'Serie');
@@ -208,8 +208,9 @@
       desc = inf ? inf.plot || inf.description || '' : '';
       if (!desc && ep) desc = it.nombre;
       fondo = inf && inf.fondo; poster = it.img;
-      if (it.seguir) acc = '<span class="iBtn pri">▶ Seguir · ' + hhmm(it.t) + '</span><span class="iSeg"><b style="width:' + Math.max(3, Math.round(it.pct || 0)) + '%"></b></span>';
-      else acc = it.tipo === 'serie' ? '<span class="iBtn pri">Ver capítulos</span>' : '<span class="iBtn pri">▶ Reproducir</span>';
+      if (it.seguir) acc = '<span class="iBtn pri"><i class="ico"></i>Seguir viendo</span><span class="iSeg"><b style="width:' + Math.max(3, Math.round(it.pct || 0)) + '%"></b></span>' +
+              '<span class="iSegT">' + (it.d ? 'Quedan ' + duracionTexto({ duration_secs: Math.max(60, it.d - it.t) }) : 'Vas por ' + hhmm(it.t)) + '</span>';
+      else acc = it.tipo === 'serie' ? '<span class="iBtn pri">Ver capítulos</span>' : '<span class="iBtn pri"><i class="ico"></i>Reproducir</span>';
       pedirInfoInicio(it);
     }
     $('iHero').innerHTML = '<div id="iSup">' + sup + '</div><div id="iTitulo">' + t + '</div>' +
@@ -233,8 +234,8 @@
     if (/^d\d$/.test(k)) { cerrarInicio(); ocultarTabs(); digito(k.charAt(1)); return; }
     if (!F.length) { if (k === 'arriba' || k === 'atras') { tabs.foco = true; pintarTabs(); pintarInicio(); } return; }
     var fila = F[ini.f], n = fila.items.length;
-    if (k === 'arriba') { if (ini.f === 0) { tabs.foco = true; pintarTabs(); } else ini.f--; }
-    else if (k === 'abajo') { if (ini.f < F.length - 1) ini.f++; }
+    if (k === 'arriba') { if (ini.f === 0) { tabs.foco = true; pintarTabs(); } else { ini.f--; ini.movido = true; } }
+    else if (k === 'abajo') { if (ini.f < F.length - 1) { ini.f++; ini.movido = true; } }
     else if (k === 'izquierda') { if (ini.sel[ini.f] > 0) ini.sel[ini.f]--; }
     else if (k === 'derecha') { if (ini.sel[ini.f] < n - 1) ini.sel[ini.f]++; }
     else if (k === 'atras') { tabs.foco = true; pintarTabs(); }

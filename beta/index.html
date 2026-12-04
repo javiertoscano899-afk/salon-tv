@@ -110,6 +110,13 @@
   .card.nocomp img { opacity: 0.35; }
   #grid.foco .card.sel { border-color: #f5b942; -webkit-transform: scale(1.1); transform: scale(1.1); z-index: 2; }
   #bibVacio { position: absolute; left: 60px; top: 420px; font-size: 22px; color: #8f98a8; }
+  /* Cuadrícula ampliada: la cabecera se recoge en una línea y la cuadrícula sube */
+  #bib.compacto #heroImg, #bib.compacto #heroVelo, #bib.compacto #heroVelo2, #bib.compacto #heroPlot, #bib.compacto #chips { display: none; }
+  #bib.compacto #heroTxt { top: 86px; width: 1000px; white-space: nowrap; }
+  #bib.compacto #heroTitulo { display: inline-block; font-size: 28px; line-height: 36px; max-height: 36px; max-width: 560px; white-space: nowrap; text-overflow: ellipsis; vertical-align: middle; }
+  #bib.compacto #heroMeta { display: inline-block; font-size: 17px; margin: 0 0 0 18px; max-width: 420px; vertical-align: middle; }
+  #bib.compacto #bibCuenta { top: 94px; }
+  #bib.compacto #grid { top: 146px; }
 
   /* ---------- Ficha de serie ---------- */
   #serie { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; overflow: hidden; }
@@ -276,11 +283,13 @@
   #iMeta .ac { color: #f5b942; font-weight: bold; }
   .iPunto { font-style: normal; color: #5f6878; margin: 0 10px; }
   #iDesc { font-size: 18px; line-height: 27px; color: #aeb7c4; margin-top: 12px; width: 640px; max-height: 54px; overflow: hidden; }
-  #iAcc { margin-top: 20px; white-space: nowrap; height: 44px; }
-  .iBtn { display: inline-block; font-size: 17px; font-weight: bold; line-height: 44px; height: 44px; padding: 0 22px; border-radius: 8px; margin-right: 12px; vertical-align: middle; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+  #iAcc { margin-top: 18px; white-space: nowrap; height: 56px; }
+  .iBtn { display: inline-block; font-size: 20px; font-weight: bold; line-height: 56px; height: 56px; padding: 0 32px; border-radius: 10px; margin-right: 14px; vertical-align: middle; max-width: 440px; overflow: hidden; text-overflow: ellipsis; }
+  .iBtn .ico { display: inline-block; width: 0; height: 0; border-style: solid; border-width: 9px 0 9px 15px; border-color: transparent transparent transparent #0b0d12; margin-right: 12px; vertical-align: -2px; }
+  .iSegT { display: inline-block; font-size: 15px; color: #aeb7c4; margin-left: 12px; vertical-align: middle; }
   .iBtn.pri { background: #fff; color: #0b0d12; }
   .iBtn.sec { background: rgba(255,255,255,0.14); color: #e8ecf2; font-weight: normal; }
-  .iSeg { display: inline-block; width: 140px; height: 4px; background: rgba(255,255,255,0.22); border-radius: 2px; vertical-align: middle; }
+  .iSeg { display: inline-block; width: 120px; height: 4px; background: rgba(255,255,255,0.22); border-radius: 2px; vertical-align: middle; }
   .iSeg b { display: block; height: 4px; background: #f5b942; border-radius: 2px; }
   .iVivo { display: inline-block; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #fff; background: #e5484d; padding: 2px 6px; border-radius: 3px; vertical-align: 1px; }
 
@@ -444,6 +453,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261204-0155"></script>
+<script src="salon.js?v=20261204-0228"></script>
 </body>
 </html>
