@@ -91,61 +91,118 @@
     var c = canales[idx], m = c && c.sid && epgMemo[c.sid], v = m && vigentes(m.l);
     return v && v[0] && v[0].ini <= ahora() ? v : null;
   }
+  // ---- diseño «Cine»: escaparate grande arriba (lo elegido, con fondo, datos y sinopsis) y una fila a la vista,
+  //      con el título de la siguiente asomando abajo. Lo elegido se marca con marco blanco.
+  var ETIQUETA_FILA = { seguir: 'Seguir viendo', canales: 'Tus canales', avisos: 'Próximo aviso', pnuevas: 'Recién añadida', snuevas: 'Capítulos nuevos', pmejor: 'Mejor valorada' };
+  var tInfoIni = null;
   function pintarInicio() {
     if (pantalla !== 'inicio') return;
     var F = ini.filas, h = '';
-    if (!F.length) { $('iFilas').innerHTML = '<div class="iVacio">Aún no hay nada que enseñar aquí.</div>'; $('iHero').innerHTML = ''; return; }
-    ini.fIni = Math.max(0, Math.min(ini.f, F.length - 2));
-    for (var r = ini.fIni; r < Math.min(F.length, ini.fIni + 2); r++) {
-      var fila = F[r], ancho = fila.items[0] && fila.items[0].clase === 'canal' ? 256 : 132, caben = Math.floor(1180 / ancho);
-      var s = ini.sel[r], desde = Math.max(0, Math.min(s - 1, fila.items.length - caben));
-      h += '<div class="iFila' + (r === ini.f && !tabs.foco ? ' foco' : '') + '" style="top:' + ((r - ini.fIni) * 196) + 'px"><div class="iTit">' + esc(fila.titulo) +
-           (fila.items.length > caben ? ' <span class="gris">' + (s + 1) + ' / ' + fila.items.length + '</span>' : '') + '</div>';
-      if (!fila.items.length) h += '<div class="iVacio">' + esc(fila.vacio || '') + '</div>';
-      for (var i = desde; i < Math.min(fila.items.length, desde + caben + 1); i++) h += tarjetaInicio(fila.items[i], i === s, (i - desde) * ancho);
-      h += '</div>';
-    }
+    if (!F.length) { $('iFilas').innerHTML = '<div class="iVacio">Aún no hay nada que enseñar aquí.</div>'; pintarHeroInicio(); return; }
+    var fila = F[ini.f], s = ini.sel[ini.f] || 0, esCanal = fila.items[0] && fila.items[0].clase === 'canal';
+    var ancho = esCanal ? 286 : 146, caben = Math.floor(1160 / ancho), desde = Math.max(0, Math.min(s - 1, fila.items.length - caben));
+    h += '<div class="iFila' + (!tabs.foco ? ' foco' : '') + '" style="top:0"><div class="iTit">' + esc(fila.titulo) +
+         (fila.items.length > 1 ? '<span class="iCont">' + (s + 1) + ' de ' + fila.items.length + '</span>' : '') + '</div>';
+    if (!fila.items.length) h += '<div class="iVacio">' + esc(fila.vacio || '') + '</div>';
+    for (var i = desde; i < Math.min(fila.items.length, desde + caben + 1); i++) h += tarjetaInicio(fila.items[i], i === s, (i - desde) * ancho);
+    h += '</div>';
+    if (F[ini.f + 1]) h += '<div class="iSig">' + esc(F[ini.f + 1].titulo) + '</div>';
     $('iFilas').innerHTML = h;
+    $('iFilas').className = esCanal ? 'canales' : '';
     pintarHeroInicio();
   }
   function tarjetaInicio(it, sel, x) {
     var cls = sel ? ' sel' : '';
     if (it.clase === 'poster') {
-      return '<div class="card' + cls + '" style="left:' + x + 'px;top:40px"><div class="nm">' + esc(it.nombre) + '</div>' +
+      var ep = it.tipo === 'ep';
+      return '<div class="iPost' + cls + (compatible(it) ? '' : ' nocomp') + '" style="left:' + x + 'px"><div class="nm">' + esc(ep ? (it.serie || it.nombre) : it.nombre) + '</div>' +
              (it.img ? '<img src="' + esc(it.img) + '" onerror="this.style.display=\'none\'">' : '') +
-             (it.pct ? '<div class="pb"><div style="width:' + Math.round(it.pct) + '%"></div></div>' : '') + '</div>';
+             (it.nota && !it.seguir ? '<div class="iEstr">★ ' + it.nota.toFixed(1).replace('.', ',') + '</div>' : '') +
+             (it.pct ? '<div class="pb"><div style="width:' + Math.max(3, Math.round(it.pct)) + '%"></div></div>' : '') + '</div>';
     }
     if (it.tipo === 'aviso') {
       var ya = it.ini <= ahora();
-      return '<div class="iCanal iAviso' + cls + '" style="left:' + x + 'px"><div class="iHora">' + (ya ? '<span class="pfYa">EN EMISIÓN</span>' : horaDe(it.ini)) + '</div>' +
-             '<div class="iProg">' + esc(it.titulo) + '</div><div class="iNom">' + esc(it.canal) + '</div></div>';
+      return '<div class="iCan iAviso' + cls + '" style="left:' + x + 'px"><div class="iLado">' + (ya ? '<div class="iEnEm">EN<br>EMISIÓN</div>' : '<div class="iHora">' + horaDe(it.ini) + '</div><div class="iDia">' + (new Date(it.ini).getDate() === new Date(ahora()).getDate() ? 'hoy' : 'mañana') + '</div>') + '</div>' +
+             '<div class="iTxt"><div class="iBell">🔔 Aviso</div><div class="iProg">' + esc(it.titulo) + '</div><div class="iNom">' + esc(it.canal) + '</div></div></div>';
     }
     var v = ahoraEn(it.idx), p = v && v[0];
-    return '<div class="iCanal' + cls + '" style="left:' + x + 'px">' +
-           (it.logo ? '<img class="iLogo" src="' + esc(it.logo) + '" onerror="this.style.display=\'none\'">' : '<div class="iLogo iNum">' + it.n + '</div>') +
-           '<div class="iNom">' + it.n + ' · ' + esc(it.nombre) + '</div>' +
-           '<div class="iProg">' + (p ? esc(p.titulo) : '<span class="gris">Sin programación</span>') + '</div>' +
-           (p ? '<div class="pb"><div style="width:' + Math.round(pct(p)) + '%"></div></div>' : '') + '</div>';
+    return '<div class="iCan' + cls + '" style="left:' + x + 'px"><div class="iLado">' +
+           (it.logo ? '<img class="iLogo" src="' + esc(it.logo) + '" onerror="this.style.display=\'none\'">' : '<div class="iNumG">' + it.n + '</div>') +
+           '<div class="iNumP">' + it.n + '</div></div><div class="iTxt">' +
+           (p ? '<span class="iVivo">EN DIRECTO</span>' : '') + '<div class="iNom">' + esc(it.nombre) + '</div>' +
+           '<div class="iProg' + (p ? '' : ' gris') + '">' + (p ? esc(p.titulo) : 'Sin programación') + '</div></div>' +
+           (p ? '<div class="iHr">' + horaDe(p.ini) + ' – ' + horaDe(p.fin) + '<div class="pb"><div style="width:' + Math.round(pct(p)) + '%"></div></div></div>' : '') + '</div>';
+  }
+  // Ficha (sinopsis, fondo, duración, género) del elemento elegido: se pide al servidor solo al pararse en él.
+  function claveInfo(it) { return it.tipo === 'peli' ? it.k : it.tipo === 'serie' ? 's' + it.id : it.tipo === 'ep' && it.sid ? 's' + it.sid : ''; }
+  function pedirInfoInicio(it) {
+    var k = claveInfo(it);
+    clearTimeout(tInfoIni);
+    if (!k || infoMemo[k] || cfg.fuente !== 'xtream') return;
+    tInfoIni = setTimeout(function () {
+      var serie = k.charAt(0) === 's', id = serie ? k.slice(1) : it.id;
+      api(serie ? 'get_series_info&series_id=' + encodeURIComponent(id) : 'get_vod_info&vod_id=' + encodeURIComponent(id), function (d) {
+        var inf = (d && d.info) || {};
+        inf.fondo = urlImg(inf.backdrop_path) || (serie ? '' : urlImg(inf.movie_image)) || '';
+        infoMemo[k] = inf;
+        var F = ini.filas, cur = F[ini.f] && F[ini.f].items[ini.sel[ini.f]];
+        if (pantalla === 'inicio' && cur && claveInfo(cur) === k) pintarHeroInicio();
+      }, function () { infoMemo[k] = { fallo: true }; });
+    }, 500);
+  }
+  function duracionTexto(inf) {
+    var d = inf && /(\d+):(\d+):/.exec(inf.duration || '');
+    if (!d) { var sg = inf && parseInt(inf.duration_secs || inf.episode_run_time * 60, 10); if (!sg) return ''; d = [0, Math.floor(sg / 3600), Math.floor(sg % 3600 / 60)]; }
+    var hh = parseInt(d[1], 10), mm = parseInt(d[2], 10);
+    return (hh ? hh + ' h ' : '') + (mm ? mm + ' min' : '');
   }
   function pintarHeroInicio() {
-    var F = ini.filas, fila = F[ini.f], it = fila && fila.items[ini.sel[ini.f]], t = '', m = '', d = '', img = '';
-    if (!it) { t = horaSaludo(); m = fechaLarga(); }
-    else if (it.tipo === 'canal') {
-      var v = ahoraEn(it.idx);
-      t = it.n + ' · ' + it.nombre; img = '';
-      if (v) { m = 'Ahora: <b>' + esc(v[0].titulo) + '</b> · ' + horaDe(v[0].ini) + '–' + horaDe(v[0].fin) + (v[1] ? ' &nbsp;·&nbsp; Después: ' + esc(v[1].titulo) + ' (' + horaDe(v[1].ini) + ')' : ''); d = v[0].desc || ''; }
-      else m = 'OK para verlo';
-      t = esc(t);
+    var F = ini.filas, fila = F[ini.f], it = fila && fila.items[ini.sel[ini.f]];
+    var sup = '', t = '', meta = [], desc = '', acc = '', fondo = '', poster = '', logo = '', tono = '';
+    if (!it) {
+      t = horaSaludo(); sup = fechaLarga();
+    } else if (it.tipo === 'canal') {
+      var v = ahoraEn(it.idx), c = canales[it.idx];
+      sup = '<span class="iVivo">EN DIRECTO</span> &nbsp;' + it.n + ' · ' + esc(it.nombre);
+      logo = it.logo; tono = 'canal';
+      if (v) {
+        t = esc(v[0].titulo);
+        meta.push(horaDe(v[0].ini) + ' – ' + horaDe(v[0].fin));
+        var queda = Math.round((v[0].fin - ahora()) / 60000);
+        if (queda > 0) meta.push('<span class="ac">Quedan ' + (queda >= 60 ? Math.floor(queda / 60) + ' h ' + (queda % 60) + ' min' : queda + ' min') + '</span>');
+        desc = v[0].desc || '';
+        acc = '<span class="iBtn pri">▶ Ver ahora</span>' + (v[1] ? '<span class="iBtn sec">Después · ' + horaDe(v[1].ini) + ' · ' + esc(v[1].titulo) + '</span>' : '');
+      } else { t = esc(it.nombre); sup = it.n + ' · Canal'; meta.push('Sin programación'); acc = '<span class="iBtn pri">▶ Ver ahora</span>'; }
     } else if (it.tipo === 'aviso') {
-      t = esc(it.titulo); m = (it.ini <= ahora() ? 'En emisión ahora' : 'Empieza a las ' + horaDe(it.ini)) + ' en ' + esc(it.canal) + ' · OK ' + (it.ini <= ahora() ? 'para verlo' : 'para quitar el aviso');
+      var ya = it.ini <= ahora();
+      sup = '🔔 Aviso · ' + esc(it.canal); t = esc(it.titulo); tono = 'canal';
+      meta.push(ya ? '<span class="ac">En emisión ahora</span>' : 'Empieza a las ' + horaDe(it.ini));
+      acc = ya ? '<span class="iBtn pri">▶ Ver ahora</span>' : '<span class="iBtn sec">OK · Quitar el aviso</span>';
     } else {
-      t = esc(it.tipo === 'ep' ? it.serie || it.nombre : it.nombre); img = it.img;
-      if (it.seguir) m = (it.tipo === 'ep' ? esc(it.nombre) + ' · ' : 'Película · ') + 'seguir desde ' + hhmm(it.t);
-      else m = (it.nota ? nota(it.nota) + ' ' : '') + [it.tipo === 'serie' ? 'Serie' : 'Película', it.anio].filter(Boolean).join(' · ');
+      var inf = infoMemo[claveInfo(it)], ep = it.tipo === 'ep';
+      sup = (ETIQUETA_FILA[fila.id] || '') + ' · ' + (it.tipo === 'peli' ? 'Película' : 'Serie');
+      t = esc(ep ? it.serie || it.nombre : it.nombre);
+      if (it.nota || (inf && parseFloat(inf.rating))) meta.push('<span class="iNota">★ ' + (it.nota || parseFloat(inf.rating)).toFixed(1).replace('.', ',') + '</span>');
+      var a = (inf && anio(inf.releasedate || inf.releaseDate)) || it.anio; if (a) meta.push(a);
+      var du = it.tipo === 'peli' && duracionTexto(inf); if (du) meta.push(du);
+      if (inf && inf.genre) meta.push(esc(String(inf.genre).split(/\s*[,\/]\s*/).slice(0, 2).join(' · ')));
+      if (ep) { var m = /S(\d+)E(\d+)/i.exec(it.nombre || ''); meta.push(m ? 'T' + parseInt(m[1], 10) + ' · E' + parseInt(m[2], 10) : esc(it.nombre)); }
+      if (!compatible(it)) meta.push('<span style="color:#ff8a80">Formato ' + esc(String(it.ext).toUpperCase()) + ' no compatible</span>');
+      desc = inf ? inf.plot || inf.description || '' : '';
+      if (!desc && ep) desc = it.nombre;
+      fondo = inf && inf.fondo; poster = it.img;
+      if (it.seguir) acc = '<span class="iBtn pri">▶ Seguir · ' + hhmm(it.t) + '</span><span class="iSeg"><b style="width:' + Math.max(3, Math.round(it.pct || 0)) + '%"></b></span>';
+      else acc = it.tipo === 'serie' ? '<span class="iBtn pri">Ver capítulos</span>' : '<span class="iBtn pri">▶ Reproducir</span>';
+      pedirInfoInicio(it);
     }
-    $('iHero').innerHTML = '<div id="iTitulo">' + t + '</div><div id="iMeta">' + m + '</div>' + (d ? '<div id="iDesc">' + esc(d) + '</div>' : '');
-    var im = $('iImg');
-    if (img) { if (im.getAttribute('src') !== img) im.src = img; im.style.visibility = 'visible'; } else im.style.visibility = 'hidden';
+    $('iHero').innerHTML = '<div id="iSup">' + sup + '</div><div id="iTitulo">' + t + '</div>' +
+      (meta.length ? '<div id="iMeta">' + meta.join('<i class="iPunto">·</i>') + '</div>' : '') +
+      (desc ? '<div id="iDesc">' + esc(desc) + '</div>' : '') + (acc ? '<div id="iAcc">' + acc + '</div>' : '');
+    // Fondo: imagen grande si la hay; si solo hay portada, la portada a la derecha; un canal, su logo.
+    ponerImg($('iImg'), fondo || '');
+    ponerImg($('iPoster'), fondo ? '' : poster || '');
+    ponerImg($('iLogoG'), logo || '');
+    var el = $('inicio'); el.className = (el.className.indexOf('oculto') >= 0 ? 'oculto ' : '') + (tono === 'canal' ? 'tonoCanal' : fondo ? 'conFondo' : poster ? 'conPoster' : '');
   }
   function horaSaludo() { var h = new Date(ahora()).getHours(); return h < 6 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches'; }
   function fechaLarga() {

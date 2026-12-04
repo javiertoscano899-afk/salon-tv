@@ -17,14 +17,14 @@
 
   /* ---------- Pestañas (comunes a guía y biblioteca) ---------- */
   #tabs { position: absolute; left: 0; top: 0; width: 1280px; height: 70px; padding: 6px 60px 0; z-index: 5;
-          background: linear-gradient(to bottom, rgba(7,9,13,0.97) 70%, rgba(7,9,13,0.6)); }
+          background: linear-gradient(to bottom, rgba(7,9,13,0.92) 35%, rgba(7,9,13,0)); }
   #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 22px; letter-spacing: 1px; }
   #logoApp span { color: #f5b942; }
   #logoApp .beta { font-size: 13px; color: #111; background: #7ee0a1; padding: 2px 7px; border-radius: 6px; vertical-align: middle; letter-spacing: 0; }
   .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 16px; margin-right: 4px; font-size: 21px;
          color: #aab2c0; border-radius: 20px; border: 2px solid transparent; }
-  .tab.act { color: #fff; font-weight: bold; border-color: rgba(245,185,66,0.7); }
-  #tabs.foco .tab.sel { background: #f5b942; color: #111; border-color: #f5b942; }
+  .tab.act { color: #fff; font-weight: bold; background: rgba(255,255,255,0.12); }
+  #tabs.foco .tab.sel { background: #fff; color: #0b0d12; border-color: #fff; }
   #reloj { float: right; height: 64px; line-height: 64px; font-size: 24px; color: #dfe4ec; }
 
   /* ---------- Barra de canal ---------- */
@@ -258,34 +258,67 @@
   .aj.boton { text-align: center; font-weight: bold; }
   #ajEstado { font-size: 20px; color: #f5b942; margin-top: 8px; line-height: 27px; }
   /* ---- Inicio (visión general) ---- */
+  /* ---------- Inicio · diseño «Cine» ---------- */
   #inicio { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; overflow: hidden; }
-  #iImg { position: absolute; right: 0; top: 0; width: 760px; height: 330px; object-fit: cover; visibility: hidden; opacity: 0.55; }
-  #iVelo { position: absolute; left: 0; top: 0; width: 1280px; height: 332px; background: linear-gradient(to right, #07090d 40%, rgba(7,9,13,0.2)), linear-gradient(to top, #07090d, rgba(7,9,13,0) 40%); }
-  #iHero { position: absolute; left: 60px; top: 104px; width: 900px; }
-  #iTitulo { font-size: 40px; font-weight: bold; line-height: 48px; max-height: 96px; overflow: hidden; }
-  #iMeta { font-size: 20px; color: #c0c7d2; margin-top: 10px; white-space: nowrap; overflow: hidden; }
-  #iMeta b { color: #fff; }
-  #iDesc { font-size: 18px; line-height: 25px; color: #aab2c0; margin-top: 10px; max-height: 50px; overflow: hidden; }
-  #iFilas { position: absolute; left: 54px; top: 300px; width: 1200px; height: 410px; overflow: hidden; }
-  .iFila { position: absolute; left: 0; width: 1200px; height: 196px; }
-  .iTit { position: absolute; left: 6px; top: 2px; font-size: 21px; font-weight: bold; color: #8f98a8; }
-  .iFila.foco .iTit { color: #fff; }
-  .iFila .card { top: 40px; }
-  .iFila.foco .card.sel { border-color: #f5b942; -webkit-transform: scale(1.1); transform: scale(1.1); z-index: 2; }
-  .iCanal { position: absolute; top: 40px; width: 236px; height: 144px; border-radius: 10px; background: #151a24; border: 3px solid transparent; overflow: hidden; }
-  .iFila.foco .iCanal.sel { border-color: #f5b942; background: #1d2433; }
-  .iLogo { position: absolute; left: 12px; top: 10px; width: 96px; height: 54px; object-fit: contain; }
-  .iNum { font-size: 30px; font-weight: bold; color: #5b6475; line-height: 54px; }
-  .iNom { position: absolute; left: 12px; right: 10px; top: 70px; font-size: 15px; color: #8f98a8; white-space: nowrap; overflow: hidden; }
-  .iProg { position: absolute; left: 12px; right: 10px; top: 92px; font-size: 17px; color: #fff; font-weight: bold; white-space: nowrap; overflow: hidden; }
-  .iHora { position: absolute; left: 12px; top: 14px; font-size: 30px; font-weight: bold; color: #f5b942; }
-  .iCanal .iNom { top: 72px; }
-  .iCanal .iProg { top: 96px; }
-  .iAviso .iProg { top: 60px; }
-  .iAviso .iNom { top: 98px; }
-  .iCanal .pb { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; }
-  .iCanal .pb div { height: 4px; background: #f5b942; border-radius: 2px; }
-  .iVacio { position: absolute; left: 6px; top: 60px; font-size: 20px; color: #7c8596; }
+  #iAura { position: absolute; left: 0; top: 0; width: 1280px; height: 480px; background: radial-gradient(ellipse at 78% 30%, #24324d 0%, #121a2a 38%, #07090d 72%); }
+  #inicio.tonoCanal #iAura { background: radial-gradient(ellipse at 78% 32%, #1f5a47 0%, #10291f 40%, #07090d 74%); }
+  #iImg { position: absolute; left: 340px; top: 0; width: 940px; height: 528px; object-fit: cover; visibility: hidden; }
+  #iPoster { position: absolute; right: 90px; top: 92px; width: 210px; height: 315px; object-fit: cover; border-radius: 12px; visibility: hidden; }
+  #iLogoG { position: absolute; right: 110px; top: 130px; width: 300px; height: 170px; object-fit: contain; visibility: hidden; }
+  #iVelo { position: absolute; left: 0; top: 0; width: 1280px; height: 530px;
+           background: linear-gradient(to right, #07090d 26%, rgba(7,9,13,0.82) 44%, rgba(7,9,13,0.15) 72%, rgba(7,9,13,0) 100%),
+                       linear-gradient(to top, #07090d 4%, rgba(7,9,13,0.6) 22%, rgba(7,9,13,0) 50%); }
+  #iHero { position: absolute; left: 60px; top: 104px; width: 760px; }
+  #iSup { font-size: 14px; font-weight: bold; letter-spacing: 2px; color: #f5b942; text-transform: uppercase; height: 20px; white-space: nowrap; overflow: hidden; }
+  #iTitulo { font-size: 50px; font-weight: bold; line-height: 60px; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.5px; }
+  #iMeta { font-size: 18px; color: #d4d9e1; margin-top: 10px; white-space: nowrap; overflow: hidden; height: 24px; }
+  #iMeta .iNota { color: #f5b942; font-weight: bold; }
+  #iMeta .ac { color: #f5b942; font-weight: bold; }
+  .iPunto { font-style: normal; color: #5f6878; margin: 0 10px; }
+  #iDesc { font-size: 18px; line-height: 27px; color: #aeb7c4; margin-top: 12px; width: 640px; max-height: 54px; overflow: hidden; }
+  #iAcc { margin-top: 20px; white-space: nowrap; height: 44px; }
+  .iBtn { display: inline-block; font-size: 17px; font-weight: bold; line-height: 44px; height: 44px; padding: 0 22px; border-radius: 8px; margin-right: 12px; vertical-align: middle; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+  .iBtn.pri { background: #fff; color: #0b0d12; }
+  .iBtn.sec { background: rgba(255,255,255,0.14); color: #e8ecf2; font-weight: normal; }
+  .iSeg { display: inline-block; width: 140px; height: 4px; background: rgba(255,255,255,0.22); border-radius: 2px; vertical-align: middle; }
+  .iSeg b { display: block; height: 4px; background: #f5b942; border-radius: 2px; }
+  .iVivo { display: inline-block; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #fff; background: #e5484d; padding: 2px 6px; border-radius: 3px; vertical-align: 1px; }
+
+  #iFilas { position: absolute; left: 0; top: 418px; width: 1280px; height: 302px; overflow: hidden; }
+  #iFilas .iFila, #iFilas .iSig, #iFilas .iVacio { margin-left: 60px; }
+  .iFila { position: absolute; left: 0; top: 0; width: 1220px; height: 250px; }
+  .iTit { position: absolute; left: 0; top: 0; font-size: 21px; font-weight: bold; color: #fff; white-space: nowrap; }
+  .iCont { font-size: 15px; font-weight: normal; color: #6f7888; margin-left: 12px; }
+  .iSig { position: absolute; left: 0; top: 262px; font-size: 19px; font-weight: bold; color: #5f6878; }
+  #iFilas.canales .iSig { top: 214px; }
+  .iVacio { position: absolute; left: 0; top: 46px; font-size: 20px; color: #7c8596; }
+
+  .iPost { position: absolute; top: 44px; width: 130px; height: 195px; border-radius: 8px; overflow: hidden; background: #161c28; }
+  .iPost .nm { position: absolute; left: 10px; right: 10px; top: 14px; font-size: 15px; color: #8f98a8; line-height: 19px; max-height: 152px; overflow: hidden; }
+  .iPost img { position: absolute; left: 0; top: 0; width: 130px; height: 195px; object-fit: cover; }
+  .iPost .pb { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 4px; background: rgba(0,0,0,0.55); border-radius: 2px; }
+  .iPost .pb div { height: 4px; background: #f5b942; border-radius: 2px; }
+  .iEstr { position: absolute; left: 6px; top: 6px; font-size: 12px; font-weight: bold; padding: 2px 6px; border-radius: 4px; background: rgba(7,9,13,0.8); color: #f5b942; }
+  .iPost.nocomp img { opacity: 0.35; }
+  .iFila.foco .iPost.sel { outline: 4px solid #fff; outline-offset: 3px; -webkit-transform: scale(1.06); transform: scale(1.06); z-index: 2; }
+
+  .iCan { position: absolute; top: 44px; width: 270px; height: 132px; border-radius: 10px; overflow: hidden; background: #131924; }
+  .iLado { position: absolute; left: 0; top: 0; width: 92px; height: 132px; background: #1b2230; text-align: center; }
+  .iLogo { position: absolute; left: 10px; top: 26px; width: 72px; height: 48px; object-fit: contain; }
+  .iNumG { margin-top: 30px; font-size: 30px; font-weight: bold; color: #e8ecf2; }
+  .iNumP { position: absolute; left: 0; right: 0; bottom: 18px; font-size: 15px; color: #6f7888; }
+  .iTxt { position: absolute; left: 106px; right: 12px; top: 14px; }
+  .iCan .iNom { font-size: 14px; color: #8f98a8; margin-top: 7px; white-space: nowrap; overflow: hidden; }
+  .iCan .iProg { font-size: 17px; font-weight: bold; color: #fff; margin-top: 3px; line-height: 21px; max-height: 42px; overflow: hidden; }
+  .iCan .iProg.gris { color: #7c8596; font-weight: normal; }
+  .iHr { position: absolute; left: 106px; right: 12px; bottom: 12px; font-size: 12px; color: #7c8596; }
+  .iHr .pb { height: 3px; background: rgba(255,255,255,0.12); border-radius: 2px; margin-top: 5px; }
+  .iHr .pb div { height: 3px; background: #f5b942; border-radius: 2px; }
+  .iAviso .iHora { margin-top: 38px; font-size: 26px; font-weight: bold; color: #f5b942; }
+  .iAviso .iDia { font-size: 14px; color: #8f98a8; margin-top: 4px; }
+  .iAviso .iEnEm { margin-top: 44px; font-size: 14px; font-weight: bold; color: #fff; line-height: 18px; }
+  .iBell { font-size: 12px; font-weight: bold; color: #f5b942; letter-spacing: 1px; }
+  .iFila.foco .iCan.sel { outline: 4px solid #fff; outline-offset: 3px; background: #1c2434; }
 </style>
 </head>
 <body>
@@ -307,7 +340,10 @@
 </div>
 
 <div id="inicio" class="oculto">
+  <div id="iAura"></div>
   <img id="iImg" alt="">
+  <img id="iPoster" alt="">
+  <img id="iLogoG" alt="">
   <div id="iVelo"></div>
   <div id="iHero"></div>
   <div id="iFilas"></div>
@@ -408,6 +444,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261204-0041"></script>
+<script src="salon.js?v=20261204-0148"></script>
 </body>
 </html>
