@@ -678,6 +678,7 @@
   }
   function irATab(id) {
     log('pestaña · ' + id);
+    pararYoutube();
     mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false); mostrar($('buscar'), false); mostrar($('parrilla'), false); mostrar($('inicio'), false);
     if (id === 'inicio') abrirInicio();
     else if (id === 'directo') { reanudarVivo(); abrirGuia(); }
@@ -2173,6 +2174,130 @@
     else if (k === 'ok' && bs[ctl.bi] && !bs[ctl.bi].no) accionBoton(bs[ctl.bi].id);
   }
 
+  // ================================================================ YouTube (vídeos elegidos en el móvil)
+  // Reproductor oficial de YouTube (IFrame API) a pantalla completa. Probado en la LG (webOS 4, Chrome 53): 1080p.
+  // Mando: OK/▶❚❚ pausa · ◀ ▶ 10 s atrás/adelante · ▲▼ muestra la barra · ATRÁS/■ sale a Inicio.
+  // El reproductor no recibe nunca el foco: las teclas siguen llegando a la app.
+  var yt = { player: null, listo: false, cargando: false, pendiente: null, titulo: '', canal: '', tBarra: null, tFoco: null, id: '' };
+  var YT_ERRORES = { '2': 'El enlace del vídeo no es válido', '5': 'Este vídeo no se puede reproducir en la tele',
+                     '100': 'El vídeo no existe o es privado', '101': 'Este vídeo no se puede ver fuera de YouTube',
+                     '150': 'Este vídeo no se puede ver fuera de YouTube', '152': 'YouTube no deja ver este vídeo aquí', '153': 'YouTube no deja ver este vídeo aquí' };
+
+  function cargarApiYoutube() {
+    if (yt.cargando || (window.YT && window.YT.Player)) return;
+    yt.cargando = true;
+    window.onYouTubeIframeAPIReady = function () { log('youtube · API lista'); crearPlayerYoutube(); };
+    try {
+      var s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = function () { yt.cargando = false; cerrarYoutube(); avisarBreve('No se pudo conectar con YouTube'); };
+      (document.head || document.body).appendChild(s);
+    } catch (e) { yt.cargando = false; }
+  }
+  function crearPlayerYoutube() {
+    if (yt.player || !yt.pendiente) return;
+    var id = yt.pendiente; yt.pendiente = null;
+    yt.player = new window.YT.Player('ytPlayer', {
+      width: 1280, height: 720, videoId: id,
+      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1,
+                    origin: location.protocol + '//' + location.host },
+      events: {
+        onReady: function () { yt.listo = true; protegerFocoYoutube(); try { yt.player.playVideo(); } catch (e) {} },
+        onStateChange: function (e) {
+          if (e.data === 1) {
+            avisar(''); log('youtube · reproduciendo');
+            // Vídeo llegado por enlace (sin título): lo da el propio reproductor.
+            try { var vd = yt.player.getVideoData() || {}; if (!yt.titulo && vd.title) yt.titulo = vd.title; if (!yt.canal && vd.author) yt.canal = vd.author; } catch (x) {}
+          }
+          if (e.data === 3) avisar('Cargando…');
+          if (e.data === 0) { log('youtube · terminado'); cerrarYoutube(); return; }
+          pintarBarraYoutube(e.data !== 1);
+          vigilarEstado();
+        },
+        onError: function (e) {
+          log('youtube · error ' + e.data);
+          cerrarYoutube();
+          avisarBreve(YT_ERRORES[String(e.data)] || 'YouTube no pudo reproducir este vídeo');
+        }
+      }
+    });
+  }
+  // Que el marco de YouTube no se quede con las teclas del mando.
+  function protegerFocoYoutube() {
+    var f = $('ytPlayer');
+    if (f && f.setAttribute) { f.setAttribute('tabindex', '-1'); f.setAttribute('allow', 'autoplay; encrypted-media'); }
+    clearInterval(yt.tFoco);
+    yt.tFoco = setInterval(function () {
+      if (pantalla !== 'youtube') { clearInterval(yt.tFoco); return; }
+      var a = document.activeElement;
+      if (a && a.tagName === 'IFRAME') { try { a.blur(); } catch (e) {} try { window.focus(); } catch (e) {} }
+    }, 500);
+  }
+
+  function verYoutube(id, titulo, canal) {
+    if (!/^[\w-]{11}$/.test(String(id || ''))) return;
+    log('youtube · ver');
+    if (pantalla === 'peli') salirVod();
+    apartarVivo();
+    mostrar($('guia'), false); mostrar($('barra'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false);
+    mostrar($('emparejar'), false); mostrar($('buscar'), false); mostrar($('parrilla'), false); mostrar($('inicio'), false);
+    ocultarTabs();
+    pantalla = 'youtube';
+    yt.titulo = String(titulo || ''); yt.canal = String(canal || ''); yt.id = id;
+    mostrar($('yt'), true);
+    avisar('Cargando…');
+    pintarBarraYoutube(true);
+    if (yt.player && yt.listo) { try { yt.player.loadVideoById(id); } catch (e) {} protegerFocoYoutube(); }
+    else { yt.pendiente = id; if (window.YT && window.YT.Player) crearPlayerYoutube(); else cargarApiYoutube(); }
+    vigilarEstado();
+  }
+  function pararYoutube() {
+    if (pantalla !== 'youtube') return;
+    try { if (yt.player && yt.listo) yt.player.stopVideo(); } catch (e) {}
+    clearInterval(yt.tFoco); clearTimeout(yt.tBarra);
+    mostrar($('yt'), false); avisar('');
+    pantalla = 'tv';
+  }
+  function cerrarYoutube() {
+    if (pantalla !== 'youtube') return;
+    try { if (yt.player && yt.listo) yt.player.stopVideo(); } catch (e) {}
+    clearInterval(yt.tFoco); clearTimeout(yt.tBarra);
+    mostrar($('yt'), false);
+    avisar('');
+    abrirInicio();
+  }
+
+  function datosYoutube() {
+    var p = yt.player, t = 0, d = 0, pausa = true;
+    try { if (p && yt.listo) { t = p.getCurrentTime() || 0; d = p.getDuration() || 0; pausa = p.getPlayerState() !== 1; } } catch (e) {}
+    return { t: t, d: d, pausa: pausa };
+  }
+  // Barra de abajo con el título y el tiempo. Se queda fija en pausa; si no, se esconde a los 4 s.
+  function pintarBarraYoutube(fija) {
+    var x = datosYoutube(), pc = x.d ? Math.min(100, 100 * x.t / x.d) : 0;
+    $('ytBarra').innerHTML = '<div class="ytTit">' + esc(yt.titulo || 'YouTube') + '</div>' +
+      '<div class="ytSub">' + (yt.canal ? esc(yt.canal) + ' · ' : '') + (x.pausa ? '❚❚ En pausa' : '▶ Reproduciendo') + '</div>' +
+      '<div class="ytLinea"><span>' + hhmm(x.t) + '</span><div class="ytPb"><div style="width:' + pc.toFixed(1) + '%"></div></div><span>' + (x.d ? hhmm(x.d) : '') + '</span></div>' +
+      '<div class="ytAyuda">OK pausa · ◀ ▶ 10 s · ATRÁS salir</div>';
+    mostrar($('ytBarra'), true);
+    clearTimeout(yt.tBarra);
+    if (!fija && !x.pausa) yt.tBarra = setTimeout(function () { mostrar($('ytBarra'), false); }, 4000);
+  }
+
+  function teclaYoutube(k) {
+    var p = yt.player;
+    if (k === 'atras' || k === 'stop') { cerrarYoutube(); return; }
+    if (!p || !yt.listo) return;
+    try {
+      if (k === 'ok' || k === 'playpausa' || k === 'play' || k === 'pausa') {
+        var enPausa = p.getPlayerState() !== 1;
+        if (k === 'pausa' || (!enPausa && k !== 'play')) p.pauseVideo(); else p.playVideo();
+      } else if (k === 'izquierda' || k === 'rew') p.seekTo(Math.max(0, p.getCurrentTime() - (k === 'rew' ? 30 : 10)), true);
+      else if (k === 'derecha' || k === 'ff') p.seekTo(p.getCurrentTime() + (k === 'ff' ? 30 : 10), true);
+    } catch (e) {}
+    pintarBarraYoutube(false);
+    vigilarEstado();
+  }
   // ─── pieza 06-buscar.js: motor de búsqueda (sin tildes, por palabras, con puntuación). Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ motor de búsqueda (lo usan la tele y el móvil)
   var SIN_TILDES = { 'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'ã': 'a', 'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e', 'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i',
@@ -2652,12 +2777,16 @@
   function atenderMovil(m) {
     var primera = ahora() - movilVisto > 60000;
     movilVisto = ahora();
+    if (m.t === 'ver' && m.tipo !== 'youtube') pararYoutube();   // otra cosa elegida en el móvil: se deja YouTube
     if (m.t === 'hola') {
       if (primera) { log('mando · móvil conectado'); if (pantalla !== 'emparejar') avisarBreve('📱 Móvil conectado'); }
       enviarEstado(); pintarEmparejar();
     } else if (m.t === 'tecla' && TECLAS_MOVIL.test(m.k || '')) {
       procesarTecla(m.k);
+    } else if (m.t === 'ver' && m.tipo === 'youtube' && typeof m.id === 'string') {
+      verYoutube(m.id, m.titulo, m.canal);
     } else if (m.t === 'accion') {
+      if (m.a !== 'apagar') pararYoutube();
       accionMovil(m.a);
     } else if (m.t === 'texto' && typeof m.v === 'string') {
       // Lo que se escribe en el móvil sustituye el contenido del campo activo de la tele (nunca va al registro).
@@ -2857,6 +2986,7 @@
     if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
     if (pantalla === 'buscar') s.menu = 'Buscar';
     if (pantalla === 'parrilla') s.menu = 'Parrilla de programación';
+    if (pantalla === 'youtube') { var yx = datosYoutube(); s.menu = 'YouTube'; s.yt = { titulo: yt.titulo, canal: yt.canal, id: yt.id, t: Math.floor(yx.t), d: Math.floor(yx.d), pausa: yx.pausa }; }
     return s;
   }
   var ultimoEstado = '', ultimoEnvio = 0;
@@ -3028,6 +3158,7 @@
     e = e || { preventDefault: function () {} };
     if (teclaPermiso(k)) { e.preventDefault(); return; }
     if (teclaAviso(k)) { e.preventDefault(); return; }
+    if (pantalla === 'youtube') { e.preventDefault(); if (!/^d\d$/.test(k)) teclaYoutube(k); return; }
     if (pantalla === 'emparejar') { e.preventDefault(); teclaEmparejar(k); return; }
     if (pantalla === 'parrilla') { e.preventDefault(); if (!/^(play|pausa|stop|ff|rew|playpausa|d\d)$/.test(k)) teclaParrilla(k); return; }
     if (pantalla === 'buscar') { e.preventDefault(); if (!/^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) teclaBuscar(k); return; }
@@ -3082,7 +3213,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0250';
+  var VERSION = '20261204-0314';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

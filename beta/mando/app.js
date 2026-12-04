@@ -51,6 +51,7 @@
     if (v === 'vPelis') abrirBibM('pelis');
     if (v === 'vSeries') abrirBibM('series');
     if (v === 'vBuscar') abrirBuscarM();
+    if (v === 'vYoutube') abrirYoutubeM();
     pintarMini(); window.scrollTo(0, 0);
   }
   var navs = document.querySelectorAll('nav button');
@@ -107,7 +108,8 @@
   var firmaAvisos = '';
   function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); }
     var fa = (s.avisos || []).join(','); if (fa !== firmaAvisos) { firmaAvisos = fa; setTimeout(function () { var fs = document.querySelectorAll('.gFila'); for (var i = 0; i < fs.length; i++) { var e = epgP[fs[i].getAttribute('data-s')]; if (e) pintarFilaP(fs[i], e.l); } }, 0); }
-    est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado'); if (panelEncAbierto()) pintarEncender(); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
+    est = s; recibido = Date.now(); teleVista = Date.now();
+    if (ytPendiente) { var yp = ytPendiente; ytPendiente = null; mandarYoutube(yp.id, yp.titulo, yp.canal); } estado('ok', 'Conectado'); if (panelEncAbierto()) pintarEncender(); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
   function datosAhora() {
     if (!est) return null;
     var r = { sup: '', tit: '', sub: '', img: '', txtImg: '', portada: false, pct: -1 };
@@ -115,6 +117,11 @@
       var p = est.peli, t = p.t + (p.pausa ? 0 : (Date.now() - recibido) / 1000);
       r.sup = p.sup; r.tit = p.titulo; r.sub = p.d ? hhmm(t) + ' / ' + hhmm(p.d) + (p.pausa ? ' · en pausa' : '') : (p.pausa ? 'En pausa' : 'Cargando…');
       r.img = urlImg(p.img); r.portada = true; r.txtImg = '▶'; if (p.d) r.pct = Math.min(100, 100 * t / p.d);
+    } else if (est.yt) {
+      var y = est.yt, ty = y.t + (y.pausa ? 0 : (Date.now() - recibido) / 1000);
+      r.sup = 'En la tele · YouTube'; r.tit = y.titulo || 'YouTube';
+      r.sub = y.d ? hhmm(ty) + ' / ' + hhmm(y.d) + (y.pausa ? ' · en pausa' : '') : (y.pausa ? 'En pausa' : 'Cargando…');
+      r.img = y.id ? 'https://i.ytimg.com/vi/' + y.id + '/mqdefault.jpg' : ''; r.txtImg = '▶'; if (y.d) r.pct = Math.min(100, 100 * ty / y.d);
     } else if (est.vivo) {
       var v = est.vivo;
       r.sup = 'En la tele · ' + (v.lista || 'Directo'); r.tit = v.n + ' · ' + v.nombre;
@@ -143,14 +150,15 @@
     if (peli) $('btPlay').innerHTML = '<b>' + (est.peli.pausa ? '▶' : '❚❚') + '</b><small>' + (est.peli.pausa ? 'Seguir' : 'Pausa') + '</small>';
   }
   function pintarMini() {
-    var r = datosAhora(), mostrarla = r && vistaActual !== 'vMando' && est && (est.vivo || est.peli);
+    var r = datosAhora(), mostrarla = r && vistaActual !== 'vMando' && est && (est.vivo || est.peli || est.yt);
     $('mini').className = mostrarla ? 'si' : '';
     if (!mostrarla) return;
     pintarCaja($('mini'), r);
-    $('miniA').textContent = est.peli ? '« 10' : '▼'; $('miniB').textContent = est.peli ? (est.peli.pausa ? '▶' : '❚❚') : '▲';
+    var rp = est.peli || est.yt;
+    $('miniA').textContent = rp ? '« 10' : '▼'; $('miniB').textContent = rp ? (rp.pausa ? '▶' : '❚❚') : '▲';
   }
-  $('miniA').addEventListener('click', function () { enviar({ t: 'tecla', k: est && est.peli ? 'rew' : 'canal-' }); vibrar(); });
-  $('miniB').addEventListener('click', function () { enviar({ t: 'tecla', k: est && est.peli ? 'playpausa' : 'canal+' }); vibrar(); });
+  $('miniA').addEventListener('click', function () { enviar({ t: 'tecla', k: est && est.peli ? 'rew' : est && est.yt ? 'izquierda' : 'canal-' }); vibrar(); });
+  $('miniB').addEventListener('click', function () { enviar({ t: 'tecla', k: est && (est.peli || est.yt) ? 'playpausa' : 'canal+' }); vibrar(); });
   setInterval(function () { pintarAhora(); pintarMini(); }, 1000);
 
   // ================================================================ botones del mando (mantener pulsado repite)
@@ -789,6 +797,91 @@
   if (!enlace) { $('sinEmparejar').style.display = 'block'; $('vMando').className = 'vista'; document.querySelector('nav').style.display = 'none'; estado('', 'Sin emparejar'); return; }
   if (!E.hayCifrado()) { estado('', 'Este navegador no permite el cifrado'); return; }
   E.claveCifrado(E.deB64url(enlace.k)).then(function (k) { clave = k; conectar(); });
+  // ================================================================ YouTube: buscar en el móvil y ver en la tele
+  // Búsqueda con la API oficial (YouTube Data API v3) y la clave del usuario, guardada solo en este móvil.
+  // Cada búsqueda gasta 100 de las 10.000 unidades gratis al día (≈100 búsquedas): por eso se busca al pulsar «Buscar», no al escribir.
+  var YTK = 'elterron.ytclave', ytResM = [];
+  function idYoutube(t) {
+    t = String(t || ''); try { t = decodeURIComponent(t); } catch (e) {}
+    var x = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/|[?&#]v=)([\w-]{11})/.exec(t);
+    return x ? x[1] : (/^[\w-]{11}$/.test(t.trim()) ? t.trim() : '');
+  }
+  function textoHtml(t) { var d = document.createElement('textarea'); d.innerHTML = t || ''; return d.value; }
+  function mandarYoutube(id, titulo, canal) {
+    enviar({ t: 'ver', tipo: 'youtube', id: id, titulo: titulo || '', canal: canal || '' });
+    aviso('Poniendo el vídeo en la tele…');
+  }
+  function abrirYoutubeM() {
+    var k = leer(YTK, '');
+    $('ytClaveCaja').style.display = k ? 'none' : 'block'; $('ytBusca').style.display = k ? 'block' : 'none';
+  }
+  $('ytGuardar').addEventListener('click', function () {
+    var v = $('ytClave').value.replace(/\s+/g, '');
+    if (!/^AIza[\w-]{30,}$/.test(v)) { aviso('Esa clave no parece correcta: empieza por «AIza»'); return; }
+    guardar(YTK, v); $('ytClave').value = ''; abrirYoutubeM(); vibrar();
+    setTimeout(function () { try { $('ytQ').focus(); } catch (e) {} }, 80);
+  });
+  $('ytCambiarClave').addEventListener('click', function () { $('ytClave').value = ''; $('ytClaveCaja').style.display = 'block'; $('ytBusca').style.display = 'none'; });
+  $('ytForm').addEventListener('submit', function (e) { e.preventDefault(); $('ytQ').blur(); buscarYoutube($('ytQ').value); });
+  function duracionIso(d) { var x = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return x ? hhmm((+x[1] || 0) * 3600 + (+x[2] || 0) * 60 + (+x[3] || 0)) : ''; }
+  function haceCuanto(f) {
+    var d = (Date.now() - new Date(f).getTime()) / 86400000; if (!(d >= 0)) return '';
+    return d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 30 ? 'hace ' + Math.floor(d) + ' días' : d < 365 ? 'hace ' + Math.floor(d / 30) + ' meses' : 'hace ' + Math.floor(d / 365) + (d < 730 ? ' año' : ' años');
+  }
+  function errorYoutube(d) {
+    var r = d && d.error && ((d.error.errors && d.error.errors[0] && d.error.errors[0].reason) || (d.error.details && d.error.details[0] && d.error.details[0].reason) || d.error.status) || '';
+    if (/quota/i.test(r)) return 'Se ha acabado el cupo de búsquedas de hoy (se renueva cada día a las 9:00). Mientras, puedes compartir vídeos desde la app de YouTube.';
+    if (/REFERRER|referer/i.test(r) || /referer/i.test(d && d.error && d.error.message || '')) return 'La clave no acepta búsquedas desde aquí: revisa en Google Cloud la restricción de «Sitios web» (https://javiertoscano899-afk.github.io/*).';
+    if (/keyInvalid|API_KEY_INVALID|badRequest/i.test(r)) return 'La clave no es válida. Pulsa «Cambiar la clave de YouTube» y pégala de nuevo.';
+    if (/accessNotConfigured|SERVICE_DISABLED/i.test(r)) return 'La «YouTube Data API v3» no está habilitada en tu proyecto de Google Cloud.';
+    return 'YouTube no ha contestado (' + (r || 'error') + ').';
+  }
+  function buscarYoutube(q) {
+    q = String(q || '').trim(); if (!q) return;
+    var id = idYoutube(q);
+    if (id) { ytResM = [{ id: id, titulo: 'Vídeo del enlace', canal: '', mini: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' }]; pintarYoutubeM(); $('ytEstado').textContent = 'Enlace reconocido: toca para verlo en la tele.'; return; }
+    var k = leer(YTK, ''); if (!k) { abrirYoutubeM(); return; }
+    $('ytEstado').textContent = 'Buscando…'; $('ytRes').innerHTML = '';
+    var base = 'https://www.googleapis.com/youtube/v3/';
+    fetch(base + 'search?part=snippet&type=video&maxResults=25&regionCode=ES&relevanceLanguage=es&safeSearch=none&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(k))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.error) { $('ytEstado').textContent = errorYoutube(d); return; }
+        ytResM = (d.items || []).filter(function (x) { return x.id && x.id.videoId; }).map(function (x) {
+          var s = x.snippet || {};
+          return { id: x.id.videoId, titulo: textoHtml(s.title), canal: textoHtml(s.channelTitle), fecha: s.publishedAt, vivo: s.liveBroadcastContent === 'live',
+                   mini: (s.thumbnails && (s.thumbnails.medium || s.thumbnails['default']) || {}).url || ('https://i.ytimg.com/vi/' + x.id.videoId + '/mqdefault.jpg') };
+        });
+        $('ytEstado').textContent = ytResM.length ? ytResM.length + ' vídeos · toca uno para verlo en la tele' : 'Sin resultados para «' + q + '».';
+        pintarYoutubeM();
+        if (!ytResM.length) return;
+        // Duraciones (1 unidad): se añaden cuando llegan.
+        fetch(base + 'videos?part=contentDetails&id=' + ytResM.map(function (x) { return x.id; }).join(',') + '&key=' + encodeURIComponent(k))
+          .then(function (r) { return r.json(); })
+          .then(function (v) { (v.items || []).forEach(function (it) { ytResM.forEach(function (x) { if (x.id === it.id) x.dur = duracionIso(it.contentDetails && it.contentDetails.duration); }); }); pintarYoutubeM(); }, function () {});
+      }, function () { $('ytEstado').textContent = 'No se pudo conectar con YouTube. ¿Hay Internet en el móvil?'; });
+  }
+  function pintarYoutubeM() {
+    $('ytRes').innerHTML = ytResM.map(function (x, i) {
+      return '<div class="ytIt" data-y="' + i + '"><div class="mini" style="background-image:url(&quot;' + esc(x.mini) + '&quot;)">' +
+             (x.vivo ? '<span class="dur vivo">EN DIRECTO</span>' : x.dur && x.dur !== '0:00' ? '<span class="dur">' + esc(x.dur) + '</span>' : '') + '</div>' +
+             '<div style="min-width:0"><div class="t1">' + esc(x.titulo) + '</div><div class="t2">' + esc(x.canal) + (x.fecha ? ' · ' + haceCuanto(x.fecha) : '') + '</div></div></div>';
+    }).join('');
+  }
+  $('ytRes').addEventListener('click', function (e) {
+    var f = e.target.closest('[data-y]'); if (!f) return; var x = ytResM[+f.getAttribute('data-y')]; vibrar();
+    mandarYoutube(x.id, x.titulo, x.canal);
+  });
+  // Compartido desde la app de YouTube (atajo «Ver en ElTerrónTV»): …/mando/#yt=<enlace>. Se manda en cuanto la tele conteste.
+  var ytPendiente = null;
+  (function () {
+    var h = /[#&]yt=(.+)$/.exec(location.hash || ''); if (!h) return;
+    var id = idYoutube(h[1]); history.replaceState(null, '', location.pathname);
+    if (!id) { setTimeout(function () { aviso('Ese enlace no es de un vídeo de YouTube'); }, 300); return; }
+    ytPendiente = { id: id, titulo: '', canal: '' }; guardar(GUARDA.vista, 'vYoutube');
+    setTimeout(function () { aviso('Enviando el vídeo a la tele…'); }, 300);
+  })();
+
   irVista(leer(GUARDA.vista, 'vMando'));
   // Al volver a la página (p. ej. después de abrir Atajos para encender la tele), iOS puede haber cortado la conexión
   // sin avisar: si hemos estado fuera más de 3 s, se abre una conexión nueva en vez de fiarse de la vieja.

@@ -66,12 +66,16 @@
   function atenderMovil(m) {
     var primera = ahora() - movilVisto > 60000;
     movilVisto = ahora();
+    if (m.t === 'ver' && m.tipo !== 'youtube') pararYoutube();   // otra cosa elegida en el móvil: se deja YouTube
     if (m.t === 'hola') {
       if (primera) { log('mando · móvil conectado'); if (pantalla !== 'emparejar') avisarBreve('📱 Móvil conectado'); }
       enviarEstado(); pintarEmparejar();
     } else if (m.t === 'tecla' && TECLAS_MOVIL.test(m.k || '')) {
       procesarTecla(m.k);
+    } else if (m.t === 'ver' && m.tipo === 'youtube' && typeof m.id === 'string') {
+      verYoutube(m.id, m.titulo, m.canal);
     } else if (m.t === 'accion') {
+      if (m.a !== 'apagar') pararYoutube();
       accionMovil(m.a);
     } else if (m.t === 'texto' && typeof m.v === 'string') {
       // Lo que se escribe en el móvil sustituye el contenido del campo activo de la tele (nunca va al registro).
@@ -271,6 +275,7 @@
     if (pantalla === 'serie') s.menu = se.info ? se.info.nombre : 'Serie';
     if (pantalla === 'buscar') s.menu = 'Buscar';
     if (pantalla === 'parrilla') s.menu = 'Parrilla de programación';
+    if (pantalla === 'youtube') { var yx = datosYoutube(); s.menu = 'YouTube'; s.yt = { titulo: yt.titulo, canal: yt.canal, id: yt.id, t: Math.floor(yx.t), d: Math.floor(yx.d), pausa: yx.pausa }; }
     return s;
   }
   var ultimoEstado = '', ultimoEnvio = 0;

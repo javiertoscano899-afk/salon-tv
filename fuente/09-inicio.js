@@ -112,6 +112,7 @@
     e = e || { preventDefault: function () {} };
     if (teclaPermiso(k)) { e.preventDefault(); return; }
     if (teclaAviso(k)) { e.preventDefault(); return; }
+    if (pantalla === 'youtube') { e.preventDefault(); if (!/^d\d$/.test(k)) teclaYoutube(k); return; }
     if (pantalla === 'emparejar') { e.preventDefault(); teclaEmparejar(k); return; }
     if (pantalla === 'parrilla') { e.preventDefault(); if (!/^(play|pausa|stop|ff|rew|playpausa|d\d)$/.test(k)) teclaParrilla(k); return; }
     if (pantalla === 'buscar') { e.preventDefault(); if (!/^(play|pausa|stop|ff|rew|playpausa)$/.test(k)) teclaBuscar(k); return; }

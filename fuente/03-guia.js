@@ -31,6 +31,7 @@
   }
   function irATab(id) {
     log('pestaña · ' + id);
+    pararYoutube();
     mostrar($('guia'), false); mostrar($('bib'), false); mostrar($('serie'), false); mostrar($('ajustes'), false); mostrar($('emparejar'), false); mostrar($('buscar'), false); mostrar($('parrilla'), false); mostrar($('inicio'), false);
     if (id === 'inicio') abrirInicio();
     else if (id === 'directo') { reanudarVivo(); abrirGuia(); }

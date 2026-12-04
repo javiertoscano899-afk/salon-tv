@@ -328,6 +328,19 @@
   .iAviso .iEnEm { margin-top: 44px; font-size: 14px; font-weight: bold; color: #fff; line-height: 18px; }
   .iBell { font-size: 12px; font-weight: bold; color: #f5b942; letter-spacing: 1px; }
   .iFila.foco .iCan.sel { box-shadow: 0 0 0 3px #07090d, 0 0 0 7px #fff; background: #1c2434; }
+  /* ---------- YouTube ---------- */
+  #yt { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #000; z-index: 12; }
+  #ytPlayer { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; pointer-events: none; }
+  #ytBarra { position: absolute; left: 0; bottom: 0; width: 1280px; height: 190px; padding: 0 60px; box-sizing: border-box;
+             background: linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0.6) 60%, rgba(0,0,0,0)); }
+  .ytTit { margin-top: 52px; font-size: 30px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ytSub { font-size: 17px; color: #c0c7d2; margin-top: 4px; }
+  .ytLinea { margin-top: 14px; white-space: nowrap; font-size: 16px; color: #c0c7d2; }
+  .ytLinea span { display: inline-block; width: 70px; vertical-align: middle; }
+  .ytLinea span + .ytPb + span { text-align: right; }
+  .ytPb { display: inline-block; width: 1000px; height: 5px; background: rgba(255,255,255,0.25); border-radius: 3px; vertical-align: middle; }
+  .ytPb div { height: 5px; background: #ff3b30; border-radius: 3px; }
+  .ytAyuda { position: absolute; right: 60px; top: 60px; font-size: 15px; color: #8f98a8; }
 </style>
 </head>
 <body>
@@ -420,6 +433,7 @@
   </div>
 </div>
 <div id="numero" class="oculto"></div>
+<div id="yt" class="oculto"><div id="ytPlayer"></div><div id="ytBarra" class="oculto"></div></div>
 <div id="aviso" class="oculto"></div>
 
 <div id="emparejar" class="oculto">
@@ -453,6 +467,6 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261204-0250"></script>
+<script src="salon.js?v=20261204-0314"></script>
 </body>
 </html>
