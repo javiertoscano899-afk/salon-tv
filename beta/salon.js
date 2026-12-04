@@ -1284,30 +1284,23 @@
   function anio(t) { var m = /(\d{4})/.exec(String(t || '')); return m ? m[1] : ''; }
   function nota(n) { return n ? '<span class="nota">★ ' + n.toFixed(1) + '</span>' : ''; }
 
-  // ---- ordenar: un único interruptor «★ Mejor valoradas» que, activado, se aplica a TODAS las listas por las que
-  //   te muevas (uno para Películas y otro para Series). Sin él: recién añadidas primero.
-  var valoradas = almacen.leer('valoradas2', {});            // 'pelis' | 'series' -> true
-  function claveValoradas() { return bib.modo; }
-  function porValoracion() { return !!valoradas[claveValoradas()]; }
-  function nombreOrden() { return '★ Mejor valoradas' + (porValoracion() ? ' ✓' : ''); }
   function anioNombre(t) { var m = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return m ? m[1] : ''; }
-  // Orden estable: con el interruptor, mejor nota primero (sin nota, al final); si no, recién añadidas primero.
-  function ordenar(l) {
-    var v = porValoracion(), r = l.map(function (x, i) { x._i = i; return x; });
-    if (bib.listaId === '*seguir' && !v) return r;            // «Seguir viendo»: lo último que viste primero
-    r.sort(function (a, b) { return (v ? (b.nota || 0) - (a.nota || 0) || (b.fecha || 0) - (a.fecha || 0) : (b.fecha || 0) - (a.fecha || 0)) || a._i - b._i; });
-    return r;
+  // Orden de las listas (sin botón): mezcla nota y novedad, para que arriba salga lo bueno y reciente.
+  //  · Cada año de antigüedad (respecto a lo más nuevo de la lista) resta medio punto, como mucho 2.
+  //  · Un 10 «perfecto» casi siempre es una nota con muy pocos votos: cuenta como 6,5. Sin nota: 5,5.
+  //  · «Seguir viendo» no se reordena: lo último que viste, primero.
+  function puntuacion(x, reciente) {
+    var n = x.nota || 0, efectiva = !n ? 5.5 : n >= 9.6 ? 6.5 : n;
+    var anios = reciente && x.fecha ? (reciente - x.fecha) / 31536000 : 0;
+    return efectiva - Math.min(2, Math.max(0, anios) * 0.5);
   }
-  function ponerNombreOrden() { for (var q = 0; q < bib.cats.length; q++) if (bib.cats[q].id === '*orden') bib.cats[q].nombre = nombreOrden(); }
-  function cambiarOrden() {
-    var k = claveValoradas();
-    if (valoradas[k]) delete valoradas[k]; else valoradas[k] = true;
-    almacen.guardar('valoradas2', valoradas);
-    ponerNombreOrden();
-    bib.items = ordenar(bib.base || []); bib.sel = 0; bib.fIni = 0;
-    bib.estado = bib.items.length ? '' : 'Categoría vacía';
-    log('biblioteca orden · valoradas=' + porValoracion());
-    pintarBib();
+  function ordenar(l) {
+    var r = l.map(function (x, i) { x._i = i; return x; });
+    if (bib.listaId === '*seguir') return r;
+    var reciente = 0; for (var i = 0; i < r.length; i++) if (r[i].fecha > reciente) reciente = r[i].fecha;
+    for (var j = 0; j < r.length; j++) r[j]._p = puntuacion(r[j], reciente);
+    r.sort(function (a, b) { return (b._p - a._p) || (b.fecha || 0) - (a.fecha || 0) || a._i - b._i; });
+    return r;
   }
 
   function abrirBib(modo) {
@@ -1324,7 +1317,7 @@
     var t = ++bib.pedido;
     pedir(modo === 'pelis' ? 'get_vod_categories' : 'get_series_categories', function (lc) {
       if (t !== bib.pedido) return;
-      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: modo === 'pelis' ? 'Todas' : 'Todas' }, { id: '*orden', nombre: '★ Mejor valoradas' }];
+      bib.cats = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: modo === 'pelis' ? 'Todas' : 'Todas' }];
       for (var i = 0; i < (lc || []).length; i++) bib.cats.push({ id: String(lc[i].category_id), nombre: limpiarNombre(lc[i].category_name) });
       log('biblioteca ' + modo + ' · categorías=' + (lc || []).length);
       bib.ci = listaSeguir().length ? 0 : 1;                       // sin nada a medias: «Todas»
@@ -1353,10 +1346,9 @@
   function cargarItems() {
     clearTimeout(tCat);
     var cat = bib.cats[bib.ci];
-    if (cat && cat.id === '*orden') { pintarBib(); return; }      // sobre «★ Mejor valoradas» se sigue viendo la lista anterior
     bib.items = []; bib.base = []; bib.sel = 0; bib.fIni = 0;
     if (!cat) { pintarBib(); return; }
-    bib.listaId = cat.id; ponerNombreOrden();                     // el interruptor muestra el estado de ESTA lista
+    bib.listaId = cat.id;
     if (cat.id === '*seguir') { bib.base = listaSeguir(); bib.items = bib.base.slice(); bib.estado = bib.items.length ? '' : 'Aquí aparecerá lo que dejes a medias.'; pintarBib(); return; }
     if (cat.id === '*todas') {
       // Todo el catálogo: sale del índice del buscador (se descarga por categorías y se guarda 24 h).
@@ -1413,7 +1405,7 @@
     for (;;) { var s = 0; for (var i = bib.cIni; i <= bib.ci; i++) s += w(i) + 8; if (s <= MAX || bib.cIni >= bib.ci) break; bib.cIni++; }
     for (var j = bib.cIni; j < bib.cats.length; j++) {
       ancho += w(j) + 8; if (ancho > MAX + 200) break;
-      h += '<div class="chip' + (j === bib.ci || (bib.cats[j].id === '*orden' && porValoracion()) ? ' act' : '') + (j === bib.ci ? ' sel' : '') + '">' + esc(bib.cats[j].nombre) + '</div>';
+      h += '<div class="chip' + (j === bib.ci ? ' act' : '') + (j === bib.ci ? ' sel' : '') + '">' + esc(bib.cats[j].nombre) + '</div>';
     }
     $('chips').innerHTML = h;
     $('chips').className = bib.zona === 'chips' && !tabs.foco ? 'foco' : '';
@@ -1490,13 +1482,13 @@
 
   function teclaBib(k) {
     if (tabs.foco) { if (teclaTabs(k) === 'bajar') { bib.zona = 'chips'; pintarBib(); } return; }
-    if (k === 'atras') { cerrarBib(); return; }
+    // ATRÁS desde la cuadrícula: sube a las categorías (con la que estabas mirando marcada); desde ahí, sale.
+    if (k === 'atras') { if (bib.zona === 'grid' && bib.cats.length) { bib.zona = 'chips'; pintarBib(); } else cerrarBib(); return; }
     var n = bib.items.length;
     if (bib.zona === 'chips') {
       if (k === 'izquierda' && bib.ci > 0) { bib.ci--; cargarItems(); }
       else if (k === 'derecha' && bib.ci < bib.cats.length - 1) { bib.ci++; cargarItems(); }
       else if (k === 'arriba') { tabs.foco = true; pintarTabs(); pintarBib(); }
-      else if (k === 'ok' && bib.cats[bib.ci] && bib.cats[bib.ci].id === '*orden') cambiarOrden();
       else if ((k === 'abajo' || k === 'ok') && n) { bib.zona = 'grid'; pintarBib(); }
       return;
     }
@@ -1548,7 +1540,27 @@
       else for (i = 0; i < e.length; i++) meter(e[i], '');
     } else if (e && typeof e === 'object') { for (k in e) meter(e[k], /^\d+$/.test(k) ? k : ''); }
     for (k in r) r[k].sort(function (a, b) { return (parseInt(a.episode_num, 10) || 0) - (parseInt(b.episode_num, 10) || 0); });
+    for (k in r) r[k] = quitarEpisodiosRepetidos(r[k], function (ep) { return (progreso['e' + ep.id] ? 100 : 0) + (compatible({ ext: ep.container_extension }) ? 10 : 0) + ((ep.info && ep.info.video && ep.info.video.height) || 0) / 10000; });
     return r;
+  }
+
+  // El servidor a veces repite capítulos (mismo episodio en dos calidades, o subido dos veces). De cada uno se deja uno:
+  // el que ya tenías empezado; si no, uno que la tele pueda reproducir; si no, el de más resolución.
+  function claveEpisodio(ep) {
+    var n = parseInt(ep.episode_num, 10), m;
+    if (n) return (parseInt(ep.season, 10) || '') + 'x' + n;
+    m = /\bS(\d{1,2})\s*E(\d{1,3})\b/i.exec(String(ep.title || ''));
+    if (m) return parseInt(m[1], 10) + 'x' + parseInt(m[2], 10);
+    return 't' + String(ep.title || ep.id).toLowerCase().replace(/[^a-z0-9ñ]+/g, '');
+  }
+  function quitarEpisodiosRepetidos(lista, puntos) {
+    var mejor = {}, orden = [];
+    for (var i = 0; i < lista.length; i++) {
+      var ep = lista[i], k = claveEpisodio(ep), p = puntos(ep);
+      if (!(k in mejor)) { orden.push(k); mejor[k] = { ep: ep, p: p }; }
+      else if (p > mejor[k].p) mejor[k] = { ep: ep, p: p };
+    }
+    return orden.map(function (k) { return mejor[k].ep; });
   }
 
   function abrirSerie(it, irA) {
@@ -3061,7 +3073,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0228';
+  var VERSION = '20261204-0243';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

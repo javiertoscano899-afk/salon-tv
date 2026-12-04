@@ -463,21 +463,15 @@
   function anio(t) { var x = /(\d{4})/.exec(String(t || '')); return x ? x[1] : ''; }
   var B = { pelis: { cats: null, sel: leer('elterron.pcat', '*seguir'), listas: {}, cargando: false },
             series: { cats: null, sel: leer('elterron.scat', '*seguir'), listas: {}, cargando: false } };
-  // Un único interruptor «★ Mejor valoradas»: activado, vale para todas las listas (como en la tele).
-  var valoradasM = leer('elterron.valoradas2', {});
-  function porValoracionM(modo) { return !!valoradasM[modo]; }
   function anioNombre(t) { var x = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return x ? x[1] : ''; }
-  // Mismo criterio que la tele: orden estable y lo que no tiene dato, al final.
+  // Mismo orden que la tele (sin botón): mezcla nota y novedad; un 10 «perfecto» cuenta 6,5; sin nota, 5,5.
   function ordenarM(l, modo, esSeguir) {
-    var v = porValoracionM(modo), r = l.map(function (x, i) { x._i = i; return x; });
-    if (esSeguir && !v) return r;
-    r.sort(function (a, c) { return (v ? (c.nota || 0) - (a.nota || 0) || (c.fecha || 0) - (a.fecha || 0) : (c.fecha || 0) - (a.fecha || 0)) || a._i - c._i; });
+    var r = l.map(function (x, i) { x._i = i; return x; });
+    if (esSeguir) return r;
+    var rec = 0; r.forEach(function (x) { if (x.fecha > rec) rec = x.fecha; });
+    r.forEach(function (x) { var n = x.nota || 0, ef = !n ? 5.5 : n >= 9.6 ? 6.5 : n, an = rec && x.fecha ? (rec - x.fecha) / 31536000 : 0; x._p = ef - Math.min(2, Math.max(0, an) * 0.5); });
+    r.sort(function (a, c) { return (c._p - a._p) || (c.fecha || 0) - (a.fecha || 0) || a._i - c._i; });
     return r;
-  }
-  function alternarValoradas(modo) {
-    if (valoradasM[modo]) delete valoradasM[modo]; else valoradasM[modo] = true;
-    guardar('elterron.valoradas2', valoradasM);
-    B[modo].limite = 240; pintarBibM(modo); window.scrollTo(0, 0);
   }
   function nodos(modo) { return modo === 'pelis' ? { C: $('pCats'), L: $('pLista') } : { C: $('sCats'), L: $('sLista') }; }
   function abrirBibM(modo) {
@@ -498,7 +492,7 @@
   function pintarBibM(modo) {
     var b = B[modo], n = nodos(modo);
     if (!cuenta) { n.C.innerHTML = ''; n.L.innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); return; }
-    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: 'Todas' }].concat(b.cats || []), h = '<button class="chip orden' + (porValoracionM(modo) ? ' on' : '') + '" data-orden="1">★ Mejor valoradas' + (porValoracionM(modo) ? ' ✓' : '') + '</button>';
+    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: 'Todas' }].concat(b.cats || []), h = '';
     for (var i = 0; i < cs.length; i++) h += '<button class="chip' + (cs[i].id === b.sel ? ' on' : '') + '" data-c="' + esc(cs[i].id) + '">' + esc(cs[i].nombre) + '</button>';
     n.C.innerHTML = h;
     var items;
@@ -550,7 +544,7 @@
   }
   ['pelis', 'series'].forEach(function (modo) {
     var n = nodos(modo);
-    n.C.addEventListener('click', function (e) { if (e.target.closest('[data-orden]')) { alternarValoradas(modo); vibrar(); return; } var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); B[modo].limite = 240; guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
+    n.C.addEventListener('click', function (e) { var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); B[modo].limite = 240; guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
     n.L.addEventListener('click', function (e) { if (e.target.closest('[data-mas]')) { B[modo].limite = (B[modo].limite || 240) + 240; var y = window.scrollY; pintarBibM(modo); window.scrollTo(0, y); vibrar(); return; }
       var c = e.target.closest('.it'); if (!c || !n.L._items) return; var it = n.L._items[+c.getAttribute('data-i')]; vibrar();
       if (it.tipo === 'serie') abrirFichaSerie(it); else if (it.tipo === 'ep') abrirFichaSerie({ id: it.sid, nombre: it.serie, img: it.img }, it.k); else abrirFichaPeli(it); });
@@ -637,6 +631,24 @@
   }
   // Mismo criterio que la tele para leer las temporadas (el servidor las manda de varias formas).
   function esLista(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
+  // El servidor a veces repite capítulos (mismo episodio en dos calidades, o subido dos veces). De cada uno se deja uno:
+  // el que ya tenías empezado; si no, uno que la tele pueda reproducir; si no, el de más resolución.
+  function claveEpisodio(ep) {
+    var n = parseInt(ep.episode_num, 10), m;
+    if (n) return (parseInt(ep.season, 10) || '') + 'x' + n;
+    m = /\bS(\d{1,2})\s*E(\d{1,3})\b/i.exec(String(ep.title || ''));
+    if (m) return parseInt(m[1], 10) + 'x' + parseInt(m[2], 10);
+    return 't' + String(ep.title || ep.id).toLowerCase().replace(/[^a-z0-9ñ]+/g, '');
+  }
+  function quitarEpisodiosRepetidos(lista, puntos) {
+    var mejor = {}, orden = [];
+    for (var i = 0; i < lista.length; i++) {
+      var ep = lista[i], k = claveEpisodio(ep), p = puntos(ep);
+      if (!(k in mejor)) { orden.push(k); mejor[k] = { ep: ep, p: p }; }
+      else if (p > mejor[k].p) mejor[k] = { ep: ep, p: p };
+    }
+    return orden.map(function (k) { return mejor[k].ep; });
+  }
   function normalizarEpisodios(e) {
     var r = {}, k, i;
     function meter(ep, temp) {
@@ -654,6 +666,7 @@
       if (hay) { for (i = 0; i < e.length; i++) meter(e[i], esLista(e[i]) ? grupo(e[i], String(i + 1)) : ''); } else for (i = 0; i < e.length; i++) meter(e[i], ''); }
     else if (e && typeof e === 'object') { for (k in e) meter(e[k], /^\d+$/.test(k) ? k : ''); }
     for (k in r) r[k].sort(function (a, b) { return (parseInt(a.episode_num, 10) || 0) - (parseInt(b.episode_num, 10) || 0); });
+    for (k in r) r[k] = quitarEpisodiosRepetidos(r[k], function (ep) { return (/^(mp4|mkv|m4v|mov|ts|m3u8)$/i.test(ep.container_extension || '') ? 10 : 0) + ((ep.info && ep.info.video && ep.info.video.height) || 0) / 10000; });
     return r;
   }
 
