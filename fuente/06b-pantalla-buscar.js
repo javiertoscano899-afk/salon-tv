@@ -135,7 +135,7 @@
     prepararIndice(function () { buscarAhora(); });
     pintarBuscar();
   }
-  function cerrarBuscar() { mostrar($('buscar'), false); ocultarTabs(); pantalla = 'tv'; reanudarVivo(); abrirGuia(); }
+  function cerrarBuscar() { mostrar($('buscar'), false); abrirInicio(); }
   function ponerConsulta(q) { busc.q = String(q).slice(0, 60); clearTimeout(busc.t); busc.t = setTimeout(buscarAhora, 150); pintarBuscar(); }
   function buscarAhora() {
     var r = buscarEnIndice((indice || []).concat(indiceCanales()), busc.q, 20), l = [];

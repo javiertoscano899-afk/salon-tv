@@ -56,6 +56,7 @@
     }
   }
   function abrirGuia() {
+    g.sobreCanal = false;
     construirCatsVista();
     var catIdx = 1;
     for (var z = 0; z < g.catsVista.length; z++) if (g.catsVista[z].id === zapCat) catIdx = z;
@@ -137,7 +138,11 @@
 
   function teclaGuia(k) {
     if (tabs.foco) { if (teclaTabs(k) === 'bajar') pintarGuia(); return; }
-    if (k === 'atras') { if (actual >= 0 && !vivoParado) cerrarGuia(); return; }
+    if (k === 'atras') {
+      if (g.sobreCanal && actual >= 0) { cerrarGuia(); return; }      // abierta con OK viendo un canal: se cierra y sigues viendo
+      if (g.col === 1) { g.col = 0; pintarGuia(); } else abrirInicio();  // pestaña «En directo»: canales → categorías → Inicio
+      return;
+    }
     var paso = (k === 'canal+' ? -FILAS_CH : (k === 'canal-' ? FILAS_CH : 0));
     if (g.col === 0) {
       if (k === 'arriba' && g.cat === 0) { tabs.foco = true; pintarTabs(); pintarGuia(); return; }

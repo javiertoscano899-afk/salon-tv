@@ -20,7 +20,7 @@
     if (aj.editando) { try { aj.editando.blur(); } catch (e) {} aj.editando = null; }
     mostrar($('ajustes'), false);
     pantalla = 'tv';
-    if (canales.length) { reanudarVivo(); abrirGuia(); }
+    if (canales.length) abrirInicio();
   }
   function leerCampos() {
     var s = $('inServidor').value.replace(/^\s+|\s+$/g, '');
@@ -127,7 +127,7 @@
     if (pantalla === 'guia') { teclaGuia(k); return; }
     // Pantalla de TV
     if (!canales.length) { abrirAjustes(); return; }
-    if (k === 'ok' || k === 'izquierda') abrirGuia();
+    if (k === 'ok' || k === 'izquierda') { abrirGuia(); g.sobreCanal = true; }
     else if (k === 'arriba' || k === 'canal+') zapear(1);
     else if (k === 'abajo' || k === 'canal-') zapear(-1);
     else if (k === 'atras') abrirInicio();          // ATRÁS viendo un canal = salir a Inicio (antes: canal anterior)

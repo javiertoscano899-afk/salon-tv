@@ -24,7 +24,7 @@
     log('parrilla · abierta · canales=' + par.lista.length);
     pintarParrilla();
   }
-  function cerrarParrilla() { mostrar($('parrilla'), false); ocultarTabs(); pantalla = 'tv'; reanudarVivo(); abrirGuia(); }
+  function cerrarParrilla() { mostrar($('parrilla'), false); abrirInicio(); }
 
   // ---- programación de un canal (hasta ~1 día por delante)
   function pedirEpgLargo(c) {

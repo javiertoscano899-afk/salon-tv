@@ -703,6 +703,7 @@
     }
   }
   function abrirGuia() {
+    g.sobreCanal = false;
     construirCatsVista();
     var catIdx = 1;
     for (var z = 0; z < g.catsVista.length; z++) if (g.catsVista[z].id === zapCat) catIdx = z;
@@ -784,7 +785,11 @@
 
   function teclaGuia(k) {
     if (tabs.foco) { if (teclaTabs(k) === 'bajar') pintarGuia(); return; }
-    if (k === 'atras') { if (actual >= 0 && !vivoParado) cerrarGuia(); return; }
+    if (k === 'atras') {
+      if (g.sobreCanal && actual >= 0) { cerrarGuia(); return; }      // abierta con OK viendo un canal: se cierra y sigues viendo
+      if (g.col === 1) { g.col = 0; pintarGuia(); } else abrirInicio();  // pestaña «En directo»: canales → categorías → Inicio
+      return;
+    }
     var paso = (k === 'canal+' ? -FILAS_CH : (k === 'canal-' ? FILAS_CH : 0));
     if (g.col === 0) {
       if (k === 'arriba' && g.cat === 0) { tabs.foco = true; pintarTabs(); pintarGuia(); return; }
@@ -840,7 +845,7 @@
     log('parrilla · abierta · canales=' + par.lista.length);
     pintarParrilla();
   }
-  function cerrarParrilla() { mostrar($('parrilla'), false); ocultarTabs(); pantalla = 'tv'; reanudarVivo(); abrirGuia(); }
+  function cerrarParrilla() { mostrar($('parrilla'), false); abrirInicio(); }
 
   // ---- programación de un canal (hasta ~1 día por delante)
   function pedirEpgLargo(c) {
@@ -1324,12 +1329,7 @@
       cargarItems();
     }, function (m) { if (t === bib.pedido) { bib.estado = '✘ ' + m; pintarBib(); } });
   }
-  function cerrarBib() {
-    mostrar($('bib'), false); ocultarTabs();
-    pantalla = 'tv';
-    reanudarVivo();
-    abrirGuia();
-  }
+  function cerrarBib() { mostrar($('bib'), false); abrirInicio(); }
 
   function listaSeguir() {
     var l = [];
@@ -1554,13 +1554,22 @@
     return 't' + String(ep.title || ep.id).toLowerCase().replace(/[^a-z0-9ñ]+/g, '');
   }
   function quitarEpisodiosRepetidos(lista, puntos) {
-    var mejor = {}, orden = [];
-    for (var i = 0; i < lista.length; i++) {
-      var ep = lista[i], k = claveEpisodio(ep), p = puntos(ep);
-      if (!(k in mejor)) { orden.push(k); mejor[k] = { ep: ep, p: p }; }
-      else if (p > mejor[k].p) mejor[k] = { ep: ep, p: p };
+    function pasada(l, clave) {
+      var mejor = {}, orden = [];
+      for (var i = 0; i < l.length; i++) {
+        var ep = l[i], k = clave(ep), p = puntos(ep);
+        if (!(k in mejor)) { orden.push(k); mejor[k] = { ep: ep, p: p }; }
+        else if (p > mejor[k].p) mejor[k] = { ep: ep, p: p };
+      }
+      return orden.map(function (k) { return mejor[k].ep; });
     }
-    return orden.map(function (k) { return mejor[k].ep; });
+    function titulo(ep) { return String(ep.title || '').toLowerCase().replace(/[^a-z0-9ñáéíóúü]+/g, ''); }
+    // 1) mismo número de capítulo; 2) mismo título (el servidor a veces los sube otra vez con otro número).
+    var r = pasada(lista, claveEpisodio), distintos = {}, n = 0;
+    // El título solo sirve si identifica al capítulo: si casi todos se llaman igual (p. ej. el nombre de la serie), no se usa.
+    for (var j = 0; j < r.length; j++) { var t = titulo(r[j]); if (t && !distintos[t]) { distintos[t] = 1; n++; } }
+    if (n >= Math.max(2, r.length / 2)) r = pasada(r, function (ep) { return titulo(ep) || 'id' + ep.id; });
+    return r;
   }
 
   function abrirSerie(it, irA) {
@@ -2346,7 +2355,7 @@
     prepararIndice(function () { buscarAhora(); });
     pintarBuscar();
   }
-  function cerrarBuscar() { mostrar($('buscar'), false); ocultarTabs(); pantalla = 'tv'; reanudarVivo(); abrirGuia(); }
+  function cerrarBuscar() { mostrar($('buscar'), false); abrirInicio(); }
   function ponerConsulta(q) { busc.q = String(q).slice(0, 60); clearTimeout(busc.t); busc.t = setTimeout(buscarAhora, 150); pintarBuscar(); }
   function buscarAhora() {
     var r = buscarEnIndice((indice || []).concat(indiceCanales()), busc.q, 20), l = [];
@@ -2927,7 +2936,7 @@
     if (aj.editando) { try { aj.editando.blur(); } catch (e) {} aj.editando = null; }
     mostrar($('ajustes'), false);
     pantalla = 'tv';
-    if (canales.length) { reanudarVivo(); abrirGuia(); }
+    if (canales.length) abrirInicio();
   }
   function leerCampos() {
     var s = $('inServidor').value.replace(/^\s+|\s+$/g, '');
@@ -3034,7 +3043,7 @@
     if (pantalla === 'guia') { teclaGuia(k); return; }
     // Pantalla de TV
     if (!canales.length) { abrirAjustes(); return; }
-    if (k === 'ok' || k === 'izquierda') abrirGuia();
+    if (k === 'ok' || k === 'izquierda') { abrirGuia(); g.sobreCanal = true; }
     else if (k === 'arriba' || k === 'canal+') zapear(1);
     else if (k === 'abajo' || k === 'canal-') zapear(-1);
     else if (k === 'atras') abrirInicio();          // ATRÁS viendo un canal = salir a Inicio (antes: canal anterior)
@@ -3073,7 +3082,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0243';
+  var VERSION = '20261204-0250';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

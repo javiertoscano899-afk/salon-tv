@@ -641,13 +641,22 @@
     return 't' + String(ep.title || ep.id).toLowerCase().replace(/[^a-z0-9ñ]+/g, '');
   }
   function quitarEpisodiosRepetidos(lista, puntos) {
-    var mejor = {}, orden = [];
-    for (var i = 0; i < lista.length; i++) {
-      var ep = lista[i], k = claveEpisodio(ep), p = puntos(ep);
-      if (!(k in mejor)) { orden.push(k); mejor[k] = { ep: ep, p: p }; }
-      else if (p > mejor[k].p) mejor[k] = { ep: ep, p: p };
+    function pasada(l, clave) {
+      var mejor = {}, orden = [];
+      for (var i = 0; i < l.length; i++) {
+        var ep = l[i], k = clave(ep), p = puntos(ep);
+        if (!(k in mejor)) { orden.push(k); mejor[k] = { ep: ep, p: p }; }
+        else if (p > mejor[k].p) mejor[k] = { ep: ep, p: p };
+      }
+      return orden.map(function (k) { return mejor[k].ep; });
     }
-    return orden.map(function (k) { return mejor[k].ep; });
+    function titulo(ep) { return String(ep.title || '').toLowerCase().replace(/[^a-z0-9ñáéíóúü]+/g, ''); }
+    // 1) mismo número de capítulo; 2) mismo título (el servidor a veces los sube otra vez con otro número).
+    var r = pasada(lista, claveEpisodio), distintos = {}, n = 0;
+    // El título solo sirve si identifica al capítulo: si casi todos se llaman igual (p. ej. el nombre de la serie), no se usa.
+    for (var j = 0; j < r.length; j++) { var t = titulo(r[j]); if (t && !distintos[t]) { distintos[t] = 1; n++; } }
+    if (n >= Math.max(2, r.length / 2)) r = pasada(r, function (ep) { return titulo(ep) || 'id' + ep.id; });
+    return r;
   }
   function normalizarEpisodios(e) {
     var r = {}, k, i;
