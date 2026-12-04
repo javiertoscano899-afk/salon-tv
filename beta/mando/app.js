@@ -61,12 +61,46 @@
   var demo = /[#&]demo=(\w+)/.exec(location.hash || '');
 
   // ================================================================ emparejamiento y conexión con la tele
+  // Varias teles: el móvil recuerda todas las emparejadas ({ i, k, nombre }) y manda a la elegida.
+  var TELES = 'elterron.teles', ACTUAL = 'elterron.teleActual';
+  var teles = leer(TELES, null), actual = leer(ACTUAL, 0);
+  if (!teles) { var viejo = leer(GUARDA.enlace, null); teles = viejo ? [{ i: viejo.i, k: viejo.k, nombre: '' }] : []; }
   var m = /[#&]i=([A-Za-z0-9_-]+)&k=([A-Za-z0-9_-]+)/.exec(location.hash || ''), enlace = null;
-  if (m) { enlace = { i: m[1], k: m[2] }; guardar(GUARDA.enlace, enlace); history.replaceState(null, '', location.pathname); }
-  else enlace = leer(GUARDA.enlace, null);
+  if (m) {   // código nuevo escaneado: se añade (o se actualiza su clave) y pasa a ser la elegida
+    var ya = -1; teles.forEach(function (t, j) { if (t.i === m[1]) ya = j; });
+    if (ya < 0) { teles.push({ i: m[1], k: m[2], nombre: '' }); ya = teles.length - 1; } else teles[ya].k = m[2];
+    actual = ya; history.replaceState(null, '', location.pathname);
+  }
+  actual = Math.max(0, Math.min(actual, teles.length - 1));
+  guardar(TELES, teles); guardar(ACTUAL, actual);
+  enlace = teles[actual] || null;
+  if (enlace) guardar(GUARDA.enlace, { i: enlace.i, k: enlace.k });
+  function nombreTele(t, j) { return t.nombre || 'Tele ' + (j + 1); }
+  function ponerNombreTele(marca) {   // la tele dice su marca (LG/Hisense) la primera vez que contesta
+    if (!enlace || enlace.nombre || !marca) return;
+    var n = marca, iguales = teles.filter(function (t) { return t !== enlace && t.nombre && t.nombre.indexOf(marca) === 0; }).length;
+    if (iguales) n += ' ' + (iguales + 1);
+    enlace.nombre = n; guardar(TELES, teles);
+  }
+  function cambiarTele(j) { guardar(ACTUAL, j); guardar(GUARDA.enlace, { i: teles[j].i, k: teles[j].k }); location.replace(location.pathname); }
+  function pintarTeles() {
+    $('telesLista').innerHTML = teles.map(function (t, j) {
+      return '<div class="teleFila' + (j === actual ? ' si' : '') + '" data-j="' + j + '"><span class="n">📺 ' + esc(nombreTele(t, j)) + '</span>' +
+        (j === actual ? '<span class="x">elegida</span>' : '<span class="x">tocar para elegir</span>') + '</div>';
+    }).join('');
+    [].forEach.call(document.querySelectorAll('.teleFila'), function (f) {
+      f.addEventListener('click', function () { var j = +f.getAttribute('data-j'); vibrar(); if (j === actual) { $('teles').className = 'capa'; return; } cambiarTele(j); });
+    });
+  }
   var clave = null, con = null, idx = 0, teleVista = 0, tHola = null;
   function tema(x) { return 'elterron/v1/' + enlace.i + '/' + x; }
-  function estado(clase, txt) { $('punto').className = clase; $('estadoTxt').textContent = txt; }
+  function estado(clase, txt) {
+    $('punto').className = clase;
+    $('estadoTxt').innerHTML = (teles.length > 1 && enlace ? '<b>' + esc(nombreTele(enlace, actual)) + '</b> · ' : '') + esc(txt);
+    $('flechaTele').style.display = teles.length > 1 ? '' : 'none';
+  }
+  $('estado').addEventListener('click', function () { if (!teles.length) return; pintarTeles(); $('teles').className = 'capa si'; vibrar(); });
+  $('telesCerrar').addEventListener('click', function () { $('teles').className = 'capa'; });
   function conectar() {
     var url = E.SERVIDORES[idx % E.SERVIDORES.length], abierto = false, yo;
     estado('espera', 'Conectando…');
@@ -109,7 +143,7 @@
   var firmaAvisos = '';
   function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); }
     var fa = (s.avisos || []).join(','); if (fa !== firmaAvisos) { firmaAvisos = fa; setTimeout(function () { var fs = document.querySelectorAll('.gFila'); for (var i = 0; i < fs.length; i++) { var e = epgP[fs[i].getAttribute('data-s')]; if (e) pintarFilaP(fs[i], e.l); } }, 0); }
-    est = s; recibido = Date.now(); teleVista = Date.now();
+    est = s; recibido = Date.now(); teleVista = Date.now(); ponerNombreTele(s.tele);
     // La tele aún no tiene la clave de YouTube y este móvil sí: se la pasa (va cifrada, como todo lo demás).
     if (s.ytk === false && leer(YTK, '') && Date.now() - ytClaveEnviada > 20000) { ytClaveEnviada = Date.now(); enviar({ t: 'ytclave', k: leer(YTK, '') }); }
     if (s.ytc === false && leer(YTC, null) && Date.now() - ytCliEnviado > 20000) { ytCliEnviado = Date.now(); var cl = leer(YTC, null); enviar({ t: 'ytcliente', id: cl.id, secreto: cl.secreto }); }
@@ -982,8 +1016,12 @@
     olvidarCuenta(); B.pelis.cats = B.series.cats = null; B.pelis.listas = {}; B.series.listas = {}; pintarAjMovil(); $('ajMovil').className = 'capa';
   });
   $('ajOlvidar').addEventListener('click', function () {
-    if (!confirm('¿Olvidar el emparejamiento? Este móvil dejará de funcionar como mando hasta que vuelvas a escanear el código de la tele. También se borrarán los datos de la cuenta.')) return;
-    [GUARDA.enlace, GUARDA.cuenta, GUARDA.canales, GUARDA.cat, GUARDA.vista, 'elterron.pcat', 'elterron.scat'].forEach(borrar);
+    var otras = teles.length > 1;
+    if (!confirm(otras ? '¿Olvidar la ' + nombreTele(enlace, actual) + '? Para volver a usarla habrá que escanear su código otra vez. Las demás teles se quedan.'
+                       : '¿Olvidar el emparejamiento? Este móvil dejará de funcionar como mando hasta que vuelvas a escanear el código de la tele. También se borrarán los datos de la cuenta.')) return;
+    teles.splice(actual, 1); guardar(TELES, teles); guardar(ACTUAL, 0);
+    if (otras) { borrar(GUARDA.enlace); try { con && con.cerrar(); } catch (e) {} location.replace(location.pathname); return; }
+    [GUARDA.enlace, GUARDA.cuenta, GUARDA.canales, GUARDA.cat, GUARDA.vista, 'elterron.pcat', 'elterron.scat', TELES, ACTUAL].forEach(borrar);
     try { con && con.cerrar(); } catch (e) {}
     location.replace(location.pathname);
   });
