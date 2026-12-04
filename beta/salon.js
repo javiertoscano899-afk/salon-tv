@@ -1027,6 +1027,9 @@
                pct: p.d ? 100 * p.t / p.d : 0, t: p.t, seguir: true });
     }
     l.sort(function (a, b) { return b.ts - a.ts; });
+    // De cada serie, solo el último capítulo que estabas viendo.
+    var vistas = {};
+    l = l.filter(function (x) { if (x.tipo !== 'ep' || !x.sid) return true; if (vistas[x.sid]) return false; vistas[x.sid] = 1; return true; });
     return l.slice(0, POR_FILA);
   }
   function filaCanales() {
@@ -1053,6 +1056,9 @@
     for (var i = 0; i < indice.length; i++) if (indice[i].tipo === tipo) l.push(indice[i]);
     if (orden === 'fecha') l.sort(function (a, b) { return (b.fecha || 0) - (a.fecha || 0); });
     else { l = l.filter(function (x) { return x.img; }); l.sort(function (a, b) { return (b.nota || 0) - (a.nota || 0) || (b.fecha || 0) - (a.fecha || 0); }); }
+    // El servidor repite títulos (misma película en varias categorías o calidades): uno de cada.
+    var vistos = {};
+    l = l.filter(function (x) { var c = String(x.nombre || '').toLowerCase().replace(/[^a-z0-9ñáéíóúü]+/g, ''); if (vistos[c]) return false; vistos[c] = 1; return true; });
     return l.slice(0, POR_FILA).map(function (x) {
       return { clase: 'poster', tipo: tipo, nombre: x.nombre, id: x.id, ext: x.ext, k: x.k, img: x.img, nota: x.nota, anio: x.anio };
     });
@@ -1169,6 +1175,17 @@
     var hh = parseInt(d[1], 10), mm = parseInt(d[2], 10);
     return (hh ? hh + ' h ' : '') + (mm ? mm + ' min' : '');
   }
+  // Géneros: el servidor los manda a veces en inglés (TMDB). Se traducen los habituales y se dejan dos como mucho.
+  var GENEROS = { 'action & adventure': 'Acción y aventura', 'action': 'Acción', 'adventure': 'Aventura', 'animation': 'Animación', 'comedy': 'Comedia',
+    'crime': 'Crimen', 'documentary': 'Documental', 'drama': 'Drama', 'family': 'Familia', 'fantasy': 'Fantasía', 'history': 'Historia', 'horror': 'Terror',
+    'kids': 'Infantil', 'music': 'Música', 'mystery': 'Misterio', 'news': 'Noticias', 'reality': 'Telerrealidad', 'romance': 'Romance',
+    'sci-fi & fantasy': 'Ciencia ficción y fantasía', 'science fiction': 'Ciencia ficción', 'soap': 'Telenovela', 'talk': 'Entrevistas',
+    'thriller': 'Suspense', 'tv movie': 'Película de TV', 'war': 'Bélica', 'war & politics': 'Bélica y política', 'western': 'Wéstern' };
+  function generos(g) {
+    var l = String(g).split(/\s*[,\/|]\s*/), r = [];
+    for (var i = 0; i < l.length && r.length < 2; i++) { var x = l[i].replace(/^\s+|\s+$/g, ''); if (x) r.push(GENEROS[x.toLowerCase()] || x); }
+    return r.join(' · ');
+  }
   function pintarHeroInicio() {
     var F = ini.filas, fila = F[ini.f], it = fila && fila.items[ini.sel[ini.f]];
     var sup = '', t = '', meta = [], desc = '', acc = '', fondo = '', poster = '', logo = '', tono = '';
@@ -1198,7 +1215,7 @@
       if (it.nota || (inf && parseFloat(inf.rating))) meta.push('<span class="iNota">★ ' + (it.nota || parseFloat(inf.rating)).toFixed(1).replace('.', ',') + '</span>');
       var a = (inf && anio(inf.releasedate || inf.releaseDate)) || it.anio; if (a) meta.push(a);
       var du = it.tipo === 'peli' && duracionTexto(inf); if (du) meta.push(du);
-      if (inf && inf.genre) meta.push(esc(String(inf.genre).split(/\s*[,\/]\s*/).slice(0, 2).join(' · ')));
+      if (inf && inf.genre) meta.push(esc(generos(inf.genre)));
       if (ep) { var m = /S(\d+)E(\d+)/i.exec(it.nombre || ''); meta.push(m ? 'T' + parseInt(m[1], 10) + ' · E' + parseInt(m[2], 10) : esc(it.nombre)); }
       if (!compatible(it)) meta.push('<span style="color:#ff8a80">Formato ' + esc(String(it.ext).toUpperCase()) + ' no compatible</span>');
       desc = inf ? inf.plot || inf.description || '' : '';
@@ -3036,7 +3053,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0148';
+  var VERSION = '20261204-0155';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
