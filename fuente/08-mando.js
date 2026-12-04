@@ -74,6 +74,10 @@
       procesarTecla(m.k);
     } else if (m.t === 'ytclave' && typeof m.k === 'string') {
       guardarClaveYt(m.k);           // nunca va al registro
+    } else if (m.t === 'ytcliente' && typeof m.id === 'string' && typeof m.secreto === 'string') {
+      guardarClienteYt(m.id, m.secreto);   // nunca va al registro
+    } else if (m.t === 'ytsalir') {
+      cerrarSesionYt();
     } else if (m.t === 'ytbusqueda' && m.l && m.l.length !== undefined) {
       busquedaDesdeMovil(m);
     } else if (m.t === 'ver' && m.tipo === 'youtube' && typeof m.id === 'string') {
@@ -258,7 +262,7 @@
 
   // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
   function construirEstado() {
-    var s = { t: 'estado', pantalla: pantalla, tele: MARCA_TELE, apagar: puedeApagar, ytk: !!claveYt() };
+    var s = { t: 'estado', pantalla: pantalla, tele: MARCA_TELE, apagar: puedeApagar, ytk: !!claveYt(), ytc: !!clienteYt(), yts: sesionYt() };
     if ((pantalla === 'tv' || pantalla === 'guia' || pantalla === 'parrilla') && actual >= 0 && canales[actual] && !vivoParado && !vivoSilenciado) {
       var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
       s.vivo = { n: c.n, k: c.k, nombre: c.nombre, logo: c.logo || '', lista: nombreZap(), zap: zapCat };

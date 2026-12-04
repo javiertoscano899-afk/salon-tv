@@ -58,7 +58,9 @@
   function construirFilasYt() {
     var f = [], idAct = ytb.filas[ytb.f] && ytb.filas[ytb.f].id;
     if (ytb.busqueda && ytb.busqueda.l.length) f.push({ id: 'busq', titulo: 'Buscado en el móvil: «' + ytb.busqueda.q + '»', items: ytb.busqueda.l });
+    var fc = filaCuentaYt(); if (fc) f.push(fc);
     if (ytHist.length) f.push({ id: 'hist', titulo: 'Seguir viendo', items: ytHist.slice(0, 20), seguir: true });
+    if (sesionYt()) for (var c = 0; c < ytc.datos.filas.length; c++) f.push(ytc.datos.filas[c]);
     for (var i = 0; i < YT_CATS.length; i++) {
       var l = ytb.datos.c[YT_CATS[i].id];
       if (l && l.length) f.push({ id: 'c' + YT_CATS[i].id, titulo: YT_CATS[i].titulo, items: l });
@@ -78,6 +80,7 @@
     mostrarTabs('youtube');
     pintarYtb();
     cargarFilasYt();
+    cargarCuentaYt();
   }
   function cerrarYtb() { mostrar($('ytb'), false); }
 
@@ -104,7 +107,7 @@
   }
   function pintarYtb() {
     var F = ytb.filas, h = '';
-    if (!claveYt()) {
+    if (!claveYt() && !clienteYt()) {
       $('ybHero').innerHTML = '<div id="ybSup">YouTube</div><div id="ybTitulo">Falta un paso</div>' +
         '<div id="ybDesc">Abre la pestaña <b>YouTube</b> en el mando del móvil (con la clave ya puesta). La tele la recibirá sola, cifrada.</div>';
       $('ybFilas').innerHTML = ''; ponerFondoYt('');
@@ -120,10 +123,11 @@
     var fila = F[ytb.f], s = ytb.sel[ytb.f] || 0, ancho = 316, caben = 4, desde = Math.max(0, Math.min(s - 1, fila.items.length - caben));
     h += '<div class="iFila' + (!tabs.foco ? ' foco' : '') + '" style="top:0"><div class="iTit">' + esc(fila.titulo) +
          (fila.items.length > 1 ? '<span class="iCont">' + (s + 1) + ' de ' + fila.items.length + '</span>' : '') + '</div>';
-    for (var i = desde; i < Math.min(fila.items.length, desde + caben + 1); i++) h += tarjetaYt(fila.items[i], i === s, (i - desde) * ancho, fila);
+    for (var i = desde; i < Math.min(fila.items.length, desde + caben + 1); i++) h += fila.items[i].login ? tarjetaLoginYt((i - desde) * ancho) : tarjetaYt(fila.items[i], i === s, (i - desde) * ancho, fila);
     h += '</div>';
     if (F[ytb.f + 1]) h += '<div class="iSig">' + esc(F[ytb.f + 1].titulo) + '</div>';
     $('ybFilas').innerHTML = h;
+    if (fila.items[s] && fila.items[s].login) { $('ybHero').innerHTML = heroLoginYt(); ponerFondoYt(''); return; }
     pintarHeroYt(fila.items[s], fila);
   }
   function errorYtTexto(e) {
@@ -177,6 +181,7 @@
     else if (k === 'abajo') { if (ytb.f < F.length - 1) ytb.f++; }
     else if (k === 'izquierda') { if (s > 0) ytb.sel[ytb.f] = s - 1; }
     else if (k === 'derecha') { if (s < n - 1) ytb.sel[ytb.f] = s + 1; }
+    else if (k === 'ok' && F[ytb.f].items[s] && F[ytb.f].items[s].login) { if (!ytc.login || ytc.login.estado === 'error') empezarLoginYt(); return; }
     else if (k === 'ok') { var v = F[ytb.f].items[s]; if (v) { cerrarYtb(); verYoutube(v.id, v.titulo, v.canal, { volver: 'ytb', desde: F[ytb.f].seguir ? v.t : 0, d: v.dur || v.d }); } return; }
     pintarYtb();
   }

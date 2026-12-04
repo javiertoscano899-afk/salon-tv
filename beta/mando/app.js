@@ -98,6 +98,7 @@
       clearTimeout(tAviso); tAviso = setTimeout(function () { a.style.display = 'none'; a.onclick = null; }, 30000);
     }
     else if (msg.t === 'cuenta') recibirCuenta(msg);
+    else if (msg.t === 'ytcodigo' && msg.codigo) recibirCodigoYt(msg);
     else if (msg.t === 'progreso') { progresoTele = msg.l || []; if (vistaActual === 'vPelis') pintarBibM('pelis'); if (vistaActual === 'vSeries') pintarBibM('series'); if (fichaAbierta) fichaAbierta(); }
     else if (msg.t === 'cuenta_no') { esperandoCuenta = false; pintarDirecto(); aviso(msg.motivo === 'rechazado' ? 'En la tele se ha elegido «No»' : 'La tele no tiene cuenta configurada'); }
   }
@@ -111,6 +112,8 @@
     est = s; recibido = Date.now(); teleVista = Date.now();
     // La tele aún no tiene la clave de YouTube y este móvil sí: se la pasa (va cifrada, como todo lo demás).
     if (s.ytk === false && leer(YTK, '') && Date.now() - ytClaveEnviada > 20000) { ytClaveEnviada = Date.now(); enviar({ t: 'ytclave', k: leer(YTK, '') }); }
+    if (s.ytc === false && leer(YTC, null) && Date.now() - ytCliEnviado > 20000) { ytCliEnviado = Date.now(); var cl = leer(YTC, null); enviar({ t: 'ytcliente', id: cl.id, secreto: cl.secreto }); }
+    if (vistaActual === 'vYoutube') pintarCuentaYtM();
     if (ytPendiente) { var yp = ytPendiente; ytPendiente = null; mandarYoutube(yp.id, yp.titulo, yp.canal); } estado('ok', 'Conectado'); if (panelEncAbierto()) pintarEncender(); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
   function datosAhora() {
     if (!est) return null;
@@ -802,7 +805,7 @@
   // ================================================================ YouTube: buscar en el móvil y ver en la tele
   // Búsqueda con la API oficial (YouTube Data API v3) y la clave del usuario, guardada solo en este móvil.
   // Cada búsqueda gasta 100 de las 10.000 unidades gratis al día (≈100 búsquedas): por eso se busca al pulsar «Buscar», no al escribir.
-  var YTK = 'elterron.ytclave', ytResM = [], ytClaveEnviada = 0, ytQ = '';
+  var YTK = 'elterron.ytclave', YTC = 'elterron.ytcliente', ytResM = [], ytClaveEnviada = 0, ytCliEnviado = 0, ytQ = '';
   function idYoutube(t) {
     t = String(t || ''); try { t = decodeURIComponent(t); } catch (e) {}
     var x = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/|[?&#]v=)([\w-]{11})/.exec(t);
@@ -816,6 +819,42 @@
   function abrirYoutubeM() {
     var k = leer(YTK, '');
     $('ytClaveCaja').style.display = k ? 'none' : 'block'; $('ytBusca').style.display = k ? 'block' : 'none';
+    pintarCuentaYtM();
+  }
+  // ---- tu cuenta en la tele: datos del cliente OAuth (se pegan una vez) y estado de la sesión
+  var ytCliForm = false;
+  function pintarCuentaYtM() {
+    var cl = leer(YTC, null), conTele = est && Date.now() - teleVista < 40000;
+    $('ytCuentaForm').style.display = !cl || ytCliForm ? 'block' : 'none';
+    $('ytCuentaBotones').style.display = cl && !ytCliForm ? 'flex' : 'none';
+    $('ytSalir').style.display = conTele && est.yts ? 'block' : 'none';
+    $('ytCuentaEstado').innerHTML = !cl ? 'Para ver tus suscripciones, «Me gusta» y listas en la tele.'
+      : !conTele ? 'Abre ElTerrónTV en la tele para ver el estado.'
+      : est.yts ? '<span style="color:var(--verde)">✓ Sesión iniciada en la tele.</span> En su pestaña YouTube salen tus suscripciones, «Me gusta» y listas.'
+      : est.ytc ? 'En la tele: pestaña <b>YouTube</b> → «Iniciar sesión» → OK. Aquí te llegará el código.' : 'Mandando los datos a la tele…';
+  }
+  $('ytCliGuardar').addEventListener('click', function () {
+    var id = $('ytCliId').value.replace(/\s+/g, ''), sec = $('ytCliSec').value.replace(/\s+/g, '');
+    if (!/\.apps\.googleusercontent\.com$/.test(id)) { aviso('El ID de cliente acaba en «.apps.googleusercontent.com»'); return; }
+    if (!/^[\w-]{10,}$/.test(sec)) { aviso('El secreto no parece correcto (suele empezar por «GOCSPX-»)'); return; }
+    guardar(YTC, { id: id, secreto: sec }); $('ytCliId').value = ''; $('ytCliSec').value = ''; ytCliForm = false;
+    ytCliEnviado = Date.now(); enviar({ t: 'ytcliente', id: id, secreto: sec }); vibrar(); aviso('Datos guardados y mandados a la tele');
+    pintarCuentaYtM();
+  });
+  $('ytCliCambiar').addEventListener('click', function () { ytCliForm = true; pintarCuentaYtM(); });
+  $('ytSalir').addEventListener('click', function () { if (!confirm('¿Cerrar la sesión de YouTube en la tele?')) return; enviar({ t: 'ytsalir' }); vibrar(); aviso('Sesión cerrada en la tele'); });
+  // Código para iniciar sesión (lo manda la tele): se copia y se abre google.com/device.
+  function recibirCodigoYt(msg) {
+    if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+    var a = $('aviso');
+    a.innerHTML = '▶ YouTube: tu código es <b style="font-size:20px;letter-spacing:2px">' + esc(msg.codigo) + '</b><br><u>Toca para copiarlo y abrir ' + esc(String(msg.url).replace(/^https?:\/\/(www\.)?/, '')) + '</u>';
+    a.style.display = 'block';
+    a.onclick = function () {
+      try { navigator.clipboard && navigator.clipboard.writeText(msg.codigo); } catch (e) {}
+      a.style.display = 'none'; a.onclick = null;
+      window.open(/^https:\/\/(www\.)?google\.com\//.test(msg.url) ? msg.url : 'https://www.google.com/device', '_blank');
+    };
+    clearTimeout(tAviso); tAviso = setTimeout(function () { a.style.display = 'none'; a.onclick = null; }, 120000);
   }
   $('ytGuardar').addEventListener('click', function () {
     var v = $('ytClave').value.replace(/\s+/g, '');

@@ -2371,7 +2371,9 @@
   function construirFilasYt() {
     var f = [], idAct = ytb.filas[ytb.f] && ytb.filas[ytb.f].id;
     if (ytb.busqueda && ytb.busqueda.l.length) f.push({ id: 'busq', titulo: 'Buscado en el móvil: «' + ytb.busqueda.q + '»', items: ytb.busqueda.l });
+    var fc = filaCuentaYt(); if (fc) f.push(fc);
     if (ytHist.length) f.push({ id: 'hist', titulo: 'Seguir viendo', items: ytHist.slice(0, 20), seguir: true });
+    if (sesionYt()) for (var c = 0; c < ytc.datos.filas.length; c++) f.push(ytc.datos.filas[c]);
     for (var i = 0; i < YT_CATS.length; i++) {
       var l = ytb.datos.c[YT_CATS[i].id];
       if (l && l.length) f.push({ id: 'c' + YT_CATS[i].id, titulo: YT_CATS[i].titulo, items: l });
@@ -2391,6 +2393,7 @@
     mostrarTabs('youtube');
     pintarYtb();
     cargarFilasYt();
+    cargarCuentaYt();
   }
   function cerrarYtb() { mostrar($('ytb'), false); }
 
@@ -2417,7 +2420,7 @@
   }
   function pintarYtb() {
     var F = ytb.filas, h = '';
-    if (!claveYt()) {
+    if (!claveYt() && !clienteYt()) {
       $('ybHero').innerHTML = '<div id="ybSup">YouTube</div><div id="ybTitulo">Falta un paso</div>' +
         '<div id="ybDesc">Abre la pestaña <b>YouTube</b> en el mando del móvil (con la clave ya puesta). La tele la recibirá sola, cifrada.</div>';
       $('ybFilas').innerHTML = ''; ponerFondoYt('');
@@ -2433,10 +2436,11 @@
     var fila = F[ytb.f], s = ytb.sel[ytb.f] || 0, ancho = 316, caben = 4, desde = Math.max(0, Math.min(s - 1, fila.items.length - caben));
     h += '<div class="iFila' + (!tabs.foco ? ' foco' : '') + '" style="top:0"><div class="iTit">' + esc(fila.titulo) +
          (fila.items.length > 1 ? '<span class="iCont">' + (s + 1) + ' de ' + fila.items.length + '</span>' : '') + '</div>';
-    for (var i = desde; i < Math.min(fila.items.length, desde + caben + 1); i++) h += tarjetaYt(fila.items[i], i === s, (i - desde) * ancho, fila);
+    for (var i = desde; i < Math.min(fila.items.length, desde + caben + 1); i++) h += fila.items[i].login ? tarjetaLoginYt((i - desde) * ancho) : tarjetaYt(fila.items[i], i === s, (i - desde) * ancho, fila);
     h += '</div>';
     if (F[ytb.f + 1]) h += '<div class="iSig">' + esc(F[ytb.f + 1].titulo) + '</div>';
     $('ybFilas').innerHTML = h;
+    if (fila.items[s] && fila.items[s].login) { $('ybHero').innerHTML = heroLoginYt(); ponerFondoYt(''); return; }
     pintarHeroYt(fila.items[s], fila);
   }
   function errorYtTexto(e) {
@@ -2490,6 +2494,7 @@
     else if (k === 'abajo') { if (ytb.f < F.length - 1) ytb.f++; }
     else if (k === 'izquierda') { if (s > 0) ytb.sel[ytb.f] = s - 1; }
     else if (k === 'derecha') { if (s < n - 1) ytb.sel[ytb.f] = s + 1; }
+    else if (k === 'ok' && F[ytb.f].items[s] && F[ytb.f].items[s].login) { if (!ytc.login || ytc.login.estado === 'error') empezarLoginYt(); return; }
     else if (k === 'ok') { var v = F[ytb.f].items[s]; if (v) { cerrarYtb(); verYoutube(v.id, v.titulo, v.canal, { volver: 'ytb', desde: F[ytb.f].seguir ? v.t : 0, d: v.dur || v.d }); } return; }
     pintarYtb();
   }
@@ -2512,6 +2517,200 @@
     });
     ytb.busqueda = { q: String(m.q || '').slice(0, 60), l: l };
     if (pantalla === 'ytb') { construirFilasYt(); ytb.f = 0; ytb.sel[0] = 0; tabs.foco = false; pintarTabs(); pintarYtb(); }
+  }
+  // ================================================================ YouTube: tu cuenta (suscripciones, «Me gusta», listas)
+  // Inicio de sesión como en las apps de tele (OAuth «dispositivo»): la tele enseña un código, se escribe en google.com/device
+  // desde el móvil y se acepta. Solo lectura (youtube.readonly). El cliente (ID y secreto) lo pega el usuario en el mando del
+  // móvil y llega cifrado; el permiso queda guardado en la tele. Nada de esto va nunca al registro.
+  // Google no da a otras apps el Inicio personalizado, el historial ni «Ver más tarde».
+  var YT_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
+  var ytc = { login: null, tLogin: null, datos: almacen.leer('ytCuentaFilas', { t: 0, filas: [] }), cargando: false, error: '' };
+
+  function clienteYt() { return almacen.leer('ytCliente', null); }            // { id, secreto }
+  function tokenGuardadoYt() { return almacen.leer('ytToken', null); }        // { r: refresco, a: acceso, exp }
+  function sesionYt() { return !!(tokenGuardadoYt() && tokenGuardadoYt().r); }
+  function guardarClienteYt(id, secreto) {
+    if (!/\.apps\.googleusercontent\.com$/.test(String(id || '')) || !/^[\w-]{10,}$/.test(String(secreto || ''))) return;
+    var c = clienteYt(); if (c && c.id === id && c.secreto === secreto) return;
+    almacen.guardar('ytCliente', { id: id, secreto: secreto }); log('youtube · cliente de cuenta recibido del móvil');
+    if (pantalla === 'ytb') { construirFilasYt(); pintarYtb(); }
+  }
+  function cerrarSesionYt() {
+    almacen.guardar('ytToken', null); ytc.datos = { t: 0, filas: [] }; almacen.guardar('ytCuentaFilas', ytc.datos);
+    log('youtube · sesión cerrada');
+    if (pantalla === 'ytb') { construirFilasYt(); pintarYtb(); }
+  }
+
+  function postGoogle(url, campos, ok, ko) {
+    var x = new XMLHttpRequest(), b = [];
+    for (var k in campos) b.push(encodeURIComponent(k) + '=' + encodeURIComponent(campos[k]));
+    x.open('POST', url, true);
+    x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    x.timeout = 20000;
+    x.onload = function () { var d = {}; try { d = JSON.parse(x.responseText); } catch (e) {} if (x.status === 200) ok(d); else ko(d.error || ('HTTP ' + x.status), d); };
+    x.onerror = x.ontimeout = function () { ko('red', {}); };
+    x.send(b.join('&'));
+  }
+
+  // ---- iniciar sesión: código en la tele (y en el móvil)
+  function empezarLoginYt() {
+    var c = clienteYt(); if (!c) return;
+    clearTimeout(ytc.tLogin);
+    ytc.login = { estado: 'pidiendo' }; pintarYtb();
+    postGoogle('https://oauth2.googleapis.com/device/code', { client_id: c.id, scope: YT_SCOPE }, function (d) {
+      ytc.login = { estado: 'codigo', codigo: d.user_code, url: d.verification_url || 'https://www.google.com/device', device: d.device_code,
+                    fin: ahora() + (d.expires_in || 1800) * 1000, cada: Math.max(5, d.interval || 5) * 1000 };
+      log('youtube · login: código mostrado');
+      avisarMovilCodigoYt();
+      pintarYtb();
+      ytc.tLogin = setTimeout(sondearLoginYt, ytc.login.cada);
+    }, function (e) { ytc.login = { estado: 'error', error: e }; log('youtube · login error ' + e); pintarYtb(); });
+  }
+  function sondearLoginYt() {
+    var L = ytc.login, c = clienteYt(); if (!L || L.estado !== 'codigo' || !c) return;
+    if (ahora() > L.fin) { ytc.login = { estado: 'error', error: 'expired_token' }; pintarYtb(); return; }
+    postGoogle('https://oauth2.googleapis.com/token', { client_id: c.id, client_secret: c.secreto, device_code: L.device, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' },
+      function (d) {
+        almacen.guardar('ytToken', { r: d.refresh_token, a: d.access_token, exp: ahora() + (d.expires_in || 3600) * 1000 });
+        ytc.login = null; ytc.recien = true; log('youtube · sesión iniciada');
+        avisarBreve('✓ Sesión iniciada en YouTube');
+        ytc.datos = { t: 0, filas: [] }; cargarCuentaYt(); vigilarEstado();
+        if (pantalla === 'ytb') { construirFilasYt(); pintarYtb(); }
+      },
+      function (e) {
+        if (e === 'authorization_pending' || e === 'red') { ytc.tLogin = setTimeout(sondearLoginYt, L.cada); return; }
+        if (e === 'slow_down') { L.cada += 5000; ytc.tLogin = setTimeout(sondearLoginYt, L.cada); return; }
+        ytc.login = { estado: 'error', error: e }; log('youtube · login error ' + e); pintarYtb();
+      });
+  }
+  function cancelarLoginYt() { clearTimeout(ytc.tLogin); ytc.login = null; }
+  function textoLoginYt(e) {
+    if (e === 'access_denied') return 'Has pulsado «Cancelar» en Google. Pulsa OK para intentarlo otra vez.';
+    if (e === 'expired_token') return 'El código ha caducado. Pulsa OK para pedir otro.';
+    if (/invalid_client|unauthorized_client/.test(e)) return 'Google no reconoce el cliente: revisa en el mando del móvil el ID y el secreto (tipo «TV y dispositivos de entrada limitada»).';
+    if (e === 'red') return 'No hay conexión con Google. Pulsa OK para reintentar.';
+    return 'Google ha contestado: ' + e + '. Pulsa OK para reintentar.';
+  }
+
+  // ---- token de acceso (dura 1 h; se renueva solo con el de refresco)
+  function conTokenYt(ok, ko) {
+    var t = tokenGuardadoYt(), c = clienteYt();
+    if (!t || !t.r || !c) { ko('sin sesión'); return; }
+    if (t.a && ahora() < t.exp - 60000) { ok(t.a); return; }
+    postGoogle('https://oauth2.googleapis.com/token', { client_id: c.id, client_secret: c.secreto, refresh_token: t.r, grant_type: 'refresh_token' },
+      function (d) { t.a = d.access_token; t.exp = ahora() + (d.expires_in || 3600) * 1000; almacen.guardar('ytToken', t); ok(t.a); },
+      function (e) { if (e === 'invalid_grant') { log('youtube · permiso retirado'); cerrarSesionYt(); } ko(e); });
+  }
+  function pedirYtCuenta(ruta, ok, ko) {
+    conTokenYt(function (a) {
+      var x = new XMLHttpRequest();
+      x.open('GET', 'https://www.googleapis.com/youtube/v3/' + ruta, true);
+      x.setRequestHeader('Authorization', 'Bearer ' + a);
+      x.timeout = 20000;
+      x.onload = function () { var d = null; try { d = JSON.parse(x.responseText); } catch (e) {} if (x.status === 200 && d && !d.error) ok(d); else ko(d && d.error ? (d.error.status || 'error') : 'HTTP ' + x.status); };
+      x.onerror = x.ontimeout = function () { ko('red'); };
+      x.send();
+    }, ko);
+  }
+
+  // ---- filas de la cuenta: Novedades de tus suscripciones · Tus «Me gusta» · tus listas (hasta 4)
+  // Gasto aproximado: ~25 unidades cada 2 h (de 10.000 al día).
+  function cargarCuentaYt(forzar) {
+    if (!sesionYt() || ytc.cargando) return;
+    if (!forzar && ahora() - ytc.datos.t < YT_CADUCA && ytc.datos.filas.length) return;
+    ytc.cargando = true; ytc.error = '';
+    var filas = [], pasos = [];
+    function detalles(ids, cb) {   // datos completos (duración, vistas) en una sola petición
+      if (!ids.length) { cb([]); return; }
+      pedirYtCuenta('videos?part=snippet,contentDetails,statistics&hl=es&id=' + ids.slice(0, 50).join(','), function (d) {
+        var por = {}; (d.items || []).forEach(function (x) { por[x.id] = videoDeApi(x); });
+        cb(ids.map(function (i) { return por[i]; }).filter(Boolean));
+      }, function () { cb([]); });
+    }
+    // Novedades de tus suscripciones: los 15 canales más relevantes, sus 5 últimos vídeos, juntos y por fecha.
+    pasos.push(function (sig) {
+      pedirYtCuenta('subscriptions?part=snippet&mine=true&maxResults=15&order=relevance', function (d) {
+        var canales = (d.items || []).map(function (x) { return x.snippet && x.snippet.resourceId && x.snippet.resourceId.channelId; }).filter(Boolean);
+        if (!canales.length) { sig(); return; }
+        pedirYtCuenta('channels?part=contentDetails&id=' + canales.join(','), function (c) {
+          var listas = (c.items || []).map(function (x) { return x.contentDetails && x.contentDetails.relatedPlaylists && x.contentDetails.relatedPlaylists.uploads; }).filter(Boolean);
+          var nuevos = [], j = 0;
+          (function otra() {
+            if (j >= listas.length) {
+              nuevos.sort(function (a, b) { return b.f < a.f ? -1 : b.f > a.f ? 1 : 0; });
+              detalles(nuevos.slice(0, 25).map(function (x) { return x.id; }), function (l) { if (l.length) filas.push({ id: 'subs', titulo: 'Novedades de tus suscripciones', items: l }); sig(); });
+              return;
+            }
+            pedirYtCuenta('playlistItems?part=contentDetails&maxResults=5&playlistId=' + listas[j++], function (p) {
+              (p.items || []).forEach(function (x) { var cd = x.contentDetails || {}; if (cd.videoId) nuevos.push({ id: cd.videoId, f: cd.videoPublishedAt || '' }); });
+              otra();
+            }, function () { otra(); });
+          })();
+        }, function () { sig(); });
+      }, function (e) { ytc.error = e; sig(); });
+    });
+    pasos.push(function (sig) {
+      pedirYtCuenta('videos?part=snippet,contentDetails,statistics&hl=es&myRating=like&maxResults=25', function (d) {
+        var l = (d.items || []).map(videoDeApi); if (l.length) filas.push({ id: 'likes', titulo: 'Tus «Me gusta»', items: l }); sig();
+      }, function () { sig(); });
+    });
+    pasos.push(function (sig) {
+      pedirYtCuenta('playlists?part=snippet,contentDetails&mine=true&maxResults=10', function (d) {
+        var ls = (d.items || []).filter(function (x) { return x.contentDetails && x.contentDetails.itemCount > 0; }).slice(0, 4), j = 0;
+        (function otra() {
+          if (j >= ls.length) { sig(); return; }
+          var pl = ls[j++];
+          pedirYtCuenta('playlistItems?part=contentDetails&maxResults=25&playlistId=' + pl.id, function (p) {
+            detalles((p.items || []).map(function (x) { return x.contentDetails && x.contentDetails.videoId; }).filter(Boolean), function (l) {
+              if (l.length) filas.push({ id: 'pl' + pl.id, titulo: 'Tu lista: ' + ((pl.snippet && pl.snippet.title) || ''), items: l });
+              otra();
+            });
+          }, function () { otra(); });
+        })();
+      }, function () { sig(); });
+    });
+    var i = 0;
+    (function sig() {
+      if (i < pasos.length) { pasos[i++](sig); return; }
+      ytc.cargando = false;
+      if (filas.length || !ytc.error) { ytc.datos = { t: ahora(), filas: filas }; almacen.guardar('ytCuentaFilas', ytc.datos); }
+      log('youtube · cuenta: filas=' + filas.length + (ytc.error ? ' · error ' + ytc.error : ''));
+      if (pantalla === 'ytb') {
+        construirFilasYt();
+        // Recién iniciada la sesión: a la primera fila de tu cuenta.
+        if (ytc.recien && filas.length) for (var q = 0; q < ytb.filas.length; q++) if (ytb.filas[q].id === filas[0].id) { ytb.f = q; break; }
+        pintarYtb();
+      }
+      ytc.recien = false;
+    })();
+  }
+
+  // ---- en la pantalla: fila «Tu cuenta» (si hay cliente y no hay sesión) y la tarjeta de inicio de sesión
+  function filaCuentaYt() {
+    if (!clienteYt() || sesionYt()) return null;
+    return { id: 'cuenta', titulo: 'Tu cuenta de YouTube', items: [{ id: '', login: true, titulo: 'Iniciar sesión con tu cuenta', canal: 'Suscripciones, «Me gusta» y listas' }] };
+  }
+  function tarjetaLoginYt(x) {
+    return '<div class="ybCard sel" style="left:' + x + 'px"><div class="ybMini ybLogin"><div>▶</div></div>' +
+           '<div class="ybT">Iniciar sesión</div><div class="ybC">Tu cuenta de Google</div></div>';
+  }
+  function heroLoginYt() {
+    var L = ytc.login;
+    if (L && L.estado === 'codigo') {
+      var qr = ''; try { var q = qrcode(0, 'M'); q.addData(L.url); q.make(); qr = q.createSvgTag(5, 2); } catch (e) {}
+      return '<div id="ybSup">▶ YouTube · Iniciar sesión</div><div id="ybTitulo">Entra en ' + esc(L.url.replace(/^https?:\/\/(www\.)?/, '')) + '</div>' +
+             '<div id="ybDesc">Desde el móvil o el ordenador (o escanea el código QR), escribe este código y acepta. Te lo he mandado también al mando del móvil.</div>' +
+             '<div id="ybCodigo">' + esc(L.codigo) + '</div><div id="ybQR">' + qr + '</div>';
+    }
+    var t = L && L.estado === 'error' ? textoLoginYt(L.error) : L && L.estado === 'pidiendo' ? 'Pidiendo el código a Google…' :
+            'Pulsa OK para conectar tu cuenta: verás las novedades de tus suscripciones, tus «Me gusta» y tus listas. (Google no deja ver tu Inicio ni tu historial fuera de su app).';
+    return '<div id="ybSup">▶ YouTube · Tu cuenta</div><div id="ybTitulo">Inicia sesión con tu cuenta</div><div id="ybDesc">' + esc(t) + '</div>' +
+           '<div id="ybAcc"><span class="iBtn pri">Iniciar sesión</span></div>';
+  }
+  // El móvil también recibe el código, con un botón para abrir google.com/device.
+  function avisarMovilCodigoYt() {
+    var L = ytc.login; if (!L || !L.codigo) return;
+    try { enviarAlMovil({ t: 'ytcodigo', codigo: L.codigo, url: L.url }); } catch (e) {}
   }
   // ─── pieza 06-buscar.js: motor de búsqueda (sin tildes, por palabras, con puntuación). Se une con las demás en salon.js (herramientas/construir.sh); no es un archivo suelto.
   // ================================================================ motor de búsqueda (lo usan la tele y el móvil)
@@ -3000,6 +3199,10 @@
       procesarTecla(m.k);
     } else if (m.t === 'ytclave' && typeof m.k === 'string') {
       guardarClaveYt(m.k);           // nunca va al registro
+    } else if (m.t === 'ytcliente' && typeof m.id === 'string' && typeof m.secreto === 'string') {
+      guardarClienteYt(m.id, m.secreto);   // nunca va al registro
+    } else if (m.t === 'ytsalir') {
+      cerrarSesionYt();
     } else if (m.t === 'ytbusqueda' && m.l && m.l.length !== undefined) {
       busquedaDesdeMovil(m);
     } else if (m.t === 'ver' && m.tipo === 'youtube' && typeof m.id === 'string') {
@@ -3184,7 +3387,7 @@
 
   // ---- lo que se está viendo, para enseñarlo en el móvil (viaja cifrado; nunca va al registro)
   function construirEstado() {
-    var s = { t: 'estado', pantalla: pantalla, tele: MARCA_TELE, apagar: puedeApagar, ytk: !!claveYt() };
+    var s = { t: 'estado', pantalla: pantalla, tele: MARCA_TELE, apagar: puedeApagar, ytk: !!claveYt(), ytc: !!clienteYt(), yts: sesionYt() };
     if ((pantalla === 'tv' || pantalla === 'guia' || pantalla === 'parrilla') && actual >= 0 && canales[actual] && !vivoParado && !vivoSilenciado) {
       var c = canales[actual], ep = c.sid && epgMemo[c.sid] && vigentes(epgMemo[c.sid].l);
       s.vivo = { n: c.n, k: c.k, nombre: c.nombre, logo: c.logo || '', lista: nombreZap(), zap: zapCat };
@@ -3434,7 +3637,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261204-0324';
+  var VERSION = '20261204-0331';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
