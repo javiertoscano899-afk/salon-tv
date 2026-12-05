@@ -221,6 +221,11 @@
     log('versión ' + VERSION);
     setTimeout(comprobarVersion, 3000);
     setTimeout(iniciarEnlace, 2000);                 // mando desde el móvil (si está emparejado)
+    // Atajo para teles donde la app va en el navegador (sin mando de verdad): abrir con #par muestra el QR del móvil.
+    if (/[#&]par\b/.test(location.hash || '')) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      setTimeout(function () { try { abrirEmparejar(); } catch (e) { log('no se pudo abrir emparejar por enlace'); } }, 1500);
+    }
     var ok = false;
     if (cfg.fuente === 'xtream' && cfg.servidor) {
       ok = cargarCache();
