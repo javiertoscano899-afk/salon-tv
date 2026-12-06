@@ -653,6 +653,7 @@
   function pintarTabs() {
     var t = tabsDisponibles(), h = '<div id="logoApp">ElTerrón<span>TV</span>' + (BETA ? ' <b class="beta">β pruebas</b>' : '') + '<span id="conex" class="oculto"></span></div>';
     for (var i = 0; i < t.length; i++) h += '<div class="tab' + (i === tabs.act ? ' act' : '') + (i === tabs.sel ? ' sel' : '') + '">' + t[i].nombre + '</div>';
+    h += '<div id="reloj">' + horaDe(ahora()) + '</div>';
     $('tabs').innerHTML = h;
     $('tabs').className = (tabs.foco ? 'foco' : '');
     actualizarConex(false);
@@ -3767,7 +3768,16 @@
     aj.filas = $('ajustes').querySelectorAll('.aj');
     aj.sel = 0;
     $('ajEstado').innerHTML = (cfg.fuente === 'xtream' ? 'Ahora mismo: tus canales.' : 'Ahora mismo: canales públicos de prueba.') + ' <span class="gris">· versión ' + VERSION + (BETA ? ' β' : '') + '</span>' +
-      (BETA ? '<br><span class="gris">Versión de pruebas: aquí no se guardan cambios de la cuenta (hazlos en la app normal).</span>' : '');
+      (BETA ? '<br><span class="gris">Versión de pruebas: aquí no se guardan cambios de la cuenta (hazlos en la app normal).</span>' : '') +
+      '<span id="ajCon"></span>';
+    if (cfg.fuente === 'xtream') {
+      $('ajCon').innerHTML = '<br><span class="gris">Conexiones (servidor): consultando…</span>';
+      apiR('', function (d) {
+        var u = (d && d.user_info) || {}, el = $('ajCon'); if (!el) return;
+        el.innerHTML = '<br><span class="gris">Conexiones (servidor): active_cons=' + (u.active_cons === undefined ? '(no lo manda)' : u.active_cons) +
+          ' · max=' + (u.max_connections === undefined ? '(no lo manda)' : u.max_connections) + ' · consultado ' + horaDe(ahora()) + '</span>';
+      }, function (m) { var el = $('ajCon'); if (el) el.innerHTML = '<br><span class="gris">Conexiones: no se pudo consultar (' + esc(m) + ')</span>'; }, 3);
+    }
     pintarAjustes();
     log('ajustes abiertos');
   }
@@ -3926,7 +3936,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261206-1107';
+  var VERSION = '20261206-1115';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
