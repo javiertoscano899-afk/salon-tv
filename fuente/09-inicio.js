@@ -8,7 +8,7 @@
     $('inServidor').value = cfg.servidor; $('inUsuario').value = cfg.usuario; $('inClave').value = cfg.clave;
     aj.filas = $('ajustes').querySelectorAll('.aj');
     aj.sel = 0;
-    $('ajEstado').innerHTML = (cfg.fuente === 'xtream' ? 'Ahora mismo: tus canales.' : 'Ahora mismo: canales públicos de prueba.') + ' <span class="gris">· versión ' + VERSION + (BETA ? ' β' : '') + '</span>' +
+    $('ajEstado').innerHTML = (cfg.fuente === 'xtream' ? 'Ahora mismo: tus canales.' : 'Ahora mismo: canales públicos de prueba.') + ' <span class="gris">· versión ' + VERSION + '</span>' +
       (BETA ? '<br><span class="gris">Versión de pruebas: aquí no se guardan cambios de la cuenta (hazlos en la app normal).</span>' : '');
     pintarAjustes();
     log('ajustes abiertos');
