@@ -652,7 +652,7 @@
   function tabsDisponibles() { return cfg.fuente === 'xtream' ? TABS : TABS.filter(function (t) { return t.id === 'inicio' || t.id === 'directo' || t.id === 'ajustes'; }); }
   function pintarTabs() {
     var t = tabsDisponibles(), h = '<div id="reloj">' + horaDe(ahora()) + '</div>';
-    h += '<div id="logoApp">ElTerrón<span>TV</span>' + (BETA ? ' <b class="beta">β pruebas</b>' : '') + '<span id="conex" class="oculto"></span></div>';
+    h += '<div id="logoApp">ElTerrón<span>TV</span>' + (BETA ? ' <b class="beta">β</b>' : '') + '<span id="conex" class="oculto"></span></div>';
     for (var i = 0; i < t.length; i++) h += '<div class="tab' + (i === tabs.act ? ' act' : '') + (i === tabs.sel ? ' sel' : '') + '">' + t[i].nombre + '</div>';
     $('tabs').innerHTML = h;
     $('tabs').className = (tabs.foco ? 'foco' : '');
@@ -3927,7 +3927,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261206-1127';
+  var VERSION = '20261206-1129';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
