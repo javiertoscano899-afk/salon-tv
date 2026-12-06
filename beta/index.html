@@ -547,6 +547,24 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261205-2055"></script>
+<script src="salon.js?v=20261206-1047"></script>
+<script>
+  // La app está pensada para 1280x720. En teles que abren la ventana más grande (VIDAA 9 a 1080p/4K)
+  // el contenido quedaría en una esquina: lo escalamos y centramos. A 1280x720 no se toca nada.
+  (function () {
+    function ajustar() {
+      var b = document.body; if (!b) return;
+      var w = window.innerWidth || 1280, h = window.innerHeight || 720;
+      if (w === 1280 && h === 720) { b.style.transform = ''; b.style.transformOrigin = ''; return; }
+      var s = Math.min(w / 1280, h / 720);
+      var tx = Math.round((w - 1280 * s) / 2), ty = Math.round((h - 720 * s) / 2);
+      b.style.transformOrigin = '0 0';
+      b.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+    }
+    if (document.body) ajustar(); else window.addEventListener('DOMContentLoaded', ajustar, false);
+    window.addEventListener('resize', ajustar, false);
+    setTimeout(ajustar, 500); setTimeout(ajustar, 2000);
+  })();
+</script>
 </body>
 </html>
