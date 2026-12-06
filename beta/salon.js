@@ -654,9 +654,29 @@
     var t = tabsDisponibles(), h = '<div id="logoApp">ElTerrón<span>TV</span>' + (BETA ? ' <b class="beta">β pruebas</b>' : '') + '</div>';
     for (var i = 0; i < t.length; i++) h += '<div class="tab' + (i === tabs.act ? ' act' : '') + (i === tabs.sel ? ' sel' : '') + '">' + t[i].nombre + '</div>';
     h += '<div id="reloj">' + horaDe(ahora()) + '</div>';
+    h += '<div id="conex" class="oculto"></div>';
     $('tabs').innerHTML = h;
     $('tabs').className = (tabs.foco ? 'foco' : '');
+    actualizarConex(false);
   }
+
+  // ---- Marcador de conexiones abiertas de la cuenta (las que provocan «cuenta llena»). Junto al reloj, en los menús.
+  var conexInfo = null, conexT = 0;
+  function pintarConex() {
+    var el = $('conex'); if (!el) return;
+    if (cfg.fuente !== 'xtream' || !conexInfo) { el.className = 'oculto'; return; }
+    el.className = '';
+    el.innerHTML = '👤 ' + conexInfo.activas + '/' + conexInfo.max;
+    el.style.color = conexInfo.activas >= conexInfo.max ? '#ff6b6b' : '#8f98a8';
+  }
+  function actualizarConex(forzar) {
+    pintarConex();
+    if (cfg.fuente !== 'xtream') return;
+    if (!forzar && ahora() - conexT < 30000) return;
+    conexT = ahora();
+    comprobarCuenta(function (c) { if (c) { conexInfo = c; pintarConex(); } });
+  }
+  setInterval(function () { if ($('tabs') && $('tabs').className.indexOf('oculto') < 0) actualizarConex(true); }, 60000);
   function mostrarTabs(id) {
     var t = tabsDisponibles();
     for (var i = 0; i < t.length; i++) if (t[i].id === id) { tabs.act = i; tabs.sel = i; }
@@ -3908,7 +3928,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261206-1047';
+  var VERSION = '20261206-1058';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
