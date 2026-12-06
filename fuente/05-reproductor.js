@@ -55,6 +55,7 @@
     function abrir() {
       if (vod !== este) return;
       parar();
+      marcarSocketPropio();                             // abrimos un stream al servidor: que el contador no lo cuente como "otro"
       if (adaptadorVivo && usaAdaptador(it)) {
         var desde = vod.reanudar > 30 ? vod.reanudar : 0;
         vod.ad = { off: desde, dur: duracionConocida(it) }; vod.reanudado = true; vod.reanudar = 0;
@@ -237,6 +238,7 @@
   function reconectarVod(motivo) {
     var t = tVod(), it = vod.it;
     vigiaVod.intentos++; vigiaVod.desde = ahora(); vigiaVod.punto = Math.max(t, vigiaVod.punto);
+    marcarSocketPropio();                               // reconexión de película: otro socket que el servidor contará un rato
     log('película atascada · ' + motivo + ' · reconexión ' + vigiaVod.intentos + ' · en ' + Math.floor(t) + ' s · colchón=' + Math.max(0, finColchon() - t).toFixed(0) + ' s · red=' + video.networkState + ' · listo=' + video.readyState);
     avisar('Reconectando…');
     if (vod.ad) { irAVod(t); return; }

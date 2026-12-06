@@ -15,6 +15,17 @@
   function mostrar(el, si) { el.className = el.className.replace(/\s*oculto/g, '') + (si ? '' : ' oculto'); }
   function visible(el) { return el.className.indexOf('oculto') < 0; }
   function ahora() { return new Date().getTime(); }
+  // Conexiones que ESTE aparato ha abierto al servidor hace poco. El servidor las sigue
+  // contando como "activas" 1-2 min después de cerrarlas (conexiones fantasma); al reconectar
+  // un canal varias veces se acumulan y falsean el contador (7/2) y el aviso de "cuenta llena".
+  // Apuntamos cada apertura y las descontamos del recuento del servidor. Ver comprobarCuenta.
+  var misSockets = [];
+  function marcarSocketPropio() { misSockets.push(ahora()); if (misSockets.length > 16) misSockets.shift(); }
+  function misFantasmas() {
+    var t = ahora();
+    misSockets = misSockets.filter(function (x) { return t - x < 120000; });
+    return misSockets.length;
+  }
   function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function dos(n) { return (n < 10 ? '0' : '') + n; }
   function horaDe(ms) { var d = new Date(ms); return dos(d.getHours()) + ':' + dos(d.getMinutes()); }
@@ -263,8 +274,12 @@
     if (cfg.fuente !== 'xtream') { cb(null); return; }
     apiR('', function (d) {
       var u = (d && d.user_info) || {}, a = parseInt(u.active_cons, 10), m = parseInt(u.max_connections, 10);
-      log('cuenta · conexiones ' + (isNaN(a) ? '?' : a) + '/' + (isNaN(m) ? '?' : m));
-      cb(isNaN(a) || isNaN(m) ? null : { activas: a, max: m });
+      if (isNaN(a) || isNaN(m)) { log('cuenta · conexiones ?/' + (isNaN(m) ? '?' : m)); cb(null); return; }
+      // Descontamos las conexiones fantasma de esta misma tele y limitamos al máximo real:
+      // cualquier cifra por encima del máximo es ruido del servidor que se irá solo.
+      var g = misFantasmas(), real = Math.max(0, Math.min(m, a - g));
+      log('cuenta · conexiones ' + a + '/' + m + (g ? ' · descontando ' + g + ' propias → ' + real : ''));
+      cb({ activas: real, max: m, brutas: a });
     }, function () { cb(null); }, 3);
   }
   function textoCuentaLlena(c) {
@@ -450,6 +465,7 @@
   }
   function reproducir(i, esReintento, via) {
     if (i < 0 || i >= canales.length) return;
+    marcarSocketPropio();                               // abrimos un stream al servidor: que el contador no lo cuente como "otro"
     if (!esReintento) { reintentos = 0; vias = {}; if (actual !== i) { anterior = actual; actual = i; } }
     vivoParado = false;
     almacen.guardar('ultimo', canales[i].k);
@@ -1760,6 +1776,7 @@
     function abrir() {
       if (vod !== este) return;
       parar();
+      marcarSocketPropio();                             // abrimos un stream al servidor: que el contador no lo cuente como "otro"
       if (adaptadorVivo && usaAdaptador(it)) {
         var desde = vod.reanudar > 30 ? vod.reanudar : 0;
         vod.ad = { off: desde, dur: duracionConocida(it) }; vod.reanudado = true; vod.reanudar = 0;
@@ -1942,6 +1959,7 @@
   function reconectarVod(motivo) {
     var t = tVod(), it = vod.it;
     vigiaVod.intentos++; vigiaVod.desde = ahora(); vigiaVod.punto = Math.max(t, vigiaVod.punto);
+    marcarSocketPropio();                               // reconexión de película: otro socket que el servidor contará un rato
     log('película atascada · ' + motivo + ' · reconexión ' + vigiaVod.intentos + ' · en ' + Math.floor(t) + ' s · colchón=' + Math.max(0, finColchon() - t).toFixed(0) + ' s · red=' + video.networkState + ' · listo=' + video.readyState);
     avisar('Reconectando…');
     if (vod.ad) { irAVod(t); return; }
@@ -3927,7 +3945,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261206-1201';
+  var VERSION = '20261206-1315';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {

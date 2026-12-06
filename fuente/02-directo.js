@@ -48,6 +48,7 @@
   }
   function reproducir(i, esReintento, via) {
     if (i < 0 || i >= canales.length) return;
+    marcarSocketPropio();                               // abrimos un stream al servidor: que el contador no lo cuente como "otro"
     if (!esReintento) { reintentos = 0; vias = {}; if (actual !== i) { anterior = actual; actual = i; } }
     vivoParado = false;
     almacen.guardar('ultimo', canales[i].k);
