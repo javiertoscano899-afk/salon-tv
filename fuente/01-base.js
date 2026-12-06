@@ -250,11 +250,11 @@
   // cb(null) si no se sabe; cb({ activas, max }) si responde.
   function comprobarCuenta(cb) {
     if (cfg.fuente !== 'xtream') { cb(null); return; }
-    api('', function (d) {
+    apiR('', function (d) {
       var u = (d && d.user_info) || {}, a = parseInt(u.active_cons, 10), m = parseInt(u.max_connections, 10);
       log('cuenta · conexiones ' + (isNaN(a) ? '?' : a) + '/' + (isNaN(m) ? '?' : m));
       cb(isNaN(a) || isNaN(m) ? null : { activas: a, max: m });
-    }, function () { cb(null); });
+    }, function () { cb(null); }, 3);
   }
   function textoCuentaLlena(c) {
     return 'Tu cuenta ya se está usando en otros aparatos.<br><span class="gris" style="font-size:21px">' + c.activas + ' conexiones abiertas de ' + c.max +

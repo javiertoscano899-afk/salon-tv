@@ -261,11 +261,11 @@
   // cb(null) si no se sabe; cb({ activas, max }) si responde.
   function comprobarCuenta(cb) {
     if (cfg.fuente !== 'xtream') { cb(null); return; }
-    api('', function (d) {
+    apiR('', function (d) {
       var u = (d && d.user_info) || {}, a = parseInt(u.active_cons, 10), m = parseInt(u.max_connections, 10);
       log('cuenta · conexiones ' + (isNaN(a) ? '?' : a) + '/' + (isNaN(m) ? '?' : m));
       cb(isNaN(a) || isNaN(m) ? null : { activas: a, max: m });
-    }, function () { cb(null); });
+    }, function () { cb(null); }, 3);
   }
   function textoCuentaLlena(c) {
     return 'Tu cuenta ya se está usando en otros aparatos.<br><span class="gris" style="font-size:21px">' + c.activas + ' conexiones abiertas de ' + c.max +
@@ -653,7 +653,6 @@
   function pintarTabs() {
     var t = tabsDisponibles(), h = '<div id="logoApp">ElTerrón<span>TV</span>' + (BETA ? ' <b class="beta">β pruebas</b>' : '') + '<span id="conex" class="oculto"></span></div>';
     for (var i = 0; i < t.length; i++) h += '<div class="tab' + (i === tabs.act ? ' act' : '') + (i === tabs.sel ? ' sel' : '') + '">' + t[i].nombre + '</div>';
-    h += '<div id="reloj">' + horaDe(ahora()) + '</div>';
     $('tabs').innerHTML = h;
     $('tabs').className = (tabs.foco ? 'foco' : '');
     actualizarConex(false);
@@ -671,11 +670,11 @@
   function actualizarConex(forzar) {
     pintarConex();
     if (cfg.fuente !== 'xtream') return;
-    if (!forzar && ahora() - conexT < 30000) return;
+    if (!forzar && ahora() - conexT < 12000) return;
     conexT = ahora();
     comprobarCuenta(function (c) { if (c) { conexInfo = c; pintarConex(); } });
   }
-  setInterval(function () { if ($('tabs') && $('tabs').className.indexOf('oculto') < 0) actualizarConex(true); }, 60000);
+  setInterval(function () { if ($('tabs') && $('tabs').className.indexOf('oculto') < 0) actualizarConex(true); }, 25000);
   function mostrarTabs(id) {
     var t = tabsDisponibles();
     for (var i = 0; i < t.length; i++) if (t[i].id === id) { tabs.act = i; tabs.sel = i; }
@@ -3927,7 +3926,7 @@
 
   // ================================================================ actualización automática
   // La tele deja la app dormida en memoria: sin esto seguiría con una versión vieja aunque se publique otra.
-  var VERSION = '20261206-1103';
+  var VERSION = '20261206-1107';
   function comprobarVersion() {
     if (REGISTRAR || pantalla === 'peli' || pantalla === 'ajustes') return;
     try {
