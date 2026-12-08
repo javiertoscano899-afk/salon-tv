@@ -39,7 +39,7 @@ for (let i = 0; i &lt; (accion === &quot;abrir&quot; ? 20 : 3) &amp;&amp; !ws; i
       if (p) { ws = p.webSocketDebuggerUrl; TV = TVS[k]; } else motivo = &quot;la interfaz aún no está lista&quot;;
     } catch (e) { motivo = String(e); }
   }
-  if (!ws) await new Promise(r =&gt; Timer.schedule(2000, false, r));
+  if (!ws) await new Promise(r =&gt; Timer.schedule(1500, false, r));
 }
 if (!ws) {
   await aviso(accion === &quot;apagar&quot; ? &quot;La Hisense ya parece apagada&quot; : &quot;No llego a ninguna Hisense (&quot; + TVS.join(&quot;, &quot;) + &quot;)&quot;, motivo + &quot; · ¿Permiso de Red local para Scriptable?&quot;);
@@ -70,8 +70,8 @@ function cdp(expr) { return wv.evaluateJavaScript(`mandar(${JSON.stringify(ws)},
 let r = await cdp(orden);
 // Recién encendida, la tele ignora la primera orden de abrir: se comprueba y se repite (hasta 4 veces).
 if (accion === &quot;abrir&quot; &amp;&amp; r &amp;&amp; r.ok) {
-  for (let i = 0; i &lt; 4; i++) {
-    await new Promise(x =&gt; Timer.schedule(6000, false, x));
+  for (let i = 0; i &lt; 8; i++) {
+    await new Promise(x =&gt; Timer.schedule(2500, false, x));
     const abierta = await cdp(&quot;(function(){ try { return checkIsAppOn() ? 'ok' : 'cerrada'; } catch (e) { return 'ok'; } })()&quot;);
     console.log(&quot;¿abierta? &quot; + JSON.stringify(abierta));
     if (abierta &amp;&amp; abierta.ok) break;
