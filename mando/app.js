@@ -6,7 +6,7 @@
   'use strict';
   var E = window.Enlace, $ = function (id) { return document.getElementById(id); };
   var BETA = /\/beta\//.test(location.pathname);
-  if (BETA) $('marcaBeta').style.display = '';
+  // La β del mando se deja oculta (coherente con la tele, que ya no la muestra).
   var GUARDA = { enlace: 'elterron.enlace', cuenta: 'elterron.cuenta', canales: 'elterron.canales', cat: 'elterron.cat', vista: 'elterron.vista' };
   function leer(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -86,8 +86,18 @@
   function pintarTeles() {
     $('telesLista').innerHTML = teles.map(function (t, j) {
       return '<div class="teleFila' + (j === actual ? ' si' : '') + '" data-j="' + j + '"><span class="n">📺 ' + esc(nombreTele(t, j)) + '</span>' +
-        (j === actual ? '<span class="x">elegida</span>' : '<span class="x">tocar para elegir</span>') + '</div>';
+        '<span class="x">' + (j === actual ? 'elegida' : 'tocar para elegir') + '</span>' +
+        '<button class="ren" data-j="' + j + '" aria-label="Cambiar nombre">✏️</button></div>';
     }).join('');
+    [].forEach.call(document.querySelectorAll('.teleFila .ren'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation(); var j = +b.getAttribute('data-j'); vibrar();
+        var nuevo = prompt('Nombre de esta tele:', teles[j].nombre || '');
+        if (nuevo == null) return;
+        teles[j].nombre = nuevo.replace(/^\s+|\s+$/g, '');
+        guardar(TELES, teles); pintarTeles();
+      });
+    });
     [].forEach.call(document.querySelectorAll('.teleFila'), function (f) {
       f.addEventListener('click', function () { var j = +f.getAttribute('data-j'); vibrar(); if (j === actual) { $('teles').className = 'capa'; return; } cambiarTele(j); });
     });
@@ -987,11 +997,12 @@
   // Si el móvil ve la tele (ElTerrónTV abierta) y esa tele sabe apagarse (LG), ofrece «Apagar»; si no, encender.
   function pintarEncender() {
     var vista = est && Date.now() - teleVista < (panelEncAbierto() ? 8000 : 40000) && Date.now() - apagadaEn > 15000, marca = vista && est.tele;
-    $('encEstado').textContent = vista ? ('La ' + (marca || 'tele') + ' está encendida con ElTerrónTV.') : 'No veo ninguna tele con ElTerrónTV abierta.';
+    var nom = vista ? ((enlace && enlace.nombre) || marca || 'tele') : 'tele';   // nombre que le pusiste a esta tele (o la marca)
+    $('encEstado').textContent = vista ? (nom + ' está encendida con ElTerrónTV.') : 'No veo ninguna tele con ElTerrónTV abierta.';
     var puede = vista && (est.apagar || marca === 'Hisense');   // Hisense: se apaga con el programa de Scriptable
     $('encTitulo').textContent = puede ? '⏻ Apagar o encender' : '⏻ Encender la tele';
     $('btApagar').style.display = puede ? 'block' : 'none';
-    $('btApagar').textContent = 'Apagar la ' + (marca || 'tele');
+    $('btApagar').textContent = 'Apagar ' + nom;
     [].forEach.call(document.querySelectorAll('[data-atajo]'), function (b) { b.style.display = vista && b.getAttribute('data-atajo') === 'Encender ' + marca ? 'none' : 'block'; });
   }
   // Con el panel abierto: preguntar a la tele cada 3 s y repintar (si deja de contestar, pasa a «Encender»).
