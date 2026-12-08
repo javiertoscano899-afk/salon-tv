@@ -51,6 +51,7 @@
     if (v === 'vPelis') abrirBibM('pelis');
     if (v === 'vSeries') abrirBibM('series');
     if (v === 'vBuscar') abrirBuscarM();
+    if (v === 'vYoutube') abrirYoutubeM();
     pintarMini(); window.scrollTo(0, 0);
   }
   var navs = document.querySelectorAll('nav button');
@@ -60,12 +61,46 @@
   var demo = /[#&]demo=(\w+)/.exec(location.hash || '');
 
   // ================================================================ emparejamiento y conexión con la tele
+  // Varias teles: el móvil recuerda todas las emparejadas ({ i, k, nombre }) y manda a la elegida.
+  var TELES = 'elterron.teles', ACTUAL = 'elterron.teleActual';
+  var teles = leer(TELES, null), actual = leer(ACTUAL, 0);
+  if (!teles) { var viejo = leer(GUARDA.enlace, null); teles = viejo ? [{ i: viejo.i, k: viejo.k, nombre: '' }] : []; }
   var m = /[#&]i=([A-Za-z0-9_-]+)&k=([A-Za-z0-9_-]+)/.exec(location.hash || ''), enlace = null;
-  if (m) { enlace = { i: m[1], k: m[2] }; guardar(GUARDA.enlace, enlace); history.replaceState(null, '', location.pathname); }
-  else enlace = leer(GUARDA.enlace, null);
+  if (m) {   // código nuevo escaneado: se añade (o se actualiza su clave) y pasa a ser la elegida
+    var ya = -1; teles.forEach(function (t, j) { if (t.i === m[1]) ya = j; });
+    if (ya < 0) { teles.push({ i: m[1], k: m[2], nombre: '' }); ya = teles.length - 1; } else teles[ya].k = m[2];
+    actual = ya; history.replaceState(null, '', location.pathname);
+  }
+  actual = Math.max(0, Math.min(actual, teles.length - 1));
+  guardar(TELES, teles); guardar(ACTUAL, actual);
+  enlace = teles[actual] || null;
+  if (enlace) guardar(GUARDA.enlace, { i: enlace.i, k: enlace.k });
+  function nombreTele(t, j) { return t.nombre || 'Tele ' + (j + 1); }
+  function ponerNombreTele(marca) {   // la tele dice su marca (LG/Hisense) la primera vez que contesta
+    if (!enlace || enlace.nombre || !marca) return;
+    var n = marca, iguales = teles.filter(function (t) { return t !== enlace && t.nombre && t.nombre.indexOf(marca) === 0; }).length;
+    if (iguales) n += ' ' + (iguales + 1);
+    enlace.nombre = n; guardar(TELES, teles);
+  }
+  function cambiarTele(j) { guardar(ACTUAL, j); guardar(GUARDA.enlace, { i: teles[j].i, k: teles[j].k }); location.replace(location.pathname); }
+  function pintarTeles() {
+    $('telesLista').innerHTML = teles.map(function (t, j) {
+      return '<div class="teleFila' + (j === actual ? ' si' : '') + '" data-j="' + j + '"><span class="n">📺 ' + esc(nombreTele(t, j)) + '</span>' +
+        (j === actual ? '<span class="x">elegida</span>' : '<span class="x">tocar para elegir</span>') + '</div>';
+    }).join('');
+    [].forEach.call(document.querySelectorAll('.teleFila'), function (f) {
+      f.addEventListener('click', function () { var j = +f.getAttribute('data-j'); vibrar(); if (j === actual) { $('teles').className = 'capa'; return; } cambiarTele(j); });
+    });
+  }
   var clave = null, con = null, idx = 0, teleVista = 0, tHola = null;
   function tema(x) { return 'elterron/v1/' + enlace.i + '/' + x; }
-  function estado(clase, txt) { $('punto').className = clase; $('estadoTxt').textContent = txt; }
+  function estado(clase, txt) {
+    $('punto').className = clase;
+    $('estadoTxt').innerHTML = (teles.length > 1 && enlace ? '<b>' + esc(nombreTele(enlace, actual)) + '</b> · ' : '') + esc(txt);
+    $('flechaTele').style.display = teles.length > 1 ? '' : 'none';
+  }
+  $('estado').addEventListener('click', function () { if (!teles.length) return; pintarTeles(); $('teles').className = 'capa si'; vibrar(); });
+  $('telesCerrar').addEventListener('click', function () { $('teles').className = 'capa'; });
   function conectar() {
     var url = E.SERVIDORES[idx % E.SERVIDORES.length], abierto = false, yo;
     estado('espera', 'Conectando…');
@@ -97,6 +132,7 @@
       clearTimeout(tAviso); tAviso = setTimeout(function () { a.style.display = 'none'; a.onclick = null; }, 30000);
     }
     else if (msg.t === 'cuenta') recibirCuenta(msg);
+    else if (msg.t === 'ytcodigo' && msg.codigo) recibirCodigoYt(msg);
     else if (msg.t === 'progreso') { progresoTele = msg.l || []; if (vistaActual === 'vPelis') pintarBibM('pelis'); if (vistaActual === 'vSeries') pintarBibM('series'); if (fichaAbierta) fichaAbierta(); }
     else if (msg.t === 'cuenta_no') { esperandoCuenta = false; pintarDirecto(); aviso(msg.motivo === 'rechazado' ? 'En la tele se ha elegido «No»' : 'La tele no tiene cuenta configurada'); }
   }
@@ -107,7 +143,12 @@
   var firmaAvisos = '';
   function recibirEstado(s) { if (s.prog !== undefined && s.prog !== marcaProg) { marcaProg = s.prog; enviar({ t: 'progreso' }); }
     var fa = (s.avisos || []).join(','); if (fa !== firmaAvisos) { firmaAvisos = fa; setTimeout(function () { var fs = document.querySelectorAll('.gFila'); for (var i = 0; i < fs.length; i++) { var e = epgP[fs[i].getAttribute('data-s')]; if (e) pintarFilaP(fs[i], e.l); } }, 0); }
-    est = s; recibido = Date.now(); teleVista = Date.now(); estado('ok', 'Conectado'); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
+    est = s; recibido = Date.now(); teleVista = Date.now(); ponerNombreTele(s.tele);
+    // La tele aún no tiene la clave de YouTube y este móvil sí: se la pasa (va cifrada, como todo lo demás).
+    if (s.ytk === false && leer(YTK, '') && Date.now() - ytClaveEnviada > 20000) { ytClaveEnviada = Date.now(); enviar({ t: 'ytclave', k: leer(YTK, '') }); }
+    if (s.ytc === false && leer(YTC, null) && Date.now() - ytCliEnviado > 20000) { ytCliEnviado = Date.now(); var cl = leer(YTC, null); enviar({ t: 'ytcliente', id: cl.id, secreto: cl.secreto }); }
+    if (vistaActual === 'vYoutube') pintarCuentaYtM();
+    if (ytPendiente) { var yp = ytPendiente; ytPendiente = null; mandarYoutube(yp.id, yp.titulo, yp.canal); } estado('ok', 'Conectado'); if (panelEncAbierto()) pintarEncender(); pintarAhora(); pintarMini(); campoTele(s); marcarCanales(); }
   function datosAhora() {
     if (!est) return null;
     var r = { sup: '', tit: '', sub: '', img: '', txtImg: '', portada: false, pct: -1 };
@@ -115,6 +156,11 @@
       var p = est.peli, t = p.t + (p.pausa ? 0 : (Date.now() - recibido) / 1000);
       r.sup = p.sup; r.tit = p.titulo; r.sub = p.d ? hhmm(t) + ' / ' + hhmm(p.d) + (p.pausa ? ' · en pausa' : '') : (p.pausa ? 'En pausa' : 'Cargando…');
       r.img = urlImg(p.img); r.portada = true; r.txtImg = '▶'; if (p.d) r.pct = Math.min(100, 100 * t / p.d);
+    } else if (est.yt) {
+      var y = est.yt, ty = y.t + (y.pausa ? 0 : (Date.now() - recibido) / 1000);
+      r.sup = 'En la tele · YouTube'; r.tit = y.titulo || 'YouTube';
+      r.sub = y.d ? hhmm(ty) + ' / ' + hhmm(y.d) + (y.pausa ? ' · en pausa' : '') : (y.pausa ? 'En pausa' : 'Cargando…');
+      r.img = y.id ? 'https://i.ytimg.com/vi/' + y.id + '/mqdefault.jpg' : ''; r.txtImg = '▶'; if (y.d) r.pct = Math.min(100, 100 * ty / y.d);
     } else if (est.vivo) {
       var v = est.vivo;
       r.sup = 'En la tele · ' + (v.lista || 'Directo'); r.tit = v.n + ' · ' + v.nombre;
@@ -143,14 +189,15 @@
     if (peli) $('btPlay').innerHTML = '<b>' + (est.peli.pausa ? '▶' : '❚❚') + '</b><small>' + (est.peli.pausa ? 'Seguir' : 'Pausa') + '</small>';
   }
   function pintarMini() {
-    var r = datosAhora(), mostrarla = r && vistaActual !== 'vMando' && est && (est.vivo || est.peli);
+    var r = datosAhora(), mostrarla = r && vistaActual !== 'vMando' && est && (est.vivo || est.peli || est.yt);
     $('mini').className = mostrarla ? 'si' : '';
     if (!mostrarla) return;
     pintarCaja($('mini'), r);
-    $('miniA').textContent = est.peli ? '« 10' : '▼'; $('miniB').textContent = est.peli ? (est.peli.pausa ? '▶' : '❚❚') : '▲';
+    var rp = est.peli || est.yt;
+    $('miniA').textContent = rp ? '« 10' : '▼'; $('miniB').textContent = rp ? (rp.pausa ? '▶' : '❚❚') : '▲';
   }
-  $('miniA').addEventListener('click', function () { enviar({ t: 'tecla', k: est && est.peli ? 'rew' : 'canal-' }); vibrar(); });
-  $('miniB').addEventListener('click', function () { enviar({ t: 'tecla', k: est && est.peli ? 'playpausa' : 'canal+' }); vibrar(); });
+  $('miniA').addEventListener('click', function () { enviar({ t: 'tecla', k: est && est.peli ? 'rew' : est && est.yt ? 'izquierda' : 'canal-' }); vibrar(); });
+  $('miniB').addEventListener('click', function () { enviar({ t: 'tecla', k: est && (est.peli || est.yt) ? 'playpausa' : 'canal+' }); vibrar(); });
   setInterval(function () { pintarAhora(); pintarMini(); }, 1000);
 
   // ================================================================ botones del mando (mantener pulsado repite)
@@ -463,21 +510,15 @@
   function anio(t) { var x = /(\d{4})/.exec(String(t || '')); return x ? x[1] : ''; }
   var B = { pelis: { cats: null, sel: leer('elterron.pcat', '*seguir'), listas: {}, cargando: false },
             series: { cats: null, sel: leer('elterron.scat', '*seguir'), listas: {}, cargando: false } };
-  // Un único interruptor «★ Mejor valoradas»: activado, vale para todas las listas (como en la tele).
-  var valoradasM = leer('elterron.valoradas2', {});
-  function porValoracionM(modo) { return !!valoradasM[modo]; }
   function anioNombre(t) { var x = /\((19\d\d|20\d\d)\)/.exec(String(t || '')) || /[\s\-–](19\d\d|20\d\d)\s*$/.exec(String(t || '')); return x ? x[1] : ''; }
-  // Mismo criterio que la tele: orden estable y lo que no tiene dato, al final.
+  // Mismo orden que la tele (sin botón): mezcla nota y novedad; un 10 «perfecto» cuenta 6,5; sin nota, 5,5.
   function ordenarM(l, modo, esSeguir) {
-    var v = porValoracionM(modo), r = l.map(function (x, i) { x._i = i; return x; });
-    if (esSeguir && !v) return r;
-    r.sort(function (a, c) { return (v ? (c.nota || 0) - (a.nota || 0) || (c.fecha || 0) - (a.fecha || 0) : (c.fecha || 0) - (a.fecha || 0)) || a._i - c._i; });
+    var r = l.map(function (x, i) { x._i = i; return x; });
+    if (esSeguir) return r;
+    var rec = 0; r.forEach(function (x) { if (x.fecha > rec) rec = x.fecha; });
+    r.forEach(function (x) { var n = x.nota || 0, ef = !n ? 5.5 : n >= 9.6 ? 6.5 : n, an = rec && x.fecha ? (rec - x.fecha) / 31536000 : 0; x._p = ef - Math.min(2, Math.max(0, an) * 0.5); });
+    r.sort(function (a, c) { return (c._p - a._p) || (c.fecha || 0) - (a.fecha || 0) || a._i - c._i; });
     return r;
-  }
-  function alternarValoradas(modo) {
-    if (valoradasM[modo]) delete valoradasM[modo]; else valoradasM[modo] = true;
-    guardar('elterron.valoradas2', valoradasM);
-    B[modo].limite = 240; pintarBibM(modo); window.scrollTo(0, 0);
   }
   function nodos(modo) { return modo === 'pelis' ? { C: $('pCats'), L: $('pLista') } : { C: $('sCats'), L: $('sLista') }; }
   function abrirBibM(modo) {
@@ -498,7 +539,7 @@
   function pintarBibM(modo) {
     var b = B[modo], n = nodos(modo);
     if (!cuenta) { n.C.innerHTML = ''; n.L.innerHTML = tarjetaCuenta(); activarTarjetaCuenta(); return; }
-    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: 'Todas' }].concat(b.cats || []), h = '<button class="chip orden' + (porValoracionM(modo) ? ' on' : '') + '" data-orden="1">★ Mejor valoradas' + (porValoracionM(modo) ? ' ✓' : '') + '</button>';
+    var cs = [{ id: '*seguir', nombre: 'Seguir viendo' }, { id: '*todas', nombre: 'Todas' }].concat(b.cats || []), h = '';
     for (var i = 0; i < cs.length; i++) h += '<button class="chip' + (cs[i].id === b.sel ? ' on' : '') + '" data-c="' + esc(cs[i].id) + '">' + esc(cs[i].nombre) + '</button>';
     n.C.innerHTML = h;
     var items;
@@ -550,7 +591,7 @@
   }
   ['pelis', 'series'].forEach(function (modo) {
     var n = nodos(modo);
-    n.C.addEventListener('click', function (e) { if (e.target.closest('[data-orden]')) { alternarValoradas(modo); vibrar(); return; } var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); B[modo].limite = 240; guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
+    n.C.addEventListener('click', function (e) { var c = e.target.closest('[data-c]'); if (!c) return; B[modo].sel = c.getAttribute('data-c'); B[modo].limite = 240; guardar(modo === 'pelis' ? 'elterron.pcat' : 'elterron.scat', B[modo].sel); pintarBibM(modo); window.scrollTo(0, 0); vibrar(); });
     n.L.addEventListener('click', function (e) { if (e.target.closest('[data-mas]')) { B[modo].limite = (B[modo].limite || 240) + 240; var y = window.scrollY; pintarBibM(modo); window.scrollTo(0, y); vibrar(); return; }
       var c = e.target.closest('.it'); if (!c || !n.L._items) return; var it = n.L._items[+c.getAttribute('data-i')]; vibrar();
       if (it.tipo === 'serie') abrirFichaSerie(it); else if (it.tipo === 'ep') abrirFichaSerie({ id: it.sid, nombre: it.serie, img: it.img }, it.k); else abrirFichaPeli(it); });
@@ -637,6 +678,33 @@
   }
   // Mismo criterio que la tele para leer las temporadas (el servidor las manda de varias formas).
   function esLista(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
+  // El servidor a veces repite capítulos (mismo episodio en dos calidades, o subido dos veces). De cada uno se deja uno:
+  // el que ya tenías empezado; si no, uno que la tele pueda reproducir; si no, el de más resolución.
+  function claveEpisodio(ep) {
+    var n = parseInt(ep.episode_num, 10), m;
+    if (n) return (parseInt(ep.season, 10) || '') + 'x' + n;
+    m = /\bS(\d{1,2})\s*E(\d{1,3})\b/i.exec(String(ep.title || ''));
+    if (m) return parseInt(m[1], 10) + 'x' + parseInt(m[2], 10);
+    return 't' + String(ep.title || ep.id).toLowerCase().replace(/[^a-z0-9ñ]+/g, '');
+  }
+  function quitarEpisodiosRepetidos(lista, puntos) {
+    function pasada(l, clave) {
+      var mejor = {}, orden = [];
+      for (var i = 0; i < l.length; i++) {
+        var ep = l[i], k = clave(ep), p = puntos(ep);
+        if (!(k in mejor)) { orden.push(k); mejor[k] = { ep: ep, p: p }; }
+        else if (p > mejor[k].p) mejor[k] = { ep: ep, p: p };
+      }
+      return orden.map(function (k) { return mejor[k].ep; });
+    }
+    function titulo(ep) { return String(ep.title || '').toLowerCase().replace(/[^a-z0-9ñáéíóúü]+/g, ''); }
+    // 1) mismo número de capítulo; 2) mismo título (el servidor a veces los sube otra vez con otro número).
+    var r = pasada(lista, claveEpisodio), distintos = {}, n = 0;
+    // El título solo sirve si identifica al capítulo: si casi todos se llaman igual (p. ej. el nombre de la serie), no se usa.
+    for (var j = 0; j < r.length; j++) { var t = titulo(r[j]); if (t && !distintos[t]) { distintos[t] = 1; n++; } }
+    if (n >= Math.max(2, r.length / 2)) r = pasada(r, function (ep) { return titulo(ep) || 'id' + ep.id; });
+    return r;
+  }
   function normalizarEpisodios(e) {
     var r = {}, k, i;
     function meter(ep, temp) {
@@ -654,6 +722,7 @@
       if (hay) { for (i = 0; i < e.length; i++) meter(e[i], esLista(e[i]) ? grupo(e[i], String(i + 1)) : ''); } else for (i = 0; i < e.length; i++) meter(e[i], ''); }
     else if (e && typeof e === 'object') { for (k in e) meter(e[k], /^\d+$/.test(k) ? k : ''); }
     for (k in r) r[k].sort(function (a, b) { return (parseInt(a.episode_num, 10) || 0) - (parseInt(b.episode_num, 10) || 0); });
+    for (k in r) r[k] = quitarEpisodiosRepetidos(r[k], function (ep) { return (/^(mp4|mkv|m4v|mov|ts|m3u8)$/i.test(ep.container_extension || '') ? 10 : 0) + ((ep.info && ep.info.video && ep.info.video.height) || 0) / 10000; });
     return r;
   }
 
@@ -767,8 +836,145 @@
   if (!enlace) { $('sinEmparejar').style.display = 'block'; $('vMando').className = 'vista'; document.querySelector('nav').style.display = 'none'; estado('', 'Sin emparejar'); return; }
   if (!E.hayCifrado()) { estado('', 'Este navegador no permite el cifrado'); return; }
   E.claveCifrado(E.deB64url(enlace.k)).then(function (k) { clave = k; conectar(); });
+  // ================================================================ YouTube: buscar en el móvil y ver en la tele
+  // Búsqueda con la API oficial (YouTube Data API v3) y la clave del usuario, guardada solo en este móvil.
+  // Cada búsqueda gasta 100 de las 10.000 unidades gratis al día (≈100 búsquedas): por eso se busca al pulsar «Buscar», no al escribir.
+  var YTK = 'elterron.ytclave', YTC = 'elterron.ytcliente', ytResM = [], ytClaveEnviada = 0, ytCliEnviado = 0, ytQ = '';
+  function idYoutube(t) {
+    t = String(t || ''); try { t = decodeURIComponent(t); } catch (e) {}
+    var x = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/|[?&#]v=)([\w-]{11})/.exec(t);
+    return x ? x[1] : (/^[\w-]{11}$/.test(t.trim()) ? t.trim() : '');
+  }
+  function textoHtml(t) { var d = document.createElement('textarea'); d.innerHTML = t || ''; return d.value; }
+  function mandarYoutube(id, titulo, canal) {
+    enviar({ t: 'ver', tipo: 'youtube', id: id, titulo: titulo || '', canal: canal || '' });
+    aviso('Poniendo el vídeo en la tele…');
+  }
+  function abrirYoutubeM() {
+    var k = leer(YTK, '');
+    $('ytClaveCaja').style.display = k ? 'none' : 'block'; $('ytBusca').style.display = k ? 'block' : 'none';
+    pintarCuentaYtM();
+  }
+  // ---- tu cuenta en la tele: datos del cliente OAuth (se pegan una vez) y estado de la sesión
+  var ytCliForm = false;
+  function pintarCuentaYtM() {
+    var cl = leer(YTC, null), conTele = est && Date.now() - teleVista < 40000;
+    $('ytCuentaForm').style.display = !cl || ytCliForm ? 'block' : 'none';
+    $('ytCuentaBotones').style.display = cl && !ytCliForm ? 'flex' : 'none';
+    $('ytSalir').style.display = conTele && est.yts ? 'block' : 'none';
+    $('ytCuentaEstado').innerHTML = !cl ? 'Para ver tus suscripciones, «Me gusta» y listas en la tele.'
+      : !conTele ? 'Abre ElTerrónTV en la tele para ver el estado.'
+      : est.yts ? '<span style="color:var(--verde)">✓ Sesión iniciada en la tele.</span> En su pestaña YouTube salen tus suscripciones, «Me gusta» y listas.'
+      : est.ytc ? 'En la tele: pestaña <b>YouTube</b> → «Iniciar sesión» → OK. Aquí te llegará el código.' : 'Mandando los datos a la tele…';
+  }
+  $('ytCliGuardar').addEventListener('click', function () {
+    var id = $('ytCliId').value.replace(/\s+/g, ''), sec = $('ytCliSec').value.replace(/\s+/g, '');
+    if (!/\.apps\.googleusercontent\.com$/.test(id)) { aviso('El ID de cliente acaba en «.apps.googleusercontent.com»'); return; }
+    if (!/^[\w-]{10,}$/.test(sec)) { aviso('El secreto no parece correcto (suele empezar por «GOCSPX-»)'); return; }
+    guardar(YTC, { id: id, secreto: sec }); $('ytCliId').value = ''; $('ytCliSec').value = ''; ytCliForm = false;
+    ytCliEnviado = Date.now(); enviar({ t: 'ytcliente', id: id, secreto: sec }); vibrar(); aviso('Datos guardados y mandados a la tele');
+    pintarCuentaYtM();
+  });
+  $('ytCliCambiar').addEventListener('click', function () { ytCliForm = true; pintarCuentaYtM(); });
+  $('ytSalir').addEventListener('click', function () { if (!confirm('¿Cerrar la sesión de YouTube en la tele?')) return; enviar({ t: 'ytsalir' }); vibrar(); aviso('Sesión cerrada en la tele'); });
+  // Código para iniciar sesión (lo manda la tele): se copia y se abre google.com/device.
+  function recibirCodigoYt(msg) {
+    if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+    var a = $('aviso');
+    a.innerHTML = '▶ YouTube: tu código es <b style="font-size:20px;letter-spacing:2px">' + esc(msg.codigo) + '</b><br><u>Toca para copiarlo y abrir ' + esc(String(msg.url).replace(/^https?:\/\/(www\.)?/, '')) + '</u>';
+    a.style.display = 'block';
+    a.onclick = function () {
+      try { navigator.clipboard && navigator.clipboard.writeText(msg.codigo); } catch (e) {}
+      a.style.display = 'none'; a.onclick = null;
+      window.open(/^https:\/\/(www\.)?google\.com\//.test(msg.url) ? msg.url : 'https://www.google.com/device', '_blank');
+    };
+    clearTimeout(tAviso); tAviso = setTimeout(function () { a.style.display = 'none'; a.onclick = null; }, 120000);
+  }
+  $('ytGuardar').addEventListener('click', function () {
+    var v = $('ytClave').value.replace(/\s+/g, '');
+    if (!/^AIza[\w-]{30,}$/.test(v)) { aviso('Esa clave no parece correcta: empieza por «AIza»'); return; }
+    guardar(YTK, v); $('ytClave').value = ''; abrirYoutubeM(); vibrar();
+    setTimeout(function () { try { $('ytQ').focus(); } catch (e) {} }, 80);
+  });
+  $('ytCambiarClave').addEventListener('click', function () { $('ytClave').value = ''; $('ytClaveCaja').style.display = 'block'; $('ytBusca').style.display = 'none'; });
+  $('ytForm').addEventListener('submit', function (e) { e.preventDefault(); $('ytQ').blur(); buscarYoutube($('ytQ').value); });
+  function segsIso(d) { var x = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return x ? (+x[1] || 0) * 3600 + (+x[2] || 0) * 60 + (+x[3] || 0) : 0; }
+  // Lo buscado también aparece en la pestaña YouTube de la tele (primera fila), sin gastar cupo allí.
+  function mandarBusquedaTele() {
+    if (!ytQ || !ytResM.length) return;
+    enviar({ t: 'ytbusqueda', q: ytQ, l: ytResM.slice(0, 20).map(function (x) { return { id: x.id, titulo: x.titulo, canal: x.canal, dur: x.segs || 0, vivo: !!x.vivo, fecha: x.fecha || '' }; }) });
+  }
+  function duracionIso(d) { var x = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return x ? hhmm((+x[1] || 0) * 3600 + (+x[2] || 0) * 60 + (+x[3] || 0)) : ''; }
+  function haceCuanto(f) {
+    var d = (Date.now() - new Date(f).getTime()) / 86400000; if (!(d >= 0)) return '';
+    return d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 30 ? 'hace ' + Math.floor(d) + ' días' : d < 365 ? 'hace ' + Math.floor(d / 30) + ' meses' : 'hace ' + Math.floor(d / 365) + (d < 730 ? ' año' : ' años');
+  }
+  function errorYoutube(d) {
+    var r = d && d.error && ((d.error.errors && d.error.errors[0] && d.error.errors[0].reason) || (d.error.details && d.error.details[0] && d.error.details[0].reason) || d.error.status) || '';
+    if (/quota/i.test(r)) return 'Se ha acabado el cupo de búsquedas de hoy (se renueva cada día a las 9:00). Mientras, puedes compartir vídeos desde la app de YouTube.';
+    if (/REFERRER|referer/i.test(r) || /referer/i.test(d && d.error && d.error.message || '')) return 'La clave no acepta búsquedas desde aquí: revisa en Google Cloud la restricción de «Sitios web» (https://javiertoscano899-afk.github.io/*).';
+    if (/keyInvalid|API_KEY_INVALID|badRequest/i.test(r)) return 'La clave no es válida. Pulsa «Cambiar la clave de YouTube» y pégala de nuevo.';
+    if (/accessNotConfigured|SERVICE_DISABLED/i.test(r)) return 'La «YouTube Data API v3» no está habilitada en tu proyecto de Google Cloud.';
+    return 'YouTube no ha contestado (' + (r || 'error') + ').';
+  }
+  function buscarYoutube(q) {
+    q = String(q || '').trim(); if (!q) return;
+    var id = idYoutube(q);
+    if (id) { ytResM = [{ id: id, titulo: 'Vídeo del enlace', canal: '', mini: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' }]; pintarYoutubeM(); $('ytEstado').textContent = 'Enlace reconocido: toca para verlo en la tele.'; return; }
+    var k = leer(YTK, ''); if (!k) { abrirYoutubeM(); return; }
+    $('ytEstado').textContent = 'Buscando…'; $('ytRes').innerHTML = '';
+    var base = 'https://www.googleapis.com/youtube/v3/';
+    fetch(base + 'search?part=snippet&type=video&maxResults=25&regionCode=ES&relevanceLanguage=es&safeSearch=none&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(k))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.error) { $('ytEstado').textContent = errorYoutube(d); return; }
+        ytResM = (d.items || []).filter(function (x) { return x.id && x.id.videoId; }).map(function (x) {
+          var s = x.snippet || {};
+          return { id: x.id.videoId, titulo: textoHtml(s.title), canal: textoHtml(s.channelTitle), fecha: s.publishedAt, vivo: s.liveBroadcastContent === 'live',
+                   mini: (s.thumbnails && (s.thumbnails.medium || s.thumbnails['default']) || {}).url || ('https://i.ytimg.com/vi/' + x.id.videoId + '/mqdefault.jpg') };
+        });
+        $('ytEstado').textContent = ytResM.length ? ytResM.length + ' vídeos · toca uno para verlo en la tele (también salen en la pestaña YouTube de la tele)' : 'Sin resultados para «' + q + '».';
+        ytQ = q; pintarYoutubeM(); mandarBusquedaTele();
+        if (!ytResM.length) return;
+        // Duraciones (1 unidad): se añaden cuando llegan.
+        fetch(base + 'videos?part=contentDetails&id=' + ytResM.map(function (x) { return x.id; }).join(',') + '&key=' + encodeURIComponent(k))
+          .then(function (r) { return r.json(); })
+          .then(function (v) { (v.items || []).forEach(function (it) { ytResM.forEach(function (x) { if (x.id === it.id) { x.dur = duracionIso(it.contentDetails && it.contentDetails.duration); x.segs = segsIso(it.contentDetails && it.contentDetails.duration); } }); }); pintarYoutubeM(); mandarBusquedaTele(); }, function () {});
+      }, function () { $('ytEstado').textContent = 'No se pudo conectar con YouTube. ¿Hay Internet en el móvil?'; });
+  }
+  function pintarYoutubeM() {
+    $('ytRes').innerHTML = ytResM.map(function (x, i) {
+      return '<div class="ytIt" data-y="' + i + '"><div class="mini" style="background-image:url(&quot;' + esc(x.mini) + '&quot;)">' +
+             (x.vivo ? '<span class="dur vivo">EN DIRECTO</span>' : x.dur && x.dur !== '0:00' ? '<span class="dur">' + esc(x.dur) + '</span>' : '') + '</div>' +
+             '<div style="min-width:0"><div class="t1">' + esc(x.titulo) + '</div><div class="t2">' + esc(x.canal) + (x.fecha ? ' · ' + haceCuanto(x.fecha) : '') + '</div></div></div>';
+    }).join('');
+  }
+  $('ytRes').addEventListener('click', function (e) {
+    var f = e.target.closest('[data-y]'); if (!f) return; var x = ytResM[+f.getAttribute('data-y')]; vibrar();
+    mandarYoutube(x.id, x.titulo, x.canal);
+  });
+  // Compartido desde la app de YouTube (atajo «Ver en ElTerrónTV»): …/mando/#yt=<enlace>. Se manda en cuanto la tele conteste.
+  var ytPendiente = null;
+  (function () {
+    var h = /[#&]yt=(.+)$/.exec(location.hash || ''); if (!h) return;
+    var id = idYoutube(h[1]); history.replaceState(null, '', location.pathname);
+    if (!id) { setTimeout(function () { aviso('Ese enlace no es de un vídeo de YouTube'); }, 300); return; }
+    ytPendiente = { id: id, titulo: '', canal: '' }; guardar(GUARDA.vista, 'vYoutube');
+    setTimeout(function () { aviso('Enviando el vídeo a la tele…'); }, 300);
+  })();
+
   irVista(leer(GUARDA.vista, 'vMando'));
-  document.addEventListener('visibilitychange', function () { if (document.hidden) return; if (!con || !con.abierto) conectar(); else hola(); });
+  // Al volver a la página (p. ej. después de abrir Atajos para encender la tele), iOS puede haber cortado la conexión
+  // sin avisar: si hemos estado fuera más de 3 s, se abre una conexión nueva en vez de fiarse de la vieja.
+  var ocultaDesde = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { ocultaDesde = Date.now(); return; }
+    if (!con || !con.abierto || (ocultaDesde && Date.now() - ocultaDesde > 3000)) {
+      var vieja = con; con = null; try { if (vieja) vieja.cerrar(); } catch (e) {}
+      conectar();
+    } else hola();
+    ocultaDesde = 0;
+  });
   // ---- Ajustes del móvil: qué se guarda aquí y cómo borrarlo
   function pintarAjMovil() {
     $('ajResumen').innerHTML = '<b>Qué guarda este móvil</b><br>• El emparejamiento con la tele (identificador y clave de cifrado).<br>' +
@@ -777,6 +983,38 @@
       (BETA ? '<br><br><span class="gris">Versión de pruebas (β).</span>' : '');
     $('ajBorrarCuenta').style.display = cuenta ? 'block' : 'none';
   }
+  // ---- encender la tele (desde el iPhone, con un atajo de la app Atajos; la página web no puede despertar la tele por sí sola)
+  // Si el móvil ve la tele (ElTerrónTV abierta) y esa tele sabe apagarse (LG), ofrece «Apagar»; si no, encender.
+  function pintarEncender() {
+    var vista = est && Date.now() - teleVista < (panelEncAbierto() ? 8000 : 40000) && Date.now() - apagadaEn > 15000, marca = vista && est.tele;
+    $('encEstado').textContent = vista ? ('La ' + (marca || 'tele') + ' está encendida con ElTerrónTV.') : 'No veo ninguna tele con ElTerrónTV abierta.';
+    var puede = vista && (est.apagar || marca === 'Hisense');   // Hisense: se apaga con el programa de Scriptable
+    $('encTitulo').textContent = puede ? '⏻ Apagar o encender' : '⏻ Encender la tele';
+    $('btApagar').style.display = puede ? 'block' : 'none';
+    $('btApagar').textContent = 'Apagar la ' + (marca || 'tele');
+    [].forEach.call(document.querySelectorAll('[data-atajo]'), function (b) { b.style.display = vista && b.getAttribute('data-atajo') === 'Encender ' + marca ? 'none' : 'block'; });
+  }
+  // Con el panel abierto: preguntar a la tele cada 3 s y repintar (si deja de contestar, pasa a «Encender»).
+  var tPanelEnc = null, apagadaEn = 0;   // tras «Apagar», 15 s sin hacer caso a lo que diga la tele mientras se apaga
+  function panelEncAbierto() { return $('encender').className === 'capa si'; }
+  function vigilarPanelEnc() {
+    clearInterval(tPanelEnc);
+    tPanelEnc = setInterval(function () { if (!panelEncAbierto()) { clearInterval(tPanelEnc); return; } enviar({ t: 'hola' }); pintarEncender(); }, 3000);
+  }
+  $('btEncender').addEventListener('click', function () { enviar({ t: 'hola' }); pintarEncender(); $('encender').className = 'capa si'; vigilarPanelEnc(); vibrar(); });
+  $('btApagar').addEventListener('click', function () {
+    if (est && est.tele === 'Hisense' && !est.apagar) {   // VIDAA: la app no puede apagar la tele; lo hace Scriptable por la red de casa
+      vibrar(); teleVista = 0; apagadaEn = Date.now(); $('encender').className = 'capa';
+      location.href = 'scriptable:///run/' + encodeURIComponent('Hisense ElTerronTV') + '?accion=apagar'; return;
+    }
+    enviar({ t: 'accion', a: 'apagar' }); vibrar(); teleVista = 0; apagadaEn = Date.now(); estado('', 'Tele apagada'); pintarEncender(); aviso('Apagando la tele…'); });
+  $('encCerrar').addEventListener('click', function () { $('encender').className = 'capa'; });
+  [].forEach.call(document.querySelectorAll('[data-atajo]'), function (b) {
+    b.addEventListener('click', function () {
+      vibrar(); $('encender').className = 'capa';
+      location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(b.getAttribute('data-atajo'));
+    });
+  });
   $('btAjMovil').addEventListener('click', function () { pintarAjMovil(); $('ajMovil').className = 'capa si'; vibrar(); });
   $('ajCerrar').addEventListener('click', function () { $('ajMovil').className = 'capa'; });
   $('ajBorrarCuenta').addEventListener('click', function () {
@@ -784,8 +1022,12 @@
     olvidarCuenta(); B.pelis.cats = B.series.cats = null; B.pelis.listas = {}; B.series.listas = {}; pintarAjMovil(); $('ajMovil').className = 'capa';
   });
   $('ajOlvidar').addEventListener('click', function () {
-    if (!confirm('¿Olvidar el emparejamiento? Este móvil dejará de funcionar como mando hasta que vuelvas a escanear el código de la tele. También se borrarán los datos de la cuenta.')) return;
-    [GUARDA.enlace, GUARDA.cuenta, GUARDA.canales, GUARDA.cat, GUARDA.vista, 'elterron.pcat', 'elterron.scat'].forEach(borrar);
+    var otras = teles.length > 1;
+    if (!confirm(otras ? '¿Olvidar la ' + nombreTele(enlace, actual) + '? Para volver a usarla habrá que escanear su código otra vez. Las demás teles se quedan.'
+                       : '¿Olvidar el emparejamiento? Este móvil dejará de funcionar como mando hasta que vuelvas a escanear el código de la tele. También se borrarán los datos de la cuenta.')) return;
+    teles.splice(actual, 1); guardar(TELES, teles); guardar(ACTUAL, 0);
+    if (otras) { borrar(GUARDA.enlace); try { con && con.cerrar(); } catch (e) {} location.replace(location.pathname); return; }
+    [GUARDA.enlace, GUARDA.cuenta, GUARDA.canales, GUARDA.cat, GUARDA.vista, 'elterron.pcat', 'elterron.scat', TELES, ACTUAL].forEach(borrar);
     try { con && con.cerrar(); } catch (e) {}
     location.replace(location.pathname);
   });

@@ -17,15 +17,16 @@
 
   /* ---------- Pestañas (comunes a guía y biblioteca) ---------- */
   #tabs { position: absolute; left: 0; top: 0; width: 1280px; height: 70px; padding: 6px 60px 0; z-index: 5;
-          background: linear-gradient(to bottom, rgba(7,9,13,0.97) 70%, rgba(7,9,13,0.6)); }
-  #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 22px; letter-spacing: 1px; }
+          background: linear-gradient(to bottom, rgba(7,9,13,0.92) 35%, rgba(7,9,13,0)); }
+  #logoApp { float: left; height: 64px; line-height: 64px; font-size: 24px; font-weight: bold; margin-right: 14px; letter-spacing: 1px; }
   #logoApp span { color: #f5b942; }
   #logoApp .beta { font-size: 13px; color: #111; background: #7ee0a1; padding: 2px 7px; border-radius: 6px; vertical-align: middle; letter-spacing: 0; }
-  .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 16px; margin-right: 4px; font-size: 21px;
+  .tab { float: left; height: 40px; line-height: 36px; margin-top: 12px; padding: 0 13px; margin-right: 1px; font-size: 20px;
          color: #aab2c0; border-radius: 20px; border: 2px solid transparent; }
-  .tab.act { color: #fff; font-weight: bold; border-color: rgba(245,185,66,0.7); }
-  #tabs.foco .tab.sel { background: #f5b942; color: #111; border-color: #f5b942; }
+  .tab.act { color: #fff; font-weight: bold; background: rgba(255,255,255,0.12); }
+  #tabs.foco .tab.sel { background: #fff; color: #0b0d12; border-color: #fff; }
   #reloj { float: right; height: 64px; line-height: 64px; font-size: 24px; color: #dfe4ec; }
+  #conex { font-size: 18px; margin-left: 14px; color: #8f98a8; letter-spacing: 0; font-weight: normal; vertical-align: middle; }
 
   /* ---------- Barra de canal ---------- */
   #barra { position: absolute; left: 0; right: 0; bottom: 0; height: 240px; padding: 70px 70px 0;
@@ -110,6 +111,13 @@
   .card.nocomp img { opacity: 0.35; }
   #grid.foco .card.sel { border-color: #f5b942; -webkit-transform: scale(1.1); transform: scale(1.1); z-index: 2; }
   #bibVacio { position: absolute; left: 60px; top: 420px; font-size: 22px; color: #8f98a8; }
+  /* Cuadrícula ampliada: la cabecera se recoge en una línea y la cuadrícula sube */
+  #bib.compacto #heroImg, #bib.compacto #heroVelo, #bib.compacto #heroVelo2, #bib.compacto #heroPlot, #bib.compacto #chips { display: none; }
+  #bib.compacto #heroTxt { top: 86px; width: 1000px; white-space: nowrap; }
+  #bib.compacto #heroTitulo { display: inline-block; font-size: 28px; line-height: 36px; max-height: 36px; max-width: 560px; white-space: nowrap; text-overflow: ellipsis; vertical-align: middle; }
+  #bib.compacto #heroMeta { display: inline-block; font-size: 17px; margin: 0 0 0 18px; max-width: 420px; vertical-align: middle; }
+  #bib.compacto #bibCuenta { top: 94px; }
+  #bib.compacto #grid { top: 146px; }
 
   /* ---------- Ficha de serie ---------- */
   #serie { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; overflow: hidden; }
@@ -258,34 +266,161 @@
   .aj.boton { text-align: center; font-weight: bold; }
   #ajEstado { font-size: 20px; color: #f5b942; margin-top: 8px; line-height: 27px; }
   /* ---- Inicio (visión general) ---- */
+  /* ---------- Inicio · diseño «Cine» ---------- */
   #inicio { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #07090d; overflow: hidden; }
-  #iImg { position: absolute; right: 0; top: 0; width: 760px; height: 330px; object-fit: cover; visibility: hidden; opacity: 0.55; }
-  #iVelo { position: absolute; left: 0; top: 0; width: 1280px; height: 332px; background: linear-gradient(to right, #07090d 40%, rgba(7,9,13,0.2)), linear-gradient(to top, #07090d, rgba(7,9,13,0) 40%); }
-  #iHero { position: absolute; left: 60px; top: 104px; width: 900px; }
-  #iTitulo { font-size: 40px; font-weight: bold; line-height: 48px; max-height: 96px; overflow: hidden; }
-  #iMeta { font-size: 20px; color: #c0c7d2; margin-top: 10px; white-space: nowrap; overflow: hidden; }
-  #iMeta b { color: #fff; }
-  #iDesc { font-size: 18px; line-height: 25px; color: #aab2c0; margin-top: 10px; max-height: 50px; overflow: hidden; }
-  #iFilas { position: absolute; left: 54px; top: 300px; width: 1200px; height: 410px; overflow: hidden; }
-  .iFila { position: absolute; left: 0; width: 1200px; height: 196px; }
-  .iTit { position: absolute; left: 6px; top: 2px; font-size: 21px; font-weight: bold; color: #8f98a8; }
-  .iFila.foco .iTit { color: #fff; }
-  .iFila .card { top: 40px; }
-  .iFila.foco .card.sel { border-color: #f5b942; -webkit-transform: scale(1.1); transform: scale(1.1); z-index: 2; }
-  .iCanal { position: absolute; top: 40px; width: 236px; height: 144px; border-radius: 10px; background: #151a24; border: 3px solid transparent; overflow: hidden; }
-  .iFila.foco .iCanal.sel { border-color: #f5b942; background: #1d2433; }
-  .iLogo { position: absolute; left: 12px; top: 10px; width: 96px; height: 54px; object-fit: contain; }
-  .iNum { font-size: 30px; font-weight: bold; color: #5b6475; line-height: 54px; }
-  .iNom { position: absolute; left: 12px; right: 10px; top: 70px; font-size: 15px; color: #8f98a8; white-space: nowrap; overflow: hidden; }
-  .iProg { position: absolute; left: 12px; right: 10px; top: 92px; font-size: 17px; color: #fff; font-weight: bold; white-space: nowrap; overflow: hidden; }
-  .iHora { position: absolute; left: 12px; top: 14px; font-size: 30px; font-weight: bold; color: #f5b942; }
-  .iCanal .iNom { top: 72px; }
-  .iCanal .iProg { top: 96px; }
-  .iAviso .iProg { top: 60px; }
-  .iAviso .iNom { top: 98px; }
-  .iCanal .pb { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; }
-  .iCanal .pb div { height: 4px; background: #f5b942; border-radius: 2px; }
-  .iVacio { position: absolute; left: 6px; top: 60px; font-size: 20px; color: #7c8596; }
+  #iAura { position: absolute; left: 0; top: 0; width: 1280px; height: 480px; background: radial-gradient(ellipse at 78% 30%, #24324d 0%, #121a2a 38%, #07090d 72%); }
+  #inicio.tonoCanal #iAura { background: radial-gradient(ellipse at 78% 32%, #1f5a47 0%, #10291f 40%, #07090d 74%); }
+  #iImg { position: absolute; left: 340px; top: 0; width: 940px; height: 528px; object-fit: cover; visibility: hidden; }
+  #iPoster { position: absolute; right: 90px; top: 92px; width: 210px; height: 315px; object-fit: cover; border-radius: 12px; visibility: hidden; }
+  #iLogoG { position: absolute; right: 110px; top: 130px; width: 300px; height: 170px; object-fit: contain; visibility: hidden; }
+  #iVelo { position: absolute; left: 0; top: 0; width: 1280px; height: 530px;
+           background: linear-gradient(to right, #07090d 26%, rgba(7,9,13,0.82) 44%, rgba(7,9,13,0.15) 72%, rgba(7,9,13,0) 100%),
+                       linear-gradient(to top, #07090d 4%, rgba(7,9,13,0.6) 22%, rgba(7,9,13,0) 50%); }
+  #iHero { position: absolute; left: 60px; top: 104px; width: 760px; }
+  #iSup { font-size: 14px; font-weight: bold; letter-spacing: 2px; color: #f5b942; text-transform: uppercase; height: 20px; white-space: nowrap; overflow: hidden; }
+  #iTitulo { font-size: 50px; font-weight: bold; line-height: 60px; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.5px; }
+  #iMeta { font-size: 18px; color: #d4d9e1; margin-top: 10px; white-space: nowrap; overflow: hidden; height: 24px; }
+  #iMeta .iNota { color: #f5b942; font-weight: bold; }
+  #iMeta .ac { color: #f5b942; font-weight: bold; }
+  .iPunto { font-style: normal; color: #5f6878; margin: 0 10px; }
+  #iDesc { font-size: 18px; line-height: 27px; color: #aeb7c4; margin-top: 12px; width: 640px; max-height: 54px; overflow: hidden; }
+  #iAcc { margin-top: 18px; white-space: nowrap; height: 56px; }
+  .iBtn { display: inline-block; font-size: 20px; font-weight: bold; line-height: 56px; height: 56px; padding: 0 32px; border-radius: 10px; margin-right: 14px; vertical-align: middle; max-width: 440px; overflow: hidden; text-overflow: ellipsis; }
+  .iBtn .ico { display: inline-block; width: 0; height: 0; border-style: solid; border-width: 9px 0 9px 15px; border-color: transparent transparent transparent #0b0d12; margin-right: 12px; vertical-align: -2px; }
+  .iSegT { display: inline-block; font-size: 15px; color: #aeb7c4; margin-left: 12px; vertical-align: middle; }
+  .iBtn.pri { background: #fff; color: #0b0d12; }
+  .iBtn.sec { background: rgba(255,255,255,0.14); color: #e8ecf2; font-weight: normal; }
+  .iSeg { display: inline-block; width: 120px; height: 4px; background: rgba(255,255,255,0.22); border-radius: 2px; vertical-align: middle; }
+  .iSeg b { display: block; height: 4px; background: #f5b942; border-radius: 2px; }
+  .iVivo { display: inline-block; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #fff; background: #e5484d; padding: 2px 6px; border-radius: 3px; vertical-align: 1px; }
+
+  #iFilas { position: absolute; left: 0; top: 418px; width: 1280px; height: 302px; overflow: hidden; }
+  #iFilas .iFila, #iFilas .iSig, #iFilas .iVacio { margin-left: 60px; }
+  .iFila { position: absolute; left: 0; top: 0; width: 1220px; height: 250px; }
+  .iTit { position: absolute; left: 0; top: 0; font-size: 21px; font-weight: bold; color: #fff; white-space: nowrap; }
+  .iCont { font-size: 15px; font-weight: normal; color: #6f7888; margin-left: 12px; }
+  .iSig { position: absolute; left: 0; top: 262px; font-size: 19px; font-weight: bold; color: #5f6878; }
+  #iFilas.canales .iSig { top: 214px; }
+  .iVacio { position: absolute; left: 0; top: 46px; font-size: 20px; color: #7c8596; }
+
+  .iPost { position: absolute; top: 44px; width: 130px; height: 195px; border-radius: 8px; overflow: hidden; background: #161c28; }
+  .iPost .nm { position: absolute; left: 10px; right: 10px; top: 14px; font-size: 15px; color: #8f98a8; line-height: 19px; max-height: 152px; overflow: hidden; }
+  .iPost img { position: absolute; left: 0; top: 0; width: 130px; height: 195px; object-fit: cover; }
+  .iPost .pb { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 4px; background: rgba(0,0,0,0.55); border-radius: 2px; }
+  .iPost .pb div { height: 4px; background: #f5b942; border-radius: 2px; }
+  .iEstr { position: absolute; left: 6px; top: 6px; font-size: 12px; font-weight: bold; padding: 2px 6px; border-radius: 4px; background: rgba(7,9,13,0.8); color: #f5b942; }
+  .iPost.nocomp img { opacity: 0.35; }
+  .iFila.foco .iPost.sel { box-shadow: 0 0 0 3px #07090d, 0 0 0 7px #fff; -webkit-transform: scale(1.06); transform: scale(1.06); z-index: 2; }
+
+  .iCan { position: absolute; top: 44px; width: 270px; height: 132px; border-radius: 10px; overflow: hidden; background: #131924; }
+  .iLado { position: absolute; left: 0; top: 0; width: 92px; height: 132px; background: #1b2230; text-align: center; }
+  .iLogo { position: absolute; left: 10px; top: 26px; width: 72px; height: 48px; object-fit: contain; }
+  .iNumG { margin-top: 30px; font-size: 30px; font-weight: bold; color: #e8ecf2; }
+  .iNumP { position: absolute; left: 0; right: 0; bottom: 18px; font-size: 15px; color: #6f7888; }
+  .iTxt { position: absolute; left: 106px; right: 12px; top: 14px; }
+  .iCan .iNom { font-size: 14px; color: #8f98a8; margin-top: 7px; white-space: nowrap; overflow: hidden; }
+  .iCan .iProg { font-size: 17px; font-weight: bold; color: #fff; margin-top: 3px; line-height: 21px; max-height: 42px; overflow: hidden; }
+  .iCan .iProg.gris { color: #7c8596; font-weight: normal; }
+  .iHr { position: absolute; left: 106px; right: 12px; bottom: 12px; font-size: 12px; color: #7c8596; }
+  .iHr .pb { height: 3px; background: rgba(255,255,255,0.12); border-radius: 2px; margin-top: 5px; }
+  .iHr .pb div { height: 3px; background: #f5b942; border-radius: 2px; }
+  .iAviso .iHora { margin-top: 38px; font-size: 26px; font-weight: bold; color: #f5b942; }
+  .iAviso .iDia { font-size: 14px; color: #8f98a8; margin-top: 4px; }
+  .iAviso .iEnEm { margin-top: 44px; font-size: 14px; font-weight: bold; color: #fff; line-height: 18px; }
+  .iBell { font-size: 12px; font-weight: bold; color: #f5b942; letter-spacing: 1px; }
+  .iFila.foco .iCan.sel { box-shadow: 0 0 0 3px #07090d, 0 0 0 7px #fff; background: #1c2434; }
+  /* ---------- pestaña YouTube (como la app de YouTube para teles) ---------- */
+  #ytb { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #0f0f0f; color: #f1f1f1; overflow: hidden; }
+  #ybRail { position: absolute; left: 0; top: 0; width: 96px; height: 720px; z-index: 3; background: #0f0f0f; }
+  #ytb.railAbierto #ybRail { width: 300px; background: linear-gradient(to right, #0f0f0f 78%, rgba(15,15,15,0.88)); }
+  #ybMarca { height: 120px; padding: 38px 0 0 30px; box-sizing: border-box; white-space: nowrap; }
+  .ybLogo { display: inline-block; width: 38px; height: 27px; border-radius: 7px; background: #ff0000; position: relative; vertical-align: middle; }
+  .ybLogo i { position: absolute; left: 15px; top: 8px; width: 0; height: 0; border-style: solid; border-width: 5.5px 0 5.5px 10px; border-color: transparent transparent transparent #fff; }
+  #ybMarca b { display: none; font-size: 22px; margin-left: 8px; vertical-align: middle; letter-spacing: -0.5px; }
+  #ytb.railAbierto #ybMarca b { display: inline; }
+  .ybRi { position: relative; height: 60px; margin: 4px 12px; border-radius: 30px; white-space: nowrap; color: #aaa; }
+  .ybRi svg { position: absolute; left: 24px; top: 16px; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .ybRi span { display: none; position: absolute; left: 72px; top: 0; line-height: 60px; font-size: 20px; }
+  #ytb.railAbierto .ybRi span { display: block; }
+  .ybRi.act { color: #fff; }
+  .ybRi.act svg { stroke-width: 2.4; }
+  #ytb.railAbierto .ybRi.act { background: rgba(255,255,255,0.1); }
+  #ytb.railAbierto .ybRi.sel { background: #f1f1f1; color: #0f0f0f; }
+  .ybRi.salir { margin-top: 60px; }
+  #ybCab { position: absolute; left: 140px; top: 34px; width: 1080px; font-size: 24px; font-weight: bold; color: #f1f1f1; }
+  #ybReloj { float: right; font-weight: normal; color: #aaa; }
+  #ybCont { position: absolute; left: 140px; top: 92px; width: 1140px; height: 628px; overflow: hidden; }
+  .ybFila { position: absolute; left: 0; width: 1140px; height: 312px; }
+  .ybFT { font-size: 21px; font-weight: bold; color: #f1f1f1; height: 34px; white-space: nowrap; }
+  .ybFila .ybCard { top: 40px; }
+  .ybFila .ybFT + .ybCard, .ybFila .ybCard { }
+  .ybCard { position: absolute; top: 0; height: 250px; }
+  .ybMini { position: absolute; left: 0; top: 0; border-radius: 12px; overflow: hidden; background: #272727; }
+  .ybMini img { width: 100%; height: 100%; object-fit: cover; }
+  .ybDur { position: absolute; right: 8px; bottom: 8px; font-size: 13px; font-weight: bold; padding: 2px 5px; border-radius: 4px; background: rgba(0,0,0,0.82); color: #fff; }
+  .ybDur.vivo { background: #cc0000; }
+  .ybMini .pb { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.3); }
+  .ybMini .pb div { height: 4px; background: #ff0000; }
+  .ybCard.sel .ybMini { box-shadow: 0 0 0 4px #f1f1f1; }
+  .ybTxt { position: absolute; left: 0; right: 0; }
+  .ybAv { position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 18px; background: #3f3f3f; object-fit: cover; }
+  .ybAv.letra { text-align: center; line-height: 36px; font-size: 16px; font-weight: bold; color: #fff; background: #5c6bc0; }
+  .ybT { margin-left: 48px; font-size: 16px; font-weight: bold; line-height: 21px; max-height: 42px; overflow: hidden; color: #f1f1f1; }
+  .ybC { margin-left: 48px; margin-top: 3px; font-size: 13px; line-height: 18px; color: #aaa; max-height: 36px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ybCard.sel .ybT { color: #fff; }
+  .ybPanel { position: absolute; left: 0; top: 40px; width: 1000px; }
+  .ybPT { font-size: 36px; font-weight: bold; }
+  .ybPD { font-size: 19px; line-height: 28px; color: #aaa; margin-top: 12px; width: 720px; }
+  .ybBtn { display: inline-block; margin-top: 26px; font-size: 20px; font-weight: bold; padding: 0 30px; height: 52px; line-height: 52px; border-radius: 26px; background: #272727; }
+  .ybBtn.sel { background: #f1f1f1; color: #0f0f0f; }
+  #ybCodigo { display: inline-block; margin-top: 20px; font-size: 54px; font-weight: bold; letter-spacing: 6px; background: #272727; padding: 6px 22px; border-radius: 12px; }
+  #ybQR { position: absolute; left: 780px; top: 0; width: 200px; height: 200px; box-sizing: border-box; background: #fff; border-radius: 12px; padding: 10px; }
+  #ybQR svg { display: block; width: 180px; height: 180px; }
+  /* canales */
+  .ybCanal { position: absolute; top: 40px; width: 128px; text-align: center; }
+  .ybCanal img, .ybCanal .letra { display: block; width: 108px; height: 108px; margin: 0 auto; border-radius: 54px; background: #272727; object-fit: cover; }
+  .ybCanal .letra { line-height: 108px; font-size: 42px; font-weight: bold; background: #5c6bc0; }
+  .ybCanal.sel img, .ybCanal.sel .letra { box-shadow: 0 0 0 4px #0f0f0f, 0 0 0 8px #f1f1f1; }
+  .ybCanalN { margin-top: 10px; font-size: 14px; line-height: 18px; color: #aaa; max-height: 36px; overflow: hidden; }
+  .ybCanal.sel .ybCanalN { color: #fff; font-weight: bold; }
+  #ybBanner { position: absolute; left: 0; top: 0; width: 1100px; height: 110px; border-radius: 14px; overflow: hidden; background: #272727; }
+  #ybBanner img { width: 100%; height: 100%; object-fit: cover; }
+  #ybCanalCab { position: absolute; left: 0; top: 124px; width: 1100px; height: 96px; }
+  .ybCanalFoto { position: absolute; left: 0; top: 0; width: 92px; height: 92px; border-radius: 46px; object-fit: cover; background: #272727; }
+  .ybCanalFoto.letra { line-height: 92px; text-align: center; font-size: 38px; font-weight: bold; background: #5c6bc0; }
+  .ybCanalT { position: absolute; left: 116px; top: 10px; font-size: 32px; font-weight: bold; white-space: nowrap; }
+  .ybCanalD { position: absolute; left: 116px; top: 56px; font-size: 17px; color: #aaa; white-space: nowrap; }
+  /* buscar */
+  #ybQ { position: absolute; left: 0; top: 0; width: 1060px; height: 56px; line-height: 56px; border-radius: 28px; background: #272727; font-size: 22px; padding-left: 60px; box-sizing: border-box; white-space: nowrap; overflow: hidden; }
+  #ybQ svg { position: absolute; left: 20px; top: 15px; width: 26px; height: 26px; fill: none; stroke: #aaa; stroke-width: 2; }
+  #ybQ .cursor { display: inline-block; width: 2px; height: 26px; background: #f1f1f1; vertical-align: -5px; margin-left: 2px; }
+  #ybTec { position: absolute; left: 0; top: 84px; width: 410px; height: 420px; }
+  .ybK { position: absolute; width: 52px; height: 52px; line-height: 52px; text-align: center; border-radius: 10px; background: #272727; font-size: 22px; }
+  .ybK.ancha { font-size: 17px; }
+  .ybK.pri { background: #3f3f3f; font-weight: bold; }
+  .ybK.sel { background: #f1f1f1; color: #0f0f0f; }
+  #ybRes { position: absolute; left: 440px; top: 84px; width: 680px; height: 544px; overflow: hidden; }
+  #ybRes .ybPD { width: 640px; margin-top: 0; }
+  .ybRf { position: absolute; left: 0; width: 680px; height: 232px; }
+  .ybRf .ybT { font-size: 14px; line-height: 18px; max-height: 36px; }
+  .ybRf .ybC { font-size: 12px; }
+  /* ---------- YouTube ---------- */
+  #yt { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #000; z-index: 12; }
+  #ytPlayer { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; pointer-events: none; }
+  #ytBarra { position: absolute; left: 0; bottom: 0; width: 1280px; height: 190px; padding: 0 60px; box-sizing: border-box;
+             background: linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0.6) 60%, rgba(0,0,0,0)); }
+  .ytTit { margin-top: 52px; font-size: 30px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ytSub { font-size: 17px; color: #c0c7d2; margin-top: 4px; }
+  .ytLinea { margin-top: 14px; white-space: nowrap; font-size: 16px; color: #c0c7d2; }
+  .ytLinea span { display: inline-block; width: 70px; vertical-align: middle; }
+  .ytLinea span + .ytPb + span { text-align: right; }
+  .ytPb { display: inline-block; width: 1000px; height: 5px; background: rgba(255,255,255,0.25); border-radius: 3px; vertical-align: middle; }
+  .ytPb div { height: 5px; background: #ff0000; border-radius: 3px; }
+  .ytAyuda { position: absolute; right: 60px; top: 60px; font-size: 15px; color: #8f98a8; }
+  .ytSig { margin-top: 34px; } .ytSigSup { font-size: 16px; color: #ff4e45; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+  .ytSigT { font-size: 30px; font-weight: bold; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ytSigC { font-size: 17px; color: #c0c7d2; margin-top: 4px; }
+  .ytAyuda2 { font-size: 15px; color: #8f98a8; margin-top: 8px; }
+  .ytPb div { position: relative; } .ytPb div:after { content: ''; position: absolute; right: -7px; top: -5px; width: 14px; height: 14px; border-radius: 7px; background: #ff0000; }
 </style>
 </head>
 <body>
@@ -307,7 +442,10 @@
 </div>
 
 <div id="inicio" class="oculto">
+  <div id="iAura"></div>
   <img id="iImg" alt="">
+  <img id="iPoster" alt="">
+  <img id="iLogoG" alt="">
   <div id="iVelo"></div>
   <div id="iHero"></div>
   <div id="iFilas"></div>
@@ -375,6 +513,8 @@
   </div>
 </div>
 <div id="numero" class="oculto"></div>
+<div id="ytb" class="oculto"><div id="ybRail"></div><div id="ybCab"></div><div id="ybCont"></div></div>
+<div id="yt" class="oculto"><div id="ytPlayer"></div><div id="ytBarra" class="oculto"></div></div>
 <div id="aviso" class="oculto"></div>
 
 <div id="emparejar" class="oculto">
@@ -408,6 +548,24 @@
 
 <script src="hls.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="salon.js?v=20261201-0321"></script>
+<script src="salon.js?v=20261206-1315"></script>
+<script>
+  // La app está pensada para 1280x720. En teles que abren la ventana más grande (VIDAA 9 a 1080p/4K)
+  // el contenido quedaría en una esquina: lo escalamos y centramos. A 1280x720 no se toca nada.
+  (function () {
+    function ajustar() {
+      var b = document.body; if (!b) return;
+      var w = window.innerWidth || 1280, h = window.innerHeight || 720;
+      if (w === 1280 && h === 720) { b.style.transform = ''; b.style.transformOrigin = ''; return; }
+      var s = Math.min(w / 1280, h / 720);
+      var tx = Math.round((w - 1280 * s) / 2), ty = Math.round((h - 720 * s) / 2);
+      b.style.transformOrigin = '0 0';
+      b.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+    }
+    if (document.body) ajustar(); else window.addEventListener('DOMContentLoaded', ajustar, false);
+    window.addEventListener('resize', ajustar, false);
+    setTimeout(ajustar, 500); setTimeout(ajustar, 2000);
+  })();
+</script>
 </body>
 </html>
