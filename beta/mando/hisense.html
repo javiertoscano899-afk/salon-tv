@@ -16,7 +16,8 @@ textarea{width:100%;height:240px;box-sizing:border-box;background:#11151c;color:
 //   scriptable:///run/Hisense%20ElTerronTV                 → abre ElTerrónTV (espera a que la tele arranque)
 //   scriptable:///run/Hisense%20ElTerronTV?accion=apagar   → apaga la tele
 // No guarda ni manda ningún dato: solo esas dos órdenes.
-const TV = &quot;192.168.0.149&quot;;
+// Prueba las dos Hisense y usa la que conteste en la red donde esté el iPhone (en casa, la del salón; en casa de Elena, la suya).
+const TVS = [&quot;192.168.0.149&quot;, &quot;192.168.1.128&quot;];   // Salón Terrón · Casa Elena
 const APP = &quot;https://javiertoscano899-afk.github.io/salon-tv/beta/index.html&quot;;
 const NOMBRE = &quot;ElTerrónTV&quot;;
 const MANDO = &quot;https://javiertoscano899-afk.github.io/salon-tv/beta/mando/&quot;;
@@ -28,26 +29,28 @@ function aviso(t, m) {
 }
 
 // 1) Esperar a que la interfaz de la tele conteste (tras encenderla tarda unos segundos).
-let ws = &quot;&quot;, motivo = &quot;&quot;;
+let ws = &quot;&quot;, TV = &quot;&quot;, motivo = &quot;&quot;;
 for (let i = 0; i &lt; (accion === &quot;abrir&quot; ? 20 : 3) &amp;&amp; !ws; i++) {
-  try {
-    const q = new Request(&quot;http://&quot; + TV + &quot;:9223/json&quot;); q.timeoutInterval = 3;
-    const l = await q.loadJSON();
-    const p = (l || []).find(x =&gt; /hisenseUI/i.test(x.url || &quot;&quot;));
-    if (p) ws = p.webSocketDebuggerUrl; else motivo = &quot;la interfaz aún no está lista&quot;;
-  } catch (e) { motivo = String(e); }
+  for (let k = 0; k &lt; TVS.length &amp;&amp; !ws; k++) {
+    try {
+      const q = new Request(&quot;http://&quot; + TVS[k] + &quot;:9223/json&quot;); q.timeoutInterval = 3;
+      const l = await q.loadJSON();
+      const p = (l || []).find(x =&gt; /hisenseUI/i.test(x.url || &quot;&quot;));
+      if (p) { ws = p.webSocketDebuggerUrl; TV = TVS[k]; } else motivo = &quot;la interfaz aún no está lista&quot;;
+    } catch (e) { motivo = String(e); }
+  }
   if (!ws) await new Promise(r =&gt; Timer.schedule(2000, false, r));
 }
 if (!ws) {
-  await aviso(accion === &quot;apagar&quot; ? &quot;La Hisense ya parece apagada&quot; : &quot;No llego a la Hisense (&quot; + TV + &quot;)&quot;, motivo + &quot; · ¿Permiso de Red local para Scriptable?&quot;);
+  await aviso(accion === &quot;apagar&quot; ? &quot;La Hisense ya parece apagada&quot; : &quot;No llego a ninguna Hisense (&quot; + TVS.join(&quot;, &quot;) + &quot;)&quot;, motivo + &quot; · ¿Permiso de Red local para Scriptable?&quot;);
   Script.setShortcutOutput(&quot;sin tele&quot;); Script.complete(); return;
 }
 
 // 2) La orden, en una página de trabajo (Scriptable no tiene WebSocket propio; la WebView sí).
 const orden = accion === &quot;apagar&quot;
-  ? &quot;(function(){ if (typeof switchOffTV !== &#x27;function&#x27;) return &#x27;no&#x27;; setTimeout(function(){ switchOffTV(); }, 200); return &#x27;ok&#x27;; })()&quot;
-  : &quot;(function(){ if (typeof startThirdPartyApp !== &#x27;function&#x27;) return &#x27;no&#x27;; try { UI.popAllModule(); } catch (e) {} &quot; +
-    &quot;startThirdPartyApp(null, &quot; + JSON.stringify(APP) + &quot;, 36, CMDMethod.REMOTECONTROL, false, &#x27;#FFFFFF&#x27;, &quot; + JSON.stringify(NOMBRE) + &quot;, StoreType.FOXXUM); return &#x27;ok&#x27;; })()&quot;;
+  ? &quot;(function(){ if (typeof switchOffTV !== 'function') return 'no'; setTimeout(function(){ switchOffTV(); }, 200); return 'ok'; })()&quot;
+  : &quot;(function(){ if (typeof startThirdPartyApp !== 'function') return 'no'; try { UI.popAllModule(); } catch (e) {} &quot; +
+    &quot;startThirdPartyApp(null, &quot; + JSON.stringify(APP) + &quot;, 36, CMDMethod.REMOTECONTROL, false, '#FFFFFF', &quot; + JSON.stringify(NOMBRE) + &quot;, StoreType.FOXXUM); return 'ok'; })()&quot;;
 const html = `&lt;!DOCTYPE html&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;body style=&quot;background:#0f1115;color:#fff;font:20px -apple-system;padding:30px 20px&quot;&gt;
 &lt;h3&gt;${accion === &quot;apagar&quot; ? &quot;Apagando la Hisense…&quot; : &quot;Abriendo ElTerrónTV en la Hisense…&quot;}&lt;/h3&gt;&lt;script&gt;
 function mandar(url, expr, fin) {
@@ -69,7 +72,7 @@ let r = await cdp(orden);
 if (accion === &quot;abrir&quot; &amp;&amp; r &amp;&amp; r.ok) {
   for (let i = 0; i &lt; 4; i++) {
     await new Promise(x =&gt; Timer.schedule(6000, false, x));
-    const abierta = await cdp(&quot;(function(){ try { return checkIsAppOn() ? &#x27;ok&#x27; : &#x27;cerrada&#x27;; } catch (e) { return &#x27;ok&#x27;; } })()&quot;);
+    const abierta = await cdp(&quot;(function(){ try { return checkIsAppOn() ? 'ok' : 'cerrada'; } catch (e) { return 'ok'; } })()&quot;);
     console.log(&quot;¿abierta? &quot; + JSON.stringify(abierta));
     if (abierta &amp;&amp; abierta.ok) break;
     r = await cdp(orden);
