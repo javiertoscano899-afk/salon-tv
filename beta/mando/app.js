@@ -1016,7 +1016,7 @@
   $('btApagar').addEventListener('click', function () {
     if (est && est.tele === 'Hisense' && !est.apagar) {   // VIDAA: la app no puede apagar la tele; lo hace Scriptable por la red de casa
       vibrar(); teleVista = 0; apagadaEn = Date.now(); $('encender').className = 'capa';
-      location.href = 'scriptable:///run/' + encodeURIComponent('Hisense ElTerronTV') + '?accion=apagar'; return;
+      location.href = 'scriptable:///run/' + encodeURIComponent('Apagar Hisense'); return;   // programa aparte: el ?accion= no viaja bien en iPhone
     }
     enviar({ t: 'accion', a: 'apagar' }); vibrar(); teleVista = 0; apagadaEn = Date.now(); estado('', 'Tele apagada'); pintarEncender(); aviso('Apagando la tele…'); });
   $('encCerrar').addEventListener('click', function () { $('encender').className = 'capa'; });
