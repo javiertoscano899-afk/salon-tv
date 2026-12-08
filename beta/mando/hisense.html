@@ -50,7 +50,7 @@ if (!ws) {
 
 // 2) La orden, en una página de trabajo (Scriptable no tiene WebSocket propio; la WebView sí).
 const orden = accion === &quot;apagar&quot;
-  ? &quot;(function(){ if (typeof switchOffTV !== 'function') return 'no'; setTimeout(function(){ switchOffTV(); }, 200); return 'ok'; })()&quot;
+  ? &quot;(function(){ if (typeof switchOffTV !== 'function') return 'no'; setTimeout(function(){ switchOffTV('1'); }, 200); return 'ok'; })()&quot;
   : &quot;(function(){ if (typeof startThirdPartyApp !== 'function') return 'no'; try { UI.popAllModule(); } catch (e) {} &quot; +
     &quot;startThirdPartyApp(null, &quot; + JSON.stringify(APP) + &quot;, 36, CMDMethod.REMOTECONTROL, false, '#FFFFFF', &quot; + JSON.stringify(NOMBRE) + &quot;, StoreType.FOXXUM); return 'ok'; })()&quot;;
 const html = `&lt;!DOCTYPE html&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;body style=&quot;background:#0f1115;color:#fff;font:20px -apple-system;padding:30px 20px&quot;&gt;
@@ -137,7 +137,7 @@ function mandar(url, expr, fin) {
 const wv = new WebView();
 await wv.loadHTML(html);
 if (config.runsInApp) wv.present(false);
-const expr = &quot;(function(){ if (typeof switchOffTV !== 'function') return 'no'; setTimeout(function(){ switchOffTV(); }, 200); return 'ok'; })()&quot;;
+const expr = &quot;(function(){ if (typeof switchOffTV !== 'function') return 'no'; setTimeout(function(){ switchOffTV('1'); }, 200); return 'ok'; })()&quot;;   // el flag debe ser texto, si no la tele no apaga
 const r = await wv.evaluateJavaScript(`mandar(${JSON.stringify(ws)}, ${JSON.stringify(expr)}, function (r) { completion(r); });`, true);
 try { wv.dismiss &amp;&amp; wv.dismiss(); } catch (e) {}
 
