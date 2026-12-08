@@ -69,7 +69,10 @@
   if (m) {   // código nuevo escaneado: se añade (o se actualiza su clave) y pasa a ser la elegida
     var ya = -1; teles.forEach(function (t, j) { if (t.i === m[1]) ya = j; });
     if (ya < 0) { teles.push({ i: m[1], k: m[2], nombre: '' }); ya = teles.length - 1; } else teles[ya].k = m[2];
-    actual = ya; history.replaceState(null, '', location.pathname);
+    actual = ya;
+    // Normalmente limpiamos el código de la URL. Pero si lleva «fijo=1» es un acceso directo de
+    // la pantalla de inicio (memoria aislada): lo dejamos para que al abrir el icono siga emparejado.
+    if (!/[#&]fijo=1/.test(location.hash || '')) history.replaceState(null, '', location.pathname);
   }
   actual = Math.max(0, Math.min(actual, teles.length - 1));
   guardar(TELES, teles); guardar(ACTUAL, actual);
@@ -111,6 +114,18 @@
   }
   $('estado').addEventListener('click', function () { if (!teles.length) return; pintarTeles(); $('teles').className = 'capa si'; vibrar(); });
   $('telesCerrar').addEventListener('click', function () { $('teles').className = 'capa'; });
+  $('telesInicio').addEventListener('click', function () {
+    if (!teles.length) return; var t = teles[actual]; vibrar();
+    // Dejamos el emparejado (con «fijo=1») en la URL para que «Añadir a pantalla de inicio» lo capture
+    // y el icono abra el mando siempre emparejado, pese a tener memoria aislada de Safari.
+    location.hash = 'i=' + t.i + '&k=' + t.k + '&fijo=1';
+    var ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+    alert('Para crear el icono YA emparejado con «' + nombreTele(t, actual) + '»:\n\n'
+      + (ios ? '1) Pulsa Compartir (el cuadrado con la flecha ↑, abajo en Safari)\n'
+             : '1) Abre el menú del navegador\n')
+      + '2) «Añadir a pantalla de inicio»\n3) Guardar\n\n'
+      + 'Ese icono abrirá el mando siempre emparejado. (Si ya tenías un icono antiguo sin emparejar, bórralo y crea este.)');
+  });
   function conectar() {
     var url = E.SERVIDORES[idx % E.SERVIDORES.length], abierto = false, yo;
     estado('espera', 'Conectando…');

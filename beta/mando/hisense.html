@@ -26,8 +26,7 @@ const MANDO = &quot;https://javiertoscano899-afk.github.io/salon-tv/beta/mando/&
 const accion = (args.queryParameters &amp;&amp; args.queryParameters.accion) || &quot;abrir&quot;;
 
 function aviso(t, m) {
-  console.log(t + (m ? &quot; · &quot; + m : &quot;&quot;));
-  if (config.runsInApp) { const a = new Alert(); a.title = t; a.message = m || &quot;&quot;; a.addAction(&quot;OK&quot;); return a.present(); }
+  console.log(t + (m ? &quot; · &quot; + m : &quot;&quot;));   // modo silencioso: solo registro, sin alertas con OK
 }
 
 // 1) Esperar a que la interfaz de la tele conteste (tras encenderla tarda unos segundos).
@@ -67,7 +66,7 @@ function mandar(url, expr, fin) {
 &lt;/script&gt;&lt;/body&gt;`;
 const wv = new WebView();
 await wv.loadHTML(html);
-if (config.runsInApp) wv.present(false);
+// modo silencioso: no se muestra la página de trabajo (trabaja de fondo)
 function cdp(expr) { return wv.evaluateJavaScript(`mandar(${JSON.stringify(ws)}, ${JSON.stringify(expr)}, function (r) { completion(r); });`, true); }
 let r = await cdp(orden);
 // Recién encendida, la tele ignora la primera orden de abrir: se comprueba y se repite (hasta 4 veces).
@@ -101,9 +100,9 @@ Script.complete();
 // Prueba las dos Hisense y apaga la que conteste en la red donde esté el iPhone.
 const TVS = [&quot;192.168.0.149&quot;, &quot;192.168.1.128&quot;];   // Salón Terrón · Casa Elena
 
+const MANDO = &quot;https://javiertoscano899-afk.github.io/salon-tv/beta/mando/&quot;;
 function aviso(t, m) {
-  console.log(t + (m ? &quot; · &quot; + m : &quot;&quot;));
-  if (config.runsInApp) { const a = new Alert(); a.title = t; a.message = m || &quot;&quot;; a.addAction(&quot;OK&quot;); return a.present(); }
+  console.log(t + (m ? &quot; · &quot; + m : &quot;&quot;));   // modo silencioso: solo registro, sin alertas con OK
 }
 
 // 1) Buscar la tele que conteste por el puerto 9223.
@@ -136,7 +135,7 @@ function mandar(url, expr, fin) {
 &lt;/script&gt;&lt;/body&gt;`;
 const wv = new WebView();
 await wv.loadHTML(html);
-if (config.runsInApp) wv.present(false);
+// modo silencioso: no se muestra la página de trabajo (trabaja de fondo)
 const expr = &quot;(function(){ if (typeof switchOffTV !== 'function') return 'no'; setTimeout(function(){ switchOffTV('1'); }, 200); return 'ok'; })()&quot;;   // el flag debe ser texto, si no la tele no apaga
 const r = await wv.evaluateJavaScript(`mandar(${JSON.stringify(ws)}, ${JSON.stringify(expr)}, function (r) { completion(r); });`, true);
 try { wv.dismiss &amp;&amp; wv.dismiss(); } catch (e) {}
@@ -145,6 +144,7 @@ const texto = r &amp;&amp; r.ok ? &quot;Hisense apagada&quot; : &quot;No se pudo
 console.log(texto);
 if (!(r &amp;&amp; r.ok)) await aviso(texto);
 Script.setShortcutOutput(texto);
+if (config.runsInApp) { try { Safari.open(MANDO); } catch (e) {} }   // volver al mando al terminar
 Script.complete();
 </textarea>
 <script>function copiador(idB,idT){document.getElementById(idB).onclick=function(){var t=document.getElementById(idT);t.select();t.setSelectionRange(0,999999);
