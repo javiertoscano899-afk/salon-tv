@@ -86,7 +86,7 @@ const texto = r &amp;&amp; r.ok ? (accion === &quot;apagar&quot; ? &quot;Hisense
 console.log(texto);
 if (!(r &amp;&amp; r.ok)) await aviso(texto);
 Script.setShortcutOutput(texto);
-if (r &amp;&amp; r.ok &amp;&amp; accion === &quot;abrir&quot; &amp;&amp; config.runsInApp) { try { Safari.open(MANDO); } catch (e) {} }
+// Al terminar, Scriptable vuelve solo a quien lo llamó (el icono del mando). No forzamos Safari.
 Script.complete();
 </textarea>
 <h2 style="font-size:17px;margin:22px 0 4px">2) Programa para apagar — nombre: <b>Apagar Hisense</b></h2>
@@ -144,7 +144,7 @@ const texto = r &amp;&amp; r.ok ? &quot;Hisense apagada&quot; : &quot;No se pudo
 console.log(texto);
 if (!(r &amp;&amp; r.ok)) await aviso(texto);
 Script.setShortcutOutput(texto);
-if (config.runsInApp) { try { Safari.open(MANDO); } catch (e) {} }   // volver al mando al terminar
+// Al terminar, Scriptable vuelve solo a quien lo llamó (el icono del mando). No forzamos Safari.
 Script.complete();
 </textarea>
 <script>function copiador(idB,idT){document.getElementById(idB).onclick=function(){var t=document.getElementById(idT);t.select();t.setSelectionRange(0,999999);
